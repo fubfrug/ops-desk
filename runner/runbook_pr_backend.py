@@ -25,6 +25,7 @@ from typing import Protocol
 from runner.evidence_backends import EvidenceBackendError, send
 from runner.forgejo_backend import FORGEJO_TIMEOUT_SECONDS, auth_headers, repository_api_url
 from runner.held_credentials import HeldCredential
+from runner.ssh_backend import write_private_file
 
 GIT_TIMEOUT_SECONDS = 60
 COMMIT_AUTHOR_NAME = "ops-desk agent"
@@ -117,9 +118,7 @@ def signing_options(workspace: Path, credential: HeldCredential) -> list[str]:
     author_email = credential.secrets.get("author_email")
     if not key_text or not author_email:
         raise EvidenceBackendError("[forgejo_pr] needs signing_key and author_email")
-    key_file = workspace / "signing_key"
-    key_file.touch(mode=0o600)
-    key_file.write_text(key_text.rstrip("\n") + "\n")
+    key_file = write_private_file(workspace / "signing_key", key_text)
     settings = {
         "user.name": COMMIT_AUTHOR_NAME,
         "user.email": author_email,
