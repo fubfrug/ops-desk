@@ -18,12 +18,14 @@ def alert(
     severity: str = "page",
     status: str = "firing",
     starts_at: str = "2026-11-22T10:00:00Z",
+    runbook_url: str | None = None,
 ) -> dict[str, object]:
     """One alert in Alertmanager's webhook format.
 
     `host` and `service` go in the labels that the `alert_host_label` and
     `alert_service_label` settings name by default. Like Alertmanager, the `fingerprint`
     is a hash of the labels, so alerts with different labels have different fingerprints.
+    `runbook_url`, if given, goes in the annotation of the same name.
     """
     labels = {
         "alertname": alert_name,
@@ -31,10 +33,13 @@ def alert(
         "service": service,
         "severity": severity,
     }
+    annotations = {"summary": f"{alert_name} on {host}"}
+    if runbook_url is not None:
+        annotations["runbook_url"] = runbook_url
     return {
         "status": status,
         "labels": labels,
-        "annotations": {"summary": f"{alert_name} on {host}"},
+        "annotations": annotations,
         "startsAt": starts_at,
         "endsAt": "0001-01-01T00:00:00Z",
         "generatorURL": "http://prometheus/graph",

@@ -109,10 +109,18 @@ def refuse_token(request: HttpRequest) -> None:
 
 
 def csrf_refusal(request: HttpRequest) -> HttpResponse | None:
-    """Run Django's CSRF check for a session login. Returns the 403 answer, or None."""
-    return CsrfViewMiddleware(lambda _request: HttpResponse()).process_view(
-        request, case_mcp_endpoint, (), {}
-    )
+    """Run Django's CSRF check for a session login. Returns the 403 answer, or None.
+
+    The check is given a plain callback: given this view, it would see `csrf_exempt` and
+    skip itself.
+    """
+    middleware = CsrfViewMiddleware(lambda _request: HttpResponse())
+    return middleware.process_view(request, csrf_checked_view, (), {})
+
+
+def csrf_checked_view(request: HttpRequest) -> HttpResponse:
+    """A stand-in view, not exempt from CSRF, for `csrf_refusal`. It never runs."""
+    raise NotImplementedError
 
 
 async def answer(request: HttpRequest, identity: Identity, case: Case) -> HttpResponse:
