@@ -17,18 +17,16 @@ import os
 import secrets
 import subprocess
 import tempfile
-import urllib.error
-import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from runner.evidence_backends import EvidenceBackendError
+from runner.evidence_backends import EvidenceBackendError, send
+from runner.forgejo_backend import FORGEJO_TIMEOUT_SECONDS, auth_headers, repository_api_url
 from runner.held_credentials import HeldCredential
 
 GIT_TIMEOUT_SECONDS = 60
-FORGEJO_TIMEOUT_SECONDS = 30
 COMMIT_AUTHOR_NAME = "ops-desk agent"
 BRANCH_PREFIX = "ops-desk/runbook-"
 
@@ -103,12 +101,12 @@ def git_environment(workspace: Path, credential: HeldCredential) -> dict[str, st
         "GIT_CONFIG_NOSYSTEM": "1",
         "GIT_TERMINAL_PROMPT": "0",
     }
-    token = credential.secrets.get("token")
-    if token:
+    authorization = auth_headers(credential).get("Authorization")
+    if authorization:
         environment |= {
             "GIT_CONFIG_COUNT": "1",
             "GIT_CONFIG_KEY_0": "http.extraHeader",
-            "GIT_CONFIG_VALUE_0": f"Authorization: token {token}",
+            "GIT_CONFIG_VALUE_0": f"Authorization: {authorization}",
         }
     return environment
 
@@ -165,10 +163,7 @@ def create_pull_request(draft: RunbookDraft, branch: str, base: str) -> tuple[in
     http_request = urllib.request.Request(
         pulls_url(draft),
         data=json.dumps(body).encode(),
-        headers={
-            "Authorization": f"token {draft.credential.secrets.get('token', '')}",
-            "Content-Type": "application/json",
-        },
+        headers=auth_headers(draft.credential) | {"Content-Type": "application/json"},
         method="POST",
     )
     created = send_json(http_request)
@@ -179,20 +174,14 @@ def create_pull_request(draft: RunbookDraft, branch: str, base: str) -> tuple[in
 
 
 def pulls_url(draft: RunbookDraft) -> str:
-    owner = urllib.parse.quote(draft.owner, safe="")
-    repository = urllib.parse.quote(draft.repository, safe="")
-    return f"{draft.endpoint.rstrip('/')}/api/v1/repos/{owner}/{repository}/pulls"
+    return f"{repository_api_url(draft.endpoint, draft.owner, draft.repository)}/pulls"
 
 
 def send_json(http_request: urllib.request.Request) -> dict[str, object]:
+    text = send(http_request, "Forgejo", FORGEJO_TIMEOUT_SECONDS)
     try:
-        with urllib.request.urlopen(http_request, timeout=FORGEJO_TIMEOUT_SECONDS) as reply:
-            answer = json.loads(reply.read().decode("utf-8", errors="replace"))
-    except urllib.error.HTTPError as error:
-        with error:
-            body = error.read().decode("utf-8", errors="replace")
-        raise EvidenceBackendError(f"Forgejo answered HTTP {error.code}: {body}") from error
-    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as error:
+        answer = json.loads(text)
+    except json.JSONDecodeError as error:
         raise EvidenceBackendError(f"Forgejo request failed: {error}") from error
     if not isinstance(answer, dict):
         raise EvidenceBackendError("Forgejo answered with unexpected JSON")

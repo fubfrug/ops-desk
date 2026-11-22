@@ -7,13 +7,12 @@ standard library, so the runner image needs no extra dependency.
 
 from __future__ import annotations
 
-import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from typing import Protocol
 
-from runner.evidence_backends import EvidenceBackendError
+from runner.evidence_backends import send
 from runner.held_credentials import HeldCredential
 
 FORGEJO_TIMEOUT_SECONDS = 30
@@ -68,35 +67,30 @@ class HttpForgejo:
 def get_json_text(url: str, credential: HeldCredential) -> str:
     """Raises: EvidenceBackendError: the request failed or Forgejo answered an error."""
     http_request = urllib.request.Request(url, headers=auth_headers(credential))
-    try:
-        with urllib.request.urlopen(http_request, timeout=FORGEJO_TIMEOUT_SECONDS) as reply:
-            return reply.read().decode("utf-8", errors="replace")
-    except urllib.error.HTTPError as error:
-        with error:
-            body = error.read().decode("utf-8", errors="replace")
-        raise EvidenceBackendError(f"Forgejo answered HTTP {error.code}: {body}") from error
-    except (urllib.error.URLError, TimeoutError, OSError) as error:
-        raise EvidenceBackendError(f"Forgejo request failed: {error}") from error
+    return send(http_request, "Forgejo", FORGEJO_TIMEOUT_SECONDS)
+
+
+def repository_api_url(endpoint: str, owner: str, repository: str) -> str:
+    """The API base for one repository. Owner and name are quoted so neither can add a path."""
+    owner = urllib.parse.quote(owner, safe="")
+    repository = urllib.parse.quote(repository, safe="")
+    return f"{endpoint.rstrip('/')}/api/v1/repos/{owner}/{repository}"
 
 
 def contents_url(request: ForgejoRequest) -> str:
-    owner = urllib.parse.quote(request.owner, safe="")
-    repository = urllib.parse.quote(request.repository, safe="")
-    path = urllib.parse.quote(request.path)
-    url = f"{request.endpoint.rstrip('/')}/api/v1/repos/{owner}/{repository}/contents/{path}"
+    base = repository_api_url(request.endpoint, request.owner, request.repository)
+    url = f"{base}/contents/{urllib.parse.quote(request.path)}"
     if request.ref:
         url += "?" + urllib.parse.urlencode({"ref": request.ref})
     return url
 
 
 def pull_request_url(request: PullRequestStateRequest) -> str:
-    owner = urllib.parse.quote(request.owner, safe="")
-    repository = urllib.parse.quote(request.repository, safe="")
-    return (
-        f"{request.endpoint.rstrip('/')}/api/v1/repos/{owner}/{repository}/pulls/{request.number}"
-    )
+    base = repository_api_url(request.endpoint, request.owner, request.repository)
+    return f"{base}/pulls/{request.number}"
 
 
 def auth_headers(credential: HeldCredential) -> dict[str, str]:
+    """The Forgejo `Authorization` header for the held token, or no header without one."""
     token = credential.secrets.get("token")
     return {"Authorization": f"token {token}"} if token else {}

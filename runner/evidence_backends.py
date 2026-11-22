@@ -46,16 +46,27 @@ class HttpPrometheus:
         url = f"{request.endpoint.rstrip('/')}{request.path}?"
         url += urllib.parse.urlencode(request.parameters)
         http_request = urllib.request.Request(url, headers=auth_headers(request.credential))
-        try:
-            with urllib.request.urlopen(http_request, timeout=PROMETHEUS_TIMEOUT_SECONDS) as reply:
-                return reply.read().decode("utf-8", errors="replace")
-        except urllib.error.HTTPError as error:
-            # Prometheus explains a bad query in the error body. The agent needs that text.
-            with error:
-                body = error.read().decode("utf-8", errors="replace")
-            raise EvidenceBackendError(f"Prometheus answered HTTP {error.code}: {body}") from error
-        except (urllib.error.URLError, TimeoutError, OSError) as error:
-            raise EvidenceBackendError(f"Prometheus request failed: {error}") from error
+        return send(http_request, "Prometheus", PROMETHEUS_TIMEOUT_SECONDS)
+
+
+def send(http_request: urllib.request.Request, service: str, timeout: float) -> str:
+    """Send one HTTP request and return the body as text.
+
+    An error answer keeps its body in the message, because Prometheus and Forgejo explain a
+    bad request there and the agent needs that text. The toolbox redacts the message.
+
+    Raises:
+        EvidenceBackendError: the request failed or `service` answered an HTTP error.
+    """
+    try:
+        with urllib.request.urlopen(http_request, timeout=timeout) as reply:
+            return reply.read().decode("utf-8", errors="replace")
+    except urllib.error.HTTPError as error:
+        with error:
+            body = error.read().decode("utf-8", errors="replace")
+        raise EvidenceBackendError(f"{service} answered HTTP {error.code}: {body}") from error
+    except (urllib.error.URLError, TimeoutError, OSError) as error:
+        raise EvidenceBackendError(f"{service} request failed: {error}") from error
 
 
 def auth_headers(credential: HeldCredential) -> dict[str, str]:
