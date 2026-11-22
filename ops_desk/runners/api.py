@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from datetime import datetime
 
 from django.contrib.auth.decorators import login_not_required
@@ -14,6 +15,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
 from ops_desk.api_view import api_view
+from ops_desk.audit.log import record_refused_request
 from ops_desk.runners.access import managed_environment, managed_runner
 from ops_desk.runners.enrollment import (
     EnrollmentRefusedError,
@@ -25,6 +27,8 @@ from ops_desk.runners.models import Runner
 from ops_desk.tenancy.identity import UserIdentity
 from ops_desk.tenancy.scoping import scoped
 from runner_protocol.signing import InvalidPublicKeyError
+
+logger = logging.getLogger(__name__)
 
 
 class BadRequestError(ValueError):
@@ -104,9 +108,21 @@ def enroll(request: HttpRequest) -> JsonResponse:
     except (BadRequestError, InvalidPublicKeyError) as error:
         return JsonResponse({"error": str(error)}, status=400)
     except EnrollmentRefusedError as error:
-        return JsonResponse({"error": str(error)}, status=403)
+        return refuse_enrollment(request, str(error))
     body = {"runner_id": str(runner.pk), "environment": runner.environment.slug}
     return JsonResponse(body, status=201)
+
+
+def refuse_enrollment(request: HttpRequest, reason: str) -> JsonResponse:
+    """Answer 403, and log and audit the refusal without the offered token (ADR 0010)."""
+    client_address = request.META.get("REMOTE_ADDR", "")
+    logger.warning(f"Refused runner enrollment from {client_address}: {reason}")
+    record_refused_request(
+        client_address=client_address,
+        action="runner.enroll_refused",
+        payload={"reason": reason, "path": request.path},
+    )
+    return JsonResponse({"error": reason}, status=403)
 
 
 @require_POST

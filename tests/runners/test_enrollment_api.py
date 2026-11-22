@@ -12,6 +12,7 @@ from django.contrib.auth.models import User
 from django.test import Client
 from django.utils import timezone
 
+from ops_desk.audit.models import AuditEntry
 from ops_desk.tenancy.models import Environment, EnvironmentRole, Role
 
 TOKENS_URL = "/api/runners/enrollment-tokens/"
@@ -137,6 +138,17 @@ def test_unknown_token_is_refused(client: Client, staging: Environment) -> None:
     response = enroll(client, "not-a-real-token")
 
     assert response.status_code == 403
+
+
+def test_refused_enrollment_is_audited_without_the_token(
+    client: Client, staging: Environment
+) -> None:
+    enroll(client, "not-a-real-token")
+
+    refusal = AuditEntry.objects.get(action="runner.enroll_refused")
+    assert refusal.actor_type == "unauthenticated"
+    assert refusal.environment is None
+    assert "not-a-real-token" not in str(refusal.payload)
 
 
 def test_malformed_public_key_is_refused(
