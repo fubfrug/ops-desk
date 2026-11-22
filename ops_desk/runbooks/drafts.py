@@ -1,0 +1,152 @@
+"""Draft runbooks on a case: record a PR the runner opened, settle it, and pick the link to show.
+
+The runner opens the pull request (ADR 0004). The core only stores what the runner answered,
+so the case can link the draft at once, and moves the link when the runner reports a merge.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+
+from django.db import transaction
+from django.db.models import Q
+
+from ops_desk import clock
+from ops_desk.audit.log import record
+from ops_desk.cases.models import Case
+from ops_desk.runbooks.models import DraftState, RunbookDraft
+from ops_desk.tenancy.identity import Actor
+
+logger = logging.getLogger(__name__)
+
+# The runner tool that opens a draft runbook PR, and the read that reports its state.
+OPEN_RUNBOOK_PR_TOOL = "open_runbook_pr"
+PR_STATE_TOOL = "forgejo_pr_state"
+
+DRAFT_LABEL = "draft, unreviewed"
+CLOSED_LABEL = "draft PR closed without merging"
+
+OPENED_FIELDS = {
+    "repository": str,
+    "path": str,
+    "number": int,
+    "pull_request_url": str,
+    "branch": str,
+    "base": str,
+    "draft_url": str,
+    "main_url": str,
+}
+
+
+def record_opened_draft(actor: Actor, case: Case, output: str) -> RunbookDraft | None:
+    """Store the PR the runner reports in `output` and audit it. None if `output` is not one.
+
+    Call inside the transaction that stores the tool call's result.
+    """
+    opened = parsed_opened_pull_request(output)
+    if opened is None:
+        logger.warning(f"Case {case.pk}: the runner's open_runbook_pr answer is not a PR")
+        return None
+    draft = RunbookDraft.objects.create(
+        environment=case.environment,
+        case=case,
+        alert_name=case.alert_name,
+        repository=opened["repository"],
+        path=opened["path"],
+        pr_number=opened["number"],
+        pull_request_url=opened["pull_request_url"],
+        branch=opened["branch"],
+        base_branch=opened["base"],
+        draft_url=opened["draft_url"],
+        main_url=opened["main_url"],
+    )
+    audit_draft(actor, draft, "case.runbook_draft_opened", case.pk)
+    return draft
+
+
+def parsed_opened_pull_request(output: str) -> dict[str, object] | None:
+    try:
+        opened = json.loads(output)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(opened, dict):
+        return None
+    for name, kind in OPENED_FIELDS.items():
+        if not isinstance(opened.get(name), kind):
+            return None
+    links = (opened["pull_request_url"], opened["draft_url"], opened["main_url"])
+    if not all(str(link).startswith(("https://", "http://")) for link in links):
+        return None
+    return opened
+
+
+def drafts_for(case: Case) -> Q:
+    """The case's own drafts, and those of earlier cases of the same alert in its environment."""
+    same_case = Q(case=case)
+    if not case.alert_name:
+        return same_case
+    return same_case | Q(environment=case.environment_id, alert_name=case.alert_name)
+
+
+def live_draft(case: Case) -> RunbookDraft | None:
+    """The newest draft for the case's alert that is open or merged, if any."""
+    live = RunbookDraft.objects.filter(drafts_for(case)).exclude(state=DraftState.CLOSED)
+    return live.first()
+
+
+def runbook_link(case: Case) -> dict[str, object] | None:
+    """The runbook to show on the case: `{"url", "label", "pull_request_url"}`, or None.
+
+    The alert's own `runbook_url` wins. Otherwise the newest draft shows: on its PR branch
+    labeled "draft, unreviewed" while the PR is open, and on the base branch once it merged.
+    """
+    if case.runbook_url:
+        return {"url": case.runbook_url, "label": "", "pull_request_url": None}
+    draft = RunbookDraft.objects.filter(drafts_for(case)).first()
+    if draft is None:
+        return None
+    url, label = {
+        DraftState.OPEN: (draft.draft_url, DRAFT_LABEL),
+        DraftState.MERGED: (draft.main_url, ""),
+        DraftState.CLOSED: (draft.pull_request_url, CLOSED_LABEL),
+    }[DraftState(draft.state)]
+    return {"url": url, "label": label, "pull_request_url": draft.pull_request_url}
+
+
+def open_drafts(environment_id: int) -> list[RunbookDraft]:
+    return list(RunbookDraft.objects.filter(environment=environment_id, state=DraftState.OPEN))
+
+
+def settle_draft(actor: Actor, draft_id: int, state: str, merged: bool) -> None:
+    """Apply a PR state the runner reported. An open PR, or a draft already settled, is a no-op."""
+    if state != "closed":
+        return
+    with transaction.atomic():
+        still_open = RunbookDraft.objects.select_for_update().filter(state=DraftState.OPEN)
+        draft = still_open.filter(pk=draft_id).first()
+        if draft is None:
+            return
+        draft.state = DraftState.MERGED if merged else DraftState.CLOSED
+        draft.settled_at = clock.now()
+        draft.save(update_fields=["state", "settled_at"])
+        action = "case.runbook_draft_merged" if merged else "case.runbook_draft_closed"
+        audit_draft(actor, draft, action, draft.case_id)
+
+
+def audit_draft(actor: Actor, draft: RunbookDraft, action: str, case_id: int) -> None:
+    payload = {
+        "runbook_draft_id": draft.pk,
+        "repository": draft.repository,
+        "path": draft.path,
+        "pull_request_url": draft.pull_request_url,
+        "url": draft.main_url if draft.state == DraftState.MERGED else draft.draft_url,
+    }
+    record(
+        actor=actor,
+        environment=draft.environment,
+        action=action,
+        target_type="case",
+        target_id=str(case_id),
+        payload=payload,
+    )

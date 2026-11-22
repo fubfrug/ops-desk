@@ -2,7 +2,9 @@
 
 The core never fetches the runbook itself. Reading it may need repository credentials, and
 those live only in the runner (ADR 0004). The prompt names the runbook from the alert's
-`runbook_url` annotation, and the agent reads it through the evidence tools.
+`runbook_url` annotation, and the agent reads it through the evidence tools. When the alert
+has no runbook, the prompt names the newest draft runbook PR for the alert instead, so the
+agent does not open a second one (ADR 0020).
 """
 
 from __future__ import annotations
@@ -11,6 +13,7 @@ import json
 
 from ops_desk.cases.models import Case
 from ops_desk.cases.timeline import timeline_for
+from ops_desk.runbooks.drafts import runbook_link
 from ops_desk.tenancy.identity import Identity
 
 # How far back the prompt follows `earlier_case` links.
@@ -24,6 +27,8 @@ RESULT_INSTRUCTIONS = """\
 ## What to do
 
 1. Read the runbook named above, if there is one, with the evidence tools.
+   If the runbook is "none", write one in Markdown for this alert and open it with the
+   `open_runbook_pr` tool, then go on. If a draft is named above, open no other PR.
 2. Gather evidence with the read-only evidence tools. Change nothing.
 3. End with one JSON object as your final message, and no text after it. It has these keys:
    - "evidence": a list of strings, each one fact you observed and the tool that showed it
@@ -47,7 +52,7 @@ def triage_prompt(case: Case, identity: Identity) -> str:
 
 
 def alert_section(case: Case) -> str:
-    runbook = case.runbook_url or "none (the alert has no `runbook_url` annotation)"
+    runbook = runbook_line(case)
     lines = [
         "## Alert",
         "",
@@ -61,6 +66,13 @@ def alert_section(case: Case) -> str:
         f"- Runbook: {runbook}",
     ]
     return "\n".join(lines)
+
+
+def runbook_line(case: Case) -> str:
+    link = runbook_link(case)
+    if link is None:
+        return "none (the alert has no `runbook_url` annotation)"
+    return f"{link['url']} ({link['label']})" if link["label"] else str(link["url"])
 
 
 def history_text(case: Case, identity: Identity) -> str:

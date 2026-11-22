@@ -38,12 +38,13 @@ docker compose run --rm runner python -m runner enroll \
 
 The runner refuses every tool call until it has a policy file. See
 [ADR 0014](docs/adr/0014-evidence-tool-calls-and-the-runner-policy-file.md) for the format and
-[ADR 0018](docs/adr/0018-read-only-ssh-and-forgejo-tools.md) for the SSH and Forgejo entries.
+[ADR 0018](docs/adr/0018-read-only-ssh-and-forgejo-tools.md) for the SSH and Forgejo entries,
+and [ADR 0020](docs/adr/0020-draft-runbook-prs-and-merge-polling.md) for the runbook PR entries.
 
 1. Write `policy.toml` in the runner home (`/var/lib/ops-desk-runner`):
 
 ```toml
-allowed_tools = ["promql", "ssh", "forgejo_read"]
+allowed_tools = ["promql", "ssh", "forgejo_read", "forgejo_pr_state", "open_runbook_pr"]
 
 [credentials.prometheus]
 endpoints = ["http://prometheus:9090"]
@@ -54,6 +55,11 @@ hosts = ["web-1.floorwatch.internal"]
 
 [credentials.forgejo]
 endpoints = ["https://git.floorwatch.internal"]
+
+# The draft runbook PR tool may write only to the repositories listed here.
+[credentials.forgejo_pr]
+endpoints = ["https://git.floorwatch.internal"]
+repositories = ["floorwatch/infra"]
 ```
 
 2. Write `held_credentials.toml` in the runner home, readable only by the runner:
@@ -73,6 +79,14 @@ known_hosts = """<known_hosts lines for each allowed host>"""
 [forgejo]
 endpoint = "https://git.floorwatch.internal"
 token = "<token>"
+
+# Only for draft runbook PRs: a token that may push branches and open pull requests, and the
+# deployment's agent signing key (an OpenSSH key) that signs each commit.
+[forgejo_pr]
+endpoint = "https://git.floorwatch.internal"
+token = "<token>"
+signing_key = """<OpenSSH private key>"""
+author_email = "<the signing key's commit email>"
 ```
 
 3. Restart the runner: `docker compose restart runner`.
@@ -146,3 +160,4 @@ CI runs the same four checks on every push and pull request.
 | [0017](docs/adr/0017-pause-on-disconnect-and-late-tool-replies.md) | The runner holds replies across a dropped link, and late replies land on their record |
 | [0018](docs/adr/0018-read-only-ssh-and-forgejo-tools.md) | Read-only SSH through a ForceCommand key, and Forgejo read through the contents API |
 | [0019](docs/adr/0019-agent-sessions-and-triage.md) | Agent sessions, session tokens, and the triage job |
+| [0020](docs/adr/0020-draft-runbook-prs-and-merge-polling.md) | Draft runbook PRs through a runner tool, and merge detection by polling |

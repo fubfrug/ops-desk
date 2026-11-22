@@ -22,10 +22,16 @@
     <dd><code>{{ case.fingerprint|default:"none" }}</code></dd>
     <dt>Runbook</dt>
     <dd>
-      {% if case.runbook_url|lower|slice:":4" == "http" %}
-        <a href="{{ case.runbook_url }}" rel="noopener noreferrer">{{ case.runbook_url }}</a>
+      {% if runbook.url|lower|slice:":4" == "http" %}
+        <a href="{{ runbook.url }}" rel="noopener noreferrer">{{ runbook.url }}</a>
       {% else %}
-        {{ case.runbook_url|default:"none" }}
+        {{ runbook.url|default:"none" }}
+      {% endif %}
+      {% if runbook.label %}
+        <strong>({{ runbook.label }})</strong>
+        {% if runbook.pull_request_url %}
+          <a href="{{ runbook.pull_request_url }}" rel="noopener noreferrer">pull request</a>
+        {% endif %}
       {% endif %}
     </dd>
     <dt>Earlier case</dt>
