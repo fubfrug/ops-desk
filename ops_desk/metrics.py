@@ -19,6 +19,8 @@ from django.db import DatabaseError, connection
 from django.http import Http404, HttpRequest, HttpResponse
 
 from ops_desk import clock
+from ops_desk.audit.log import client_address
+from ops_desk.bearer_auth import bearer_token
 from ops_desk.messaging.models import ChatConnection
 from ops_desk.prometheus_text import CONTENT_TYPE, Gauge, render
 from ops_desk.runners.models import Runner, RunnerState
@@ -36,16 +38,14 @@ def metrics(request: HttpRequest) -> HttpResponse:
     if not settings.METRICS_TOKEN:
         raise Http404("metrics are off")
     if not offered_token_matches(request):
-        client_address = request.META.get("REMOTE_ADDR", "")
-        logger.warning(f"Refused metrics scrape from {client_address}: missing or wrong token")
+        address = client_address(request)
+        logger.warning(f"Refused metrics scrape from {address}: missing or wrong token")
         return HttpResponse("invalid token\n", status=401, content_type="text/plain")
     return HttpResponse(render(collect()), content_type=CONTENT_TYPE)
 
 
 def offered_token_matches(request: HttpRequest) -> bool:
-    offered = request.headers.get("Authorization", "")
-    expected = f"Bearer {settings.METRICS_TOKEN}"
-    return hmac.compare_digest(offered.encode(), expected.encode())
+    return hmac.compare_digest(bearer_token(request).encode(), settings.METRICS_TOKEN.encode())
 
 
 def collect() -> list[Gauge]:
