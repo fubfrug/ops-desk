@@ -14,12 +14,13 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
 from ops_desk.api_view import api_view
-from ops_desk.runners.access import managed_environment
+from ops_desk.runners.access import managed_environment, managed_runner
 from ops_desk.runners.enrollment import (
     EnrollmentRefusedError,
     create_enrollment_token,
     enroll_runner,
 )
+from ops_desk.runners.lifecycle import revoke_runner
 from ops_desk.runners.models import Runner
 from ops_desk.tenancy.identity import UserIdentity
 from ops_desk.tenancy.scoping import scoped
@@ -106,3 +107,12 @@ def enroll(request: HttpRequest) -> JsonResponse:
         return JsonResponse({"error": str(error)}, status=403)
     body = {"runner_id": str(runner.pk), "environment": runner.environment.slug}
     return JsonResponse(body, status=201)
+
+
+@require_POST
+@api_view
+def revoke(request: HttpRequest, runner_id: int) -> JsonResponse:
+    """Revoke the runner and drop its connection. Revoking twice answers the same."""
+    runner = managed_runner(request.user, runner_id)
+    revoke_runner(request.user, runner)
+    return JsonResponse(runner_as_json(runner, timezone.now()))
