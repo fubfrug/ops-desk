@@ -64,13 +64,13 @@ def websocket_url(core_url: str) -> str:
     return f"{websocket_scheme}://{rest}{CONNECT_PATH}"
 
 
-async def connect_once(credentials: RunnerCredentials, toolbox: Toolbox) -> None:
+async def connect_once(credentials: RunnerCredentials, toolbox: Toolbox | None) -> None:
     """Connect and run one session until the link drops."""
     async with websockets.connect(websocket_url(credentials.core_url)) as connection:
         await run_session(WebSocketTransport(connection), credentials, toolbox=toolbox)
 
 
-async def run_forever(credentials: RunnerCredentials, toolbox: Toolbox) -> None:
+async def run_forever(credentials: RunnerCredentials, toolbox: Toolbox | None = None) -> None:
     """Stay connected, reconnecting with backoff.
 
     Raises:

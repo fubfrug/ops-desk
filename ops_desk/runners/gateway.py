@@ -16,7 +16,7 @@ from functools import wraps
 from asgiref.sync import sync_to_async
 from django.db import close_old_connections, connection
 
-from ops_desk.runners.connections import open_connections
+from ops_desk.runners.connections import RunnerConnection, open_connections
 from ops_desk.runners.lifecycle import (
     is_revoked,
     record_connect,
@@ -33,6 +33,8 @@ from runner_protocol.messages import (
     Hello,
     ProtocolError,
     Refusal,
+    ToolError,
+    ToolResult,
     Welcome,
     decode,
     encode,
@@ -128,7 +130,7 @@ def find_runner(runner_id: str) -> Runner:
 async def serve_admitted(
     transport: Transport, runner: Runner, hello: Hello, warning: str | None
 ) -> None:
-    open_connections.add(runner.pk, transport)
+    connection = open_connections.add(runner.pk, transport)
     close_reason = "connection closed"
     try:
         # A revoke that landed between admission and registration found nothing to drop.
@@ -138,14 +140,16 @@ async def serve_admitted(
             return
         welcome = Welcome(hello.protocol_version, warning, correlation_id=hello.correlation_id)
         await transport.send(encode(welcome))
-        close_reason = await answer_until_closed(transport, runner)
+        close_reason = await answer_until_closed(connection, runner)
     finally:
-        open_connections.remove(runner.pk, transport)
+        open_connections.remove(runner.pk, connection)
+        connection.fail_pending(close_reason)
         await database_call(record_disconnect)(runner, close_reason)
 
 
-async def answer_until_closed(transport: Transport, runner: Runner) -> str:
+async def answer_until_closed(connection: RunnerConnection, runner: Runner) -> str:
     """Answer the runner's frames until the link closes or goes quiet. Return why it ended."""
+    transport = connection.transport
     while True:
         try:
             async with asyncio.timeout(ONLINE_GRACE.total_seconds()):
@@ -155,10 +159,11 @@ async def answer_until_closed(transport: Transport, runner: Runner) -> str:
         except TimeoutError:
             await transport.close("no heartbeat")
             return "no heartbeat"
-        await answer(transport, runner, text)
+        await answer(connection, runner, text)
 
 
-async def answer(transport: Transport, runner: Runner, text: str) -> None:
+async def answer(connection: RunnerConnection, runner: Runner, text: str) -> None:
+    transport = connection.transport
     try:
         message = decode(text)
     except ProtocolError as error:
@@ -168,7 +173,8 @@ async def answer(transport: Transport, runner: Runner, text: str) -> None:
         await database_call(record_heartbeat)(runner)
         await send_quietly(transport, Heartbeat(correlation_id=message.correlation_id))
         return
-    # Tool results and refusals arrive once the core sends tool calls (evidence tools ticket).
+    if isinstance(message, ToolResult | ToolError | Refusal) and connection.settle(message):
+        return
     logger.info(f"Runner {runner.pk} sent unexpected {message.TYPE}; refusing it")
     reason = f"unexpected {message.TYPE}"
     await send_quietly(transport, Refusal(reason, correlation_id=message.correlation_id))

@@ -1,0 +1,17 @@
+{# The tool calls on a case, oldest first. Included from cases/detail.html with `case` set. #}
+<h2>Tool calls</h2>
+{% for tool_call in case.tool_calls.all %}
+  <article>
+    <h3>{{ tool_call.tool }} <small>{{ tool_call.status }}</small></h3>
+    <p>
+      {{ tool_call.requested_at|date:"Y-m-d H:i:s" }}
+      by {{ tool_call.actor_type }} {{ tool_call.actor_id }}
+    </p>
+    <p>Arguments:</p>
+    <pre>{{ tool_call.arguments|pprint }}</pre>
+    <p>{% if tool_call.status == "completed" %}Result (redacted by the runner):{% else %}Reason:{% endif %}</p>
+    <pre>{{ tool_call.output }}</pre>
+  </article>
+{% empty %}
+  <p>No tool calls yet.</p>
+{% endfor %}
