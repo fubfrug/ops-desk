@@ -7,7 +7,6 @@ user holds a role, because it lets that account comment there.
 
 from __future__ import annotations
 
-import hashlib
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -18,6 +17,7 @@ from django.db import transaction
 from ops_desk import clock
 from ops_desk.audit.log import record
 from ops_desk.messaging.models import ChatAccountLink, LinkCode
+from ops_desk.stored_tokens import token_hash
 from ops_desk.tenancy.identity import UserIdentity
 
 CODE_LIFETIME = timedelta(minutes=15)
@@ -91,4 +91,4 @@ def audit_link(user: AbstractBaseUser, provider: str, external_id: str) -> None:
 
 def hash_code(code: str) -> str:
     """Codes compare case-insensitively, since phones capitalize words on their own."""
-    return hashlib.sha256(code.strip().upper().encode()).hexdigest()
+    return token_hash(code.strip().upper())

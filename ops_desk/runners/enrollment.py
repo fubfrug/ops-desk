@@ -7,8 +7,6 @@ and the token. The token works once and expires after `TOKEN_LIFETIME`.
 
 from __future__ import annotations
 
-import hashlib
-import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -19,6 +17,7 @@ from ops_desk import clock
 from ops_desk.audit.log import record
 from ops_desk.runners.identity import RunnerIdentity
 from ops_desk.runners.models import EnrollmentToken, Runner
+from ops_desk.stored_tokens import new_token, token_hash
 from ops_desk.tenancy.identity import UserIdentity
 from ops_desk.tenancy.models import Environment
 from runner_protocol.signing import parse_public_key
@@ -39,18 +38,14 @@ class IssuedToken:
     expires_at: datetime
 
 
-def hash_token(token: str) -> str:
-    return hashlib.sha256(token.encode()).hexdigest()
-
-
 def create_enrollment_token(user: AbstractBaseUser, environment: Environment) -> IssuedToken:
     """Create a token. The caller has already checked that the user may manage runners."""
-    token = secrets.token_urlsafe(32)
+    token = new_token()
     now = clock.now()
     with transaction.atomic():
         stored = EnrollmentToken.objects.create(
             environment=environment,
-            token_hash=hash_token(token),
+            token_hash=token_hash(token),
             created_by=user,
             created_at=now,
             expires_at=now + TOKEN_LIFETIME,
@@ -99,7 +94,7 @@ def usable_token(token: str, now: datetime) -> EnrollmentToken:
     stored = (
         EnrollmentToken.objects.select_for_update()
         .select_related("environment")
-        .filter(token_hash=hash_token(token), used_at__isnull=True, expires_at__gt=now)
+        .filter(token_hash=token_hash(token), used_at__isnull=True, expires_at__gt=now)
         .first()
     )
     if stored is None:

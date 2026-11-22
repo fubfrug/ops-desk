@@ -7,16 +7,13 @@ session is running and before `expires_at`. A session's scopes can never include
 
 from __future__ import annotations
 
-import hashlib
-import secrets
 from datetime import datetime
 
 from django.db import models
 
 from ops_desk import clock
 from ops_desk.cases.models import Case
-
-TOKEN_BYTES = 32
+from ops_desk.stored_tokens import new_token, token_hash
 
 # The scope that approves actions. No agent session may ever hold it (spec invariant).
 APPROVE_SCOPE = "approve"
@@ -51,10 +48,6 @@ class SessionState(models.TextChoices):
     FINISHED = "finished"
     FAILED = "failed"
     STOPPED = "stopped"
-
-
-def token_hash(token: str) -> str:
-    return hashlib.sha256(token.encode()).hexdigest()
 
 
 class AgentSession(models.Model):
@@ -112,7 +105,7 @@ class AgentSession(models.Model):
         unknown = set(scopes) - set(SessionScope.values)
         if unknown:
             raise ValueError(f"unknown agent session scopes: {sorted(unknown)}")
-        token = secrets.token_urlsafe(TOKEN_BYTES)
+        token = new_token()
         session = cls.objects.create(
             environment=case.environment,
             case=case,

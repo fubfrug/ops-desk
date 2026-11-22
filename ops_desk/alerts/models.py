@@ -6,19 +6,11 @@ The table stores only a SHA-256 of each token. The token itself is shown once, w
 
 from __future__ import annotations
 
-import hashlib
-import secrets
-
 from django.db import models
 
+from ops_desk.stored_tokens import new_token, token_hash
 from ops_desk.tenancy.identity import ActorType
 from ops_desk.tenancy.models import Environment
-
-TOKEN_BYTES = 32
-
-
-def token_hash(token: str) -> str:
-    return hashlib.sha256(token.encode()).hexdigest()
 
 
 class AlertSource(models.Model):
@@ -39,7 +31,7 @@ class AlertSource(models.Model):
     @classmethod
     def issue(cls, *, environment: Environment, name: str) -> tuple[AlertSource, str]:
         """Create a source with a new random token. Return the source and the token."""
-        token = secrets.token_urlsafe(TOKEN_BYTES)
+        token = new_token()
         source = cls.objects.create(
             environment=environment, name=name, token_hash=token_hash(token)
         )
