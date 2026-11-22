@@ -142,10 +142,19 @@ def run_session(request: SessionRequest) -> SessionEnd:
     return SessionEnd(budgeted.outcome, overrun=budgeted.overrun)
 
 
-def finish_triage(session: AgentSession, end: SessionEnd) -> None:
+def finish_triage(session: AgentSession, end: SessionEnd) -> bool:
+    """Record how the session ended, and move every case it covered to `awaiting-human`.
+
+    Returns False and changes nothing if the session already ended: the triage job and the
+    lost-session sweep can both reach a session at the end of its budget.
+    """
     outcome = end.outcome
     result = normalized_result(outcome.result, end.failure, end.overrun)
     with transaction.atomic():
+        session = AgentSession.objects.select_for_update().get(pk=session.pk)
+        if session.state != SessionState.RUNNING:
+            logger.info(f"Agent session {session.pk} already ended; leaving it as it is")
+            return False
         session.state = end.state
         session.ended_at = clock.now()
         session.result = result
@@ -156,6 +165,7 @@ def finish_triage(session: AgentSession, end: SessionEnd) -> None:
         for case in session.covered_cases.order_by("pk"):
             audit_on_case(session, case, "case.triage_result", payload)
             transition(case, CaseState.AWAITING_HUMAN, AgentSessionIdentity(session))
+    return True
 
 
 def audit_on_case(

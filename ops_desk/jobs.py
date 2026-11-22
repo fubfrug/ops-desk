@@ -9,35 +9,62 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Mapping
+from enum import StrEnum
 
 from procrastinate import RetryStrategy
 from procrastinate.contrib.django import app
 from procrastinate.exceptions import AlreadyEnqueued
 from procrastinate.jobs import Status
 
+from ops_desk.agents.housekeeping import end_lost_sessions, purge_old_transcripts
 from ops_desk.agents.triage import run_triage
 from ops_desk.agents.triage_guards import cases_waiting_for_triage
 from ops_desk.cases.autoclose import close_expired_cases
-from ops_desk.cases.models import Case
+from ops_desk.cases.models import Case, CaseState
 from ops_desk.messaging.delivery import deliver_case_event, notifies_operator
 from ops_desk.messaging.email_fallback import email_case_event
 from ops_desk.messaging.seam import MessengerUnavailableError
 
 logger = logging.getLogger(__name__)
 
+# Finished jobs, failed ones included, stay this long for debugging, then the purge deletes
+# them. The audit log, not the queue, is the record of what happened.
+FINISHED_JOB_RETENTION_HOURS = 30 * 24
+
 # A job counts as stalled when its worker has sent no heartbeat for this long. Procrastinate
 # workers send a heartbeat every 10 seconds by default.
 STALLED_WORKER_SECONDS = 30
 
-# Task names that must never run twice: jobs that send an action or a break-glass command to
-# the runner (ADR 0006). A stalled job of one of these types is marked failed instead of
-# retried. Slice 1 has none, so every job type is safe to retry.
-NEVER_RETRY: frozenset[str] = frozenset()
+
+class StalledJobPolicy(StrEnum):
+    """What the stalled-job recovery does with a job whose worker died mid-job (ADR 0006)."""
+
+    RETRY = "retry"
+    # For a job that sends an action or a break-glass command to the runner (slice 3). Its
+    # stalled job is marked failed instead, because running it twice could act twice.
+    NEVER_RETRY = "never-retry"
+
+
+# Every job type's stalled-job policy. No slice 1 job sends an action, so all are safe to
+# retry. A job type missing here is treated as never-retry, and a test fails until it is added.
+STALLED_JOB_POLICY: dict[str, StalledJobPolicy] = {
+    "retry_stalled_jobs": StalledJobPolicy.RETRY,
+    "post_case_event": StalledJobPolicy.RETRY,
+    "send_fallback_email": StalledJobPolicy.RETRY,
+    # A retried triage skips a case that is no longer `open`; the sweep ends its lost session.
+    "triage_case": StalledJobPolicy.RETRY,
+    "sweep_triage": StalledJobPolicy.RETRY,
+    "autoclose_resolved_cases": StalledJobPolicy.RETRY,
+    "purge_agent_transcripts": StalledJobPolicy.RETRY,
+    "purge_finished_jobs": StalledJobPolicy.RETRY,
+    "sleep_for_spike": StalledJobPolicy.RETRY,
+}
 
 
 async def recover_stalled_jobs(
     seconds_since_heartbeat: float = STALLED_WORKER_SECONDS,
-    never_retry: frozenset[str] = NEVER_RETRY,
+    policy: Mapping[str, StalledJobPolicy] = STALLED_JOB_POLICY,
 ) -> None:
     """Retry jobs whose worker died mid-job, or mark them failed if they must not run twice.
 
@@ -47,12 +74,12 @@ async def recover_stalled_jobs(
         seconds_since_heartbeat=seconds_since_heartbeat
     )
     for job in stalled_jobs:
-        if job.task_name in never_retry:
-            logger.warning(f"Marking stalled job {job.id} ({job.task_name}) failed, not retried")
-            await app.job_manager.finish_job(job, status=Status.FAILED, delete_job=False)
+        if policy.get(job.task_name, StalledJobPolicy.NEVER_RETRY) is StalledJobPolicy.RETRY:
+            logger.info(f"Retrying stalled job {job.id} ({job.task_name})")
+            await app.job_manager.retry_job(job)
             continue
-        logger.info(f"Retrying stalled job {job.id} ({job.task_name})")
-        await app.job_manager.retry_job(job)
+        logger.warning(f"Marking stalled job {job.id} ({job.task_name}) failed, not retried")
+        await app.job_manager.finish_job(job, status=Status.FAILED, delete_job=False)
 
 
 @app.periodic(cron="* * * * *")
@@ -126,6 +153,40 @@ def autoclose_resolved_cases(timestamp: int) -> None:
     """Close resolved cases whose autoclose window has ended. The time comes from the clock."""
     closed = close_expired_cases()
     logger.info(f"Autoclose closed {closed} resolved cases")
+
+
+@app.periodic(cron="* * * * *")
+@app.task(name="sweep_triage", queueing_lock="sweep_triage")
+def sweep_triage(timestamp: int) -> None:
+    """End lost agent sessions, then queue triage for every case still waiting for one.
+
+    This backs up the hand-off in `triage_case`, which a crashed job never reaches.
+    """
+    end_lost_sessions()
+    environment_ids = Case.objects.filter(state=CaseState.OPEN).values_list(
+        "environment_id", flat=True
+    )
+    for environment_id in set(environment_ids):
+        queue_waiting_triages(environment_id)
+
+
+@app.periodic(cron="17 3 * * *")
+@app.task(name="purge_agent_transcripts", queueing_lock="purge_agent_transcripts")
+def purge_agent_transcripts(timestamp: int) -> None:
+    """Empty agent transcripts older than each environment's `transcript_retention_days`."""
+    purge_old_transcripts()
+
+
+@app.periodic(cron="47 3 * * *")
+@app.task(name="purge_finished_jobs", queueing_lock="purge_finished_jobs")
+async def purge_finished_jobs(timestamp: int) -> None:
+    """Delete jobs that finished more than `FINISHED_JOB_RETENTION_HOURS` ago (ADR 0006)."""
+    await app.job_manager.delete_old_jobs(
+        nb_hours=FINISHED_JOB_RETENTION_HOURS,
+        include_failed=True,
+        include_cancelled=True,
+        include_aborted=True,
+    )
 
 
 @app.task(name="sleep_for_spike")
