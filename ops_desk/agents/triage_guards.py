@@ -7,12 +7,12 @@ waiting case again, and a periodic sweep does the same in case that hand-off was
 
 from __future__ import annotations
 
-from django.db import connection
 from django.db.models import QuerySet
 
 from ops_desk import clock
 from ops_desk.agents.models import AgentSession, SessionState
 from ops_desk.cases.models import Case, CaseState
+from ops_desk.database_locks import hold_transaction_lock
 from ops_desk.settings_store.store import current_value
 from ops_desk.tenancy.models import Environment
 
@@ -23,9 +23,7 @@ def lock_session_slots(environment: Environment) -> None:
     Two triages that count free slots at the same moment would both see one left. The lock
     makes them count, and start their sessions, one after the other.
     """
-    key = f"agent-session-slots:{environment.pk}"
-    with connection.cursor() as cursor:
-        cursor.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", [key])
+    hold_transaction_lock(f"agent-session-slots:{environment.pk}")
 
 
 def free_session_slots(environment: Environment) -> int:

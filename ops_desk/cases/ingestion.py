@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
-from django.db import connection, transaction
+from django.db import transaction
 from django.db.models import F
 
 from ops_desk import jobs
@@ -18,6 +18,7 @@ from ops_desk.audit.log import record_on_case
 from ops_desk.cases.autoclose import close_if_expired
 from ops_desk.cases.lifecycle import add_comment, transition
 from ops_desk.cases.models import Case, CaseState, ReceivedAlert, fingerprint_of
+from ops_desk.database_locks import hold_transaction_lock
 from ops_desk.tenancy.identity import Actor
 from ops_desk.tenancy.models import Environment
 from ops_desk.tickets.configured import ticket_store
@@ -81,9 +82,7 @@ def ingest(alert: NormalizedAlert, environment: Environment, actor: Actor) -> In
 
 def lock_fingerprint(environment: Environment, fingerprint: str) -> None:
     """Hold a transaction lock on this fingerprint, so concurrent deliveries dedup in order."""
-    key = f"case-fingerprint:{environment.pk}:{fingerprint}"
-    with connection.cursor() as cursor:
-        cursor.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", [key])
+    hold_transaction_lock(f"case-fingerprint:{environment.pk}:{fingerprint}")
 
 
 def already_received(alert: NormalizedAlert, environment: Environment) -> bool:
