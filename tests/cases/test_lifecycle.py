@@ -22,6 +22,7 @@ ALLOWED = {
     ("triaging", "remediating"),
     ("awaiting-human", "resolved"),
     ("remediating", "resolved"),
+    ("resolved", "open"),
     ("resolved", "closed"),
 }
 # The path from `open` that reaches each state, through allowed moves only.

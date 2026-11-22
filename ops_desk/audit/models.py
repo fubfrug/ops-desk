@@ -8,8 +8,8 @@ Check constraints refuse a row with no actor.
 from __future__ import annotations
 
 from django.db import models
-from django.utils import timezone
 
+from ops_desk import clock
 from ops_desk.tenancy.identity import ActorType
 from ops_desk.tenancy.models import Environment
 
@@ -28,7 +28,7 @@ class AuditEntry(models.Model):
     target_type = models.CharField(max_length=100)
     target_id = models.CharField(max_length=200)
     payload = models.JSONField(default=dict)
-    at = models.DateTimeField(default=timezone.now)
+    at = models.DateTimeField(default=clock.now)
 
     class Meta:
         ordering = ["-at", "-id"]

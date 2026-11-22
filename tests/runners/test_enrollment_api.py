@@ -10,7 +10,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from django.contrib.auth.models import User
 from django.test import Client
-from django.utils import timezone
+from fake_clock import FakeClock
 
 from ops_desk.audit.models import AuditEntry
 from ops_desk.tenancy.models import Environment, EnvironmentRole, Role
@@ -123,11 +123,10 @@ def test_expired_token_is_refused(
     client: Client,
     staging: Environment,
     staging_user: User,
-    monkeypatch: pytest.MonkeyPatch,
+    clock: FakeClock,
 ) -> None:
     token = create_token(client, staging_user, "staging")
-    later = timezone.now() + timedelta(hours=2)
-    monkeypatch.setattr(timezone, "now", lambda: later)
+    clock.advance(timedelta(hours=2))
 
     response = enroll(client, token)
 

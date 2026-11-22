@@ -2,7 +2,7 @@
 
 Every alert source adapter (Alertmanager first, ADR 0003) maps its own format to a
 `NormalizedAlert` and hands it here. Reopen inside the autoclose window and linking after
-close (ticket #7) extend this module; adapters do not change.
+close live here too (ADR 0013); adapters do not change.
 """
 
 from __future__ import annotations
@@ -14,7 +14,8 @@ from django.db import connection, transaction
 from django.db.models import F
 
 from ops_desk.audit.log import record
-from ops_desk.cases.lifecycle import add_comment
+from ops_desk.cases.autoclose import close_if_expired
+from ops_desk.cases.lifecycle import add_comment, transition
 from ops_desk.cases.models import Case, CaseState, ReceivedAlert, fingerprint_of
 from ops_desk.tenancy.identity import Actor
 from ops_desk.tenancy.models import Environment
@@ -55,15 +56,16 @@ class Ingested:
 def ingest(alert: NormalizedAlert, environment: Environment, actor: Actor) -> Ingested | None:
     """Apply one alert event, write its audit entries, and return what it did.
 
-    A firing alert opens a case, or comments on the live (not closed) case with the same
-    fingerprint. A recovery comments on the live case. An event already received, or a
-    recovery with no live case, does nothing and returns None.
+    A firing alert comments on the live (not closed) case with the same fingerprint, and
+    reopens it if it was resolved. With no live case, the firing opens a new case linked to
+    the most recent closed one. A recovery comments on the live case. An event already
+    received, or a recovery with no live case, does nothing and returns None.
     """
     with transaction.atomic():
         lock_fingerprint(environment, alert.fingerprint)
         if already_received(alert, environment):
             return None
-        outcome = apply(alert, live_case(environment, alert.fingerprint), environment, actor)
+        outcome = apply(alert, case_to_update(alert, environment), environment, actor)
         ReceivedAlert.objects.create(
             environment=environment,
             source_alert_id=alert.source_alert_id,
@@ -90,10 +92,27 @@ def already_received(alert: NormalizedAlert, environment: Environment) -> bool:
     ).exists()
 
 
+def case_to_update(alert: NormalizedAlert, environment: Environment) -> Case | None:
+    """The live case this alert lands on, or None.
+
+    If the autoclose job has not yet closed a resolved case whose window has ended, a firing
+    closes it here first, so the firing opens a new linked case instead of reopening it.
+    """
+    case = live_case(environment, alert.fingerprint)
+    if case is not None and alert.firing and close_if_expired(case):
+        return None
+    return case
+
+
 def live_case(environment: Environment, fingerprint: str) -> Case | None:
     """The newest case with this fingerprint that is not closed, or None."""
     cases = Case.objects.filter(environment=environment, fingerprint=fingerprint)
     return cases.exclude(state=CaseState.CLOSED).select_related("environment").first()
+
+
+def latest_closed_case(environment: Environment, fingerprint: str) -> Case | None:
+    cases = Case.objects.filter(environment=environment, fingerprint=fingerprint)
+    return cases.filter(state=CaseState.CLOSED).first()
 
 
 def apply(
@@ -105,6 +124,8 @@ def apply(
         return None
     if alert.firing:
         add_repeat_comment(case, alert, actor)
+        if case.state == CaseState.RESOLVED:
+            transition(case, CaseState.OPEN, actor)
     else:
         started = alert.starts_at.isoformat()
         add_comment(case, actor, f"recovered: the alert that started at {started} stopped firing")
@@ -120,6 +141,7 @@ def open_case(alert: NormalizedAlert, environment: Environment, actor: Actor) ->
         alert_name=alert.alert_name,
         host=alert.host,
         service=alert.service,
+        earlier_case=latest_closed_case(environment, alert.fingerprint),
     )
     record(
         actor=actor,
@@ -127,7 +149,11 @@ def open_case(alert: NormalizedAlert, environment: Environment, actor: Actor) ->
         action="case.open",
         target_type="case",
         target_id=str(case.pk),
-        payload={"fingerprint": case.fingerprint, "severity": case.severity},
+        payload={
+            "fingerprint": case.fingerprint,
+            "severity": case.severity,
+            "earlier_case": case.earlier_case_id,
+        },
     )
     ticket_store().mirror(case)
     return case

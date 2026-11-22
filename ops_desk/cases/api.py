@@ -16,7 +16,7 @@ from ops_desk.cases.operator_actions import (
     comment_as,
     resolve_as,
 )
-from ops_desk.cases.scoped_reads import case_in_scope, cases_in_scope
+from ops_desk.cases.scoped_reads import case_in_scope, cases_in_scope, later_cases
 from ops_desk.cases.timeline import timeline_for
 from ops_desk.tenancy.identity import UserIdentity
 
@@ -43,10 +43,15 @@ def case_list(request: HttpRequest) -> JsonResponse:
 
 @api_view
 def case_detail(request: HttpRequest, case_id: int) -> JsonResponse:
-    """One case, with its timeline of comments and state changes."""
+    """One case, with its timeline and the IDs of the earlier and later cases it links to."""
     identity = UserIdentity(request.user)
     case = case_in_scope(identity, case_id)
-    return JsonResponse(case_as_json(case) | {"timeline": timeline_for(case, identity)})
+    details = {
+        "earlier_case": case.earlier_case_id,
+        "later_cases": [later.pk for later in later_cases(case)],
+        "timeline": timeline_for(case, identity),
+    }
+    return JsonResponse(case_as_json(case) | details)
 
 
 @api_view

@@ -7,9 +7,9 @@ from __future__ import annotations
 
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
-from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
+from ops_desk import clock
 from ops_desk.runners.access import MANAGING_ROLES, managed_environment, managed_runner
 from ops_desk.runners.api import runners_in_scope
 from ops_desk.runners.enrollment import IssuedToken, create_enrollment_token
@@ -18,7 +18,7 @@ from ops_desk.tenancy.models import Environment
 
 
 def page_context(request: HttpRequest, issued: IssuedToken | None = None) -> dict[str, object]:
-    now = timezone.now()
+    now = clock.now()
     runners = [(runner, runner.state(now)) for runner in runners_in_scope(request.user)]
     managed = Environment.objects.filter(
         roles__user=request.user, roles__role__in=MANAGING_ROLES
