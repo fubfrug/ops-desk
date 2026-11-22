@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Runners | ops-desk{% endblock %}
+{% block content %}
+  <h1>Runners</h1>
+
+  {% if issued %}
+    <section>
+      <h2>Enroll a runner in {{ issued.environment.slug }}</h2>
+      <p>Run this command on the runner host. The token works once and expires
+        {{ issued.expires_at|date:"Y-m-d H:i:s e" }}. This page shows it only now.</p>
+      <pre><code>python -m runner enroll --core-url {{ core_url }} --token {{ issued.token }} --name RUNNER-NAME</code></pre>
+    </section>
+  {% endif %}
+
+  {% if runners %}
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Environment</th>
+          <th>State</th>
+          <th>Version</th>
+          <th>Last seen</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for runner, state in runners %}
+          <tr>
+            <td>{{ runner.name }}</td>
+            <td>{{ runner.environment.slug }}</td>
+            <td>{{ state }}</td>
+            <td>
+              {% if runner.protocol_version %}protocol {{ runner.protocol_version }}, runner {{ runner.runner_version }}{% else %}unknown{% endif %}
+            </td>
+            <td>{{ runner.last_seen_at|date:"Y-m-d H:i:s"|default:"never" }}</td>
+            <td>
+              {% if state != "revoked" %}
+                <form method="post" action="{% url 'runner-revoke' runner.pk %}">
+                  {% csrf_token %}
+                  <button type="submit">Revoke</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p>No runners in your environments.</p>
+  {% endif %}
+
+  {% if managed_environments %}
+    <form method="post" action="{% url 'runner-enroll' %}">
+      {% csrf_token %}
+      <label>Environment
+        <select name="environment">
+          {% for environment in managed_environments %}
+            <option value="{{ environment.slug }}">{{ environment.slug }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <button type="submit">Create enrollment token</button>
+    </form>
+  {% endif %}
+{% endblock %}

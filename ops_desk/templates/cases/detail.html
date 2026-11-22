@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Case #{{ case.pk }} | ops-desk{% endblock %}
+{% block content %}
+  <p><a href="{% url 'cases' %}">All cases</a></p>
+  <h1>#{{ case.pk }} {{ case.title }}</h1>
+  <dl>
+    <dt>State</dt>
+    <dd>{{ case.state }}</dd>
+    <dt>Severity</dt>
+    <dd>{{ case.severity|default:"none" }}</dd>
+    <dt>Environment</dt>
+    <dd>{{ case.environment.slug }}</dd>
+    <dt>Opened</dt>
+    <dd>{{ case.opened_at|date:"Y-m-d H:i:s" }}</dd>
+    <dt>Alert</dt>
+    <dd>{{ case.alert_name }}</dd>
+    <dt>Host</dt>
+    <dd>{{ case.host|default:"none" }}</dd>
+    <dt>Service</dt>
+    <dd>{{ case.service|default:"none" }}</dd>
+    <dt>Fingerprint</dt>
+    <dd><code>{{ case.fingerprint|default:"none" }}</code></dd>
+    <dt>Runbook</dt>
+    <dd>
+      {% if runbook.url|lower|slice:":4" == "http" %}
+        <a href="{{ runbook.url }}" rel="noopener noreferrer">{{ runbook.url }}</a>
+      {% else %}
+        {{ runbook.url|default:"none" }}
+      {% endif %}
+      {% if runbook.label %}
+        <strong>({{ runbook.label }})</strong>
+        {% if runbook.pull_request_url %}
+          <a href="{{ runbook.pull_request_url }}" rel="noopener noreferrer">pull request</a>
+        {% endif %}
+      {% endif %}
+    </dd>
+    <dt>Earlier case</dt>
+    <dd>
+      {% if case.earlier_case_id %}
+        <a href="{% url 'case' case.earlier_case_id %}">#{{ case.earlier_case_id }}</a>
+      {% else %}
+        none
+      {% endif %}
+    </dd>
+    <dt>Later cases</dt>
+    <dd>
+      {% for later in later_cases %}
+        <a href="{% url 'case' later.pk %}">#{{ later.pk }}</a>
+      {% empty %}
+        none
+      {% endfor %}
+    </dd>
+  </dl>
+  {% if error %}
+    <p role="alert"><strong>Not saved:</strong> {{ error }}</p>
+  {% endif %}
+  {% if can_resolve %}
+    <form method="post" action="{% url 'case-resolve' case.pk %}">
+      {% csrf_token %}
+      <button type="submit">Resolve</button>
+    </form>
+  {% endif %}
+  {% if latest_triage %}
+    <h2>Triage</h2>
+    {% include "cases/triage_result.html" with result=latest_triage %}
+  {% endif %}
+  <h2>Timeline</h2>
+  <ol>
+    {% for item in timeline %}
+      <li>
+        <time>{{ item.at }}</time>
+        {% if item.kind == "comment" %}
+          <strong>{{ item.author.name }}</strong> ({{ item.author.type }}):
+          <span style="white-space: pre-wrap">{{ item.body }}</span>
+        {% elif item.kind == "tool_call" %}
+          {{ item.actor.type }}:{{ item.actor.id }} called <code>{{ item.tool }}</code>
+          ({{ item.status }}) with <code>{{ item.arguments }}</code>
+          <pre>{{ item.output }}</pre>
+        {% elif item.kind == "triage_result" %}
+          {{ item.actor.type }}:{{ item.actor.id }} recorded a triage result
+          {% include "cases/triage_result.html" with result=item.result %}
+        {% elif item.from %}
+          {{ item.actor.type }}:{{ item.actor.id }} moved the case {{ item.from }} → {{ item.to }}
+        {% else %}
+          {{ item.actor.type }}:{{ item.actor.id }} opened the case
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ol>
+  <h2>Agent sessions</h2>
+  {% for session in agent_sessions %}
+    <section>
+      <h3>Session {{ session.pk }} ({{ session.state }}, {{ session.model }})</h3>
+      <p>Started {{ session.started_at|date:"Y-m-d H:i:s" }}{% if session.ended_at %}, ended {{ session.ended_at|date:"Y-m-d H:i:s" }}{% endif %}. Tokens used: {{ session.tokens_used }}.</p>
+      <details>
+        <summary>Transcript</summary>
+        <pre>{{ session.transcript|default:"(none)" }}</pre>
+      </details>
+    </section>
+  {% empty %}
+    <p>No agent session yet.</p>
+  {% endfor %}
+  {% if can_comment %}
+    <form method="post" action="{% url 'case-comment' case.pk %}">
+      {% csrf_token %}
+      <label for="comment-body">Comment</label>
+      <textarea id="comment-body" name="body" rows="3" required></textarea>
+      <button type="submit">Add comment</button>
+    </form>
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Chat links · ops-desk{% endblock %}
+{% block content %}
+<h1>Chat links</h1>
+<p>A linked chat account can comment on cases in its case topics, as you.</p>
+
+{% if code %}
+  <p><strong>Your code: <code>{{ code }}</code></strong></p>
+  <p>{{ instructions }}</p>
+{% endif %}
+
+<form method="post">
+  {% csrf_token %}
+  <button type="submit">Get a link code</button>
+</form>
+
+<h2>Linked accounts</h2>
+{% if links %}
+  <ul>
+    {% for link in links %}
+      <li>{{ link.provider }} account {{ link.external_id }}, linked {{ link.linked_at }}</li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <p>No chat account is linked.</p>
+{% endif %}
+{% endblock %}
