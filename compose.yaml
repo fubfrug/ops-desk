@@ -1,4 +1,4 @@
-# Local stack: the core, its job worker, Postgres, and the runner.
+# Local stack: the core, its job worker, Postgres, the runner, and the optional Telegram bot.
 # The default secret values below are for local development only. Production values come from
 # the deployment (Ansible and SOPS), never from this file.
 name: ops-desk
@@ -9,6 +9,11 @@ x-database-env: &database-env
   POSTGRES_DB: ops_desk
   POSTGRES_USER: ops_desk
   POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ops_desk}
+
+# Messaging stays off unless both are set in your shell. Never write the token in this file.
+x-telegram-env: &telegram-env
+  TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+  TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
 
 services:
   db:
@@ -33,7 +38,7 @@ services:
       context: .
       dockerfile: docker/core.Dockerfile
     environment:
-      <<: *database-env
+      <<: [*database-env, *telegram-env]
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-development-only-not-a-secret}
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,core}
     ports:
@@ -51,7 +56,7 @@ services:
       timeout: 3s
       retries: 10
 
-  # Runs Procrastinate jobs, including the periodic ones such as autoclose (ADR 0006).
+  # Runs Procrastinate jobs: periodic ones such as autoclose, and topic posts (ADR 0006).
   # It waits for the core, because the core runs the migrations on start.
   worker:
     build:
@@ -59,7 +64,22 @@ services:
       dockerfile: docker/core.Dockerfile
     command: ["python", "manage.py", "procrastinate", "worker"]
     environment:
-      <<: *database-env
+      <<: [*database-env, *telegram-env]
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-development-only-not-a-secret}
+    restart: unless-stopped
+    depends_on:
+      core:
+        condition: service_healthy
+
+  # The Telegram long-poll loop. Start it with `docker compose --profile telegram up`.
+  bot:
+    profiles: ["telegram"]
+    build:
+      context: .
+      dockerfile: docker/core.Dockerfile
+    command: ["python", "manage.py", "run_bot"]
+    environment:
+      <<: [*database-env, *telegram-env]
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-development-only-not-a-secret}
     restart: unless-stopped
     depends_on:

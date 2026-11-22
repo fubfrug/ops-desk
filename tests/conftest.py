@@ -7,10 +7,28 @@ from datetime import UTC, datetime
 
 import pytest
 from django.contrib.auth.models import User
+from django.db import connection
 from fake_clock import FakeClock
 
 from ops_desk.clock import time_source
 from ops_desk.tenancy.models import Environment, EnvironmentRole, Organization, Role
+
+QUEUE_TABLES = (
+    "procrastinate_events",
+    "procrastinate_periodic_defers",
+    "procrastinate_jobs",
+    "procrastinate_workers",
+)
+
+
+@pytest.fixture
+def empty_job_queue(transactional_db: None) -> None:
+    """Empty Procrastinate's tables, and let the test commit for real.
+
+    Django's test flush skips these tables because Procrastinate's models are unmanaged.
+    """
+    with connection.cursor() as cursor:
+        cursor.execute(f"TRUNCATE {', '.join(QUEUE_TABLES)} RESTART IDENTITY CASCADE")
 
 
 @pytest.fixture
