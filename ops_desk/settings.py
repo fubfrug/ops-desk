@@ -36,6 +36,7 @@ INSTALLED_APPS = [
     "ops_desk.runners",
     "ops_desk.evidence",
     "ops_desk.agents",
+    "ops_desk.runbooks",
     "ops_desk.messaging",
 ]
 

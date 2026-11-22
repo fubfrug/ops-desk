@@ -17,6 +17,7 @@ from ops_desk.cases.operator_actions import (
 )
 from ops_desk.cases.scoped_reads import case_in_scope, cases_in_scope, later_cases
 from ops_desk.cases.timeline import timeline_for
+from ops_desk.runbooks.drafts import runbook_link
 from ops_desk.tenancy.identity import UserIdentity
 
 PAGE_SIZE = 200
@@ -71,6 +72,7 @@ def render_case(
         "case": case,
         "timeline": timeline_for(case, identity),
         "later_cases": later_cases(case),
+        "runbook": runbook_link(case),
         "agent_sessions": sessions,
         "latest_triage": next((session.result for session in reversed(sessions)), None),
         "can_comment": can_change,

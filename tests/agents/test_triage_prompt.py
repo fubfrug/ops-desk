@@ -17,7 +17,11 @@ from django.test import Client
 from fake_clock import FakeClock
 from scripted_agent import ScriptedAgentRuntime
 
+from ops_desk.cases.models import Case
+from ops_desk.runbooks.models import RunbookDraft
+
 RUNBOOK = "https://forgejo.example/ops/runbooks/disk-full.md"
+DRAFT_URL = "https://git.example/floorwatch/infra/src/branch/ops-desk/runbook-disk-full-1/x.md"
 
 # The in-process worker reads jobs on its own connection, so every test commits for real.
 pytestmark = pytest.mark.usefixtures("empty_job_queue")
@@ -59,6 +63,38 @@ def test_a_case_without_a_runbook_says_so_in_the_prompt(
 
     [request] = agent_runtime.requests
     assert "Runbook: none (the alert has no `runbook_url` annotation)" in request.prompt
+    assert "open_runbook_pr" in request.prompt
+
+
+def test_a_later_case_of_the_same_alert_is_told_about_the_open_draft(
+    client: Client,
+    staging_source_token: str,
+    agent_runtime: ScriptedAgentRuntime,
+    run_jobs: Callable[[], None],
+) -> None:
+    first_id = open_case(client, staging_source_token)
+    run_jobs()
+    first = Case.objects.get(pk=first_id)
+    RunbookDraft.objects.create(
+        environment=first.environment,
+        case=first,
+        alert_name=first.alert_name,
+        repository="floorwatch/infra",
+        path="runbooks/disk-full.md",
+        pr_number=42,
+        pull_request_url="https://git.example/floorwatch/infra/pulls/42",
+        branch="ops-desk/runbook-disk-full-1",
+        base_branch="main",
+        draft_url=DRAFT_URL,
+        main_url="https://git.example/floorwatch/infra/src/branch/main/runbooks/disk-full.md",
+    )
+    body = webhook_body(alert(host="db-9"))
+
+    post_webhook(client, body, staging_source_token)
+    run_jobs()
+
+    later_request = agent_runtime.requests[-1]
+    assert f"Runbook: {DRAFT_URL} (draft, unreviewed)" in later_request.prompt
 
 
 def test_a_linked_case_prompt_includes_the_earlier_case_and_its_triage(

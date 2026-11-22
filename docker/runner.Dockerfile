@@ -11,9 +11,10 @@ ENV UV_COMPILE_BYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     OPS_DESK_RUNNER_HOME=/var/lib/ops-desk-runner
 
-# The read-only SSH tool calls the system `ssh` binary (ADR 0018).
+# The read-only SSH tool calls the system `ssh` binary (ADR 0018). The runbook PR tool calls
+# `git`, which signs commits with `ssh-keygen` (ADR 0020).
 RUN apt-get update \
-    && apt-get install --yes --no-install-recommends openssh-client \
+    && apt-get install --yes --no-install-recommends openssh-client git ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

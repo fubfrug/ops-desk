@@ -68,9 +68,7 @@ def draft_for(root: Path, path: str, signing_key: str) -> RunbookDraft:
 @pytest.fixture
 def signing_key(tmp_path: Path) -> str:
     key_file = tmp_path / "agent_key"
-    subprocess.run(
-        ["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key_file)], check=True
-    )
+    subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key_file)], check=True)
     return key_file.read_text()
 
 

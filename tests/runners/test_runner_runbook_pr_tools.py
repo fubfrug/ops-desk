@@ -45,6 +45,7 @@ endpoint = "{FORGEJO_URL}"
 token = "{READ_TOKEN}"
 """
 
+WEB_ROOT = f"{FORGEJO_URL}/floorwatch/infra/src/branch"
 RUNBOOK = "# HighLoad\n\n1. Check `uptime` on the host.\n"
 
 
@@ -117,8 +118,8 @@ def test_opening_a_runbook_pr_returns_the_draft_and_main_links(tmp_path: Path) -
         "pull_request_url": f"{FORGEJO_URL}/floorwatch/infra/pulls/42",
         "branch": "ops-desk/runbook-1",
         "base": "main",
-        "draft_url": f"{FORGEJO_URL}/floorwatch/infra/src/branch/ops-desk/runbook-1/runbooks/high-load.md",
-        "main_url": f"{FORGEJO_URL}/floorwatch/infra/src/branch/main/runbooks/high-load.md",
+        "draft_url": f"{WEB_ROOT}/ops-desk/runbook-1/runbooks/high-load.md",
+        "main_url": f"{WEB_ROOT}/main/runbooks/high-load.md",
     }
     [draft] = pull_requests.drafts
     assert (draft.owner, draft.repository, draft.path) == (

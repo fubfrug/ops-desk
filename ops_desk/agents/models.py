@@ -27,9 +27,14 @@ class SessionScope(models.TextChoices):
 
     READ_CASE = "case:read"
     CALL_EVIDENCE_TOOLS = "evidence:call"
+    OPEN_RUNBOOK_PR = "runbook:open_pr"
 
 
-TRIAGE_SCOPES = (SessionScope.READ_CASE, SessionScope.CALL_EVIDENCE_TOOLS)
+TRIAGE_SCOPES = (
+    SessionScope.READ_CASE,
+    SessionScope.CALL_EVIDENCE_TOOLS,
+    SessionScope.OPEN_RUNBOOK_PR,
+)
 
 
 class ApproveScopeRefusedError(ValueError):

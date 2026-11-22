@@ -17,6 +17,12 @@ from ops_desk.audit.models import AuditEntry
 from ops_desk.cases.models import Case
 from ops_desk.tenancy.identity import ActorType
 
+RUNBOOK_DRAFT_TEXTS = {
+    "case.runbook_draft_opened": "Draft runbook (draft, unreviewed)",
+    "case.runbook_draft_merged": "Runbook PR merged; the runbook is now",
+    "case.runbook_draft_closed": "Runbook PR closed without merging; the draft was",
+}
+
 # Case actions that never post. The tool call's result posts instead.
 UNPOSTED_ACTIONS = frozenset({"case.tool_call"})
 
@@ -39,6 +45,14 @@ def event_text(entry: AuditEntry, case: Case) -> str:
         return f"Triage started ({actor_label(entry)}, model {entry.payload['model']})"
     if entry.action == "case.triage_result":
         return triage_result_text(entry)
+    return other_event_text(entry)
+
+
+def other_event_text(entry: AuditEntry) -> str:
+    """A draft runbook event, or else the action name and its payload."""
+    lead = RUNBOOK_DRAFT_TEXTS.get(entry.action)
+    if lead is not None:
+        return f"{lead} at {entry.payload['url']}\nPR: {entry.payload['pull_request_url']}"
     return f"{entry.action} ({actor_label(entry)}): {json.dumps(entry.payload, sort_keys=True)}"
 
 

@@ -8,6 +8,9 @@ append-only audit log, because the record row can be updated and the audit log c
 If the runner's link drops, the call keeps waiting until its timeout, and the record shows
 `timed_out` after that. A reply the runner held across the drop and delivers later still
 lands on the record, audited with the runner as the actor (ADR 0017).
+
+A completed `open_runbook_pr` call also records the draft runbook PR on the case, late or
+not, so the case links the draft as soon as the runner reports the PR (ADR 0020).
 """
 
 from __future__ import annotations
@@ -19,6 +22,7 @@ from ops_desk import clock
 from ops_desk.audit.log import record
 from ops_desk.cases.models import Case
 from ops_desk.evidence.models import AWAITING_REPLY, ToolCallRecord, ToolCallStatus
+from ops_desk.runbooks.drafts import OPEN_RUNBOOK_PR_TOOL, record_opened_draft
 from ops_desk.runners.connections import RunnerTimeoutError, RunnerUnavailableError, ToolReply
 from ops_desk.runners.identity import RunnerIdentity
 from ops_desk.runners.models import Runner
@@ -107,6 +111,8 @@ def finish_tool_call(
             "late": late,
         }
         audit_on_case(identity, tool_call.case, "case.tool_result", payload)
+        if tool_call.tool == OPEN_RUNBOOK_PR_TOOL and status == ToolCallStatus.COMPLETED:
+            record_opened_draft(identity, tool_call.case, output)
     return tool_call
 
 
