@@ -12,7 +12,7 @@ import time
 from collections.abc import Mapping
 from enum import StrEnum
 
-from procrastinate import RetryStrategy
+from procrastinate import JobContext, RetryStrategy
 from procrastinate.contrib.django import app
 from procrastinate.exceptions import AlreadyEnqueued
 from procrastinate.jobs import Status
@@ -52,6 +52,7 @@ class StalledJobPolicy(StrEnum):
 # retry. A job type missing here is treated as never-retry, and a test fails until it is added.
 STALLED_JOB_POLICY: dict[str, StalledJobPolicy] = {
     "retry_stalled_jobs": StalledJobPolicy.RETRY,
+    # Also retried with backoff when the chat app is down (`TOPIC_POST_RETRY`).
     "post_case_event": StalledJobPolicy.RETRY,
     "send_fallback_email": StalledJobPolicy.RETRY,
     # A retried triage skips a case that is no longer `open`; the sweep ends its lost session.
@@ -90,17 +91,27 @@ async def retry_stalled_jobs(timestamp: int) -> None:
     await recover_stalled_jobs()
 
 
-@app.task(name="post_case_event")
-def post_case_event(audit_entry_id: int) -> None:
+# A topic post that cannot reach the chat app tries again after 2, 4, 8, ... seconds, 10 times
+# in all: about 34 minutes. The per-case lock is `ordered`, so a post waiting for its retry
+# holds back the case's later posts, and the topic keeps the timeline's order.
+TOPIC_POST_RETRY = RetryStrategy(
+    max_attempts=10, exponential_wait=2, retry_exceptions=[MessengerUnavailableError]
+)
+
+
+@app.task(name="post_case_event", retry=TOPIC_POST_RETRY, pass_context=True)
+def post_case_event(context: JobContext, audit_entry_id: int) -> None:
     """Post one case event to the case's topic. Queued with a per-case lock, so posts keep order.
 
-    If the messenger cannot be reached, the job fails and Procrastinate keeps it. An event
-    that would ring the operator goes to email instead, through `send_fallback_email`.
+    If the messenger cannot be reached, the job retries with backoff (`TOPIC_POST_RETRY`). An
+    event that would ring the operator also goes to email on the first failure, through
+    `send_fallback_email`, so the operator hears at once and only once.
     """
     try:
         deliver_case_event(audit_entry_id)
     except MessengerUnavailableError:
-        if notifies_operator(audit_entry_id):
+        first_attempt = context.job.attempts == 0
+        if first_attempt and notifies_operator(audit_entry_id):
             send_fallback_email.defer(audit_entry_id=audit_entry_id)
         raise
 

@@ -67,6 +67,15 @@ where each guard sits, what "wait" means, and what a storm group is.
 - `STALLED_JOB_POLICY` in `ops_desk/jobs.py` names a policy, `retry` or `never-retry`, for
   every job type. Every slice 1 type is `retry`. A type missing from the table is treated
   as `never-retry`, and a test fails until the type is added, so slice 3 cannot forget.
+- Besides stalled-job recovery, two job types retry their own failures:
+
+  | Job | Retries on | Backoff |
+  |---|---|---|
+  | `post_case_event` | `MessengerUnavailableError` | 10 attempts, 2, 4, 8, ... seconds (about 34 minutes). Added 2026-11-22. |
+  | `send_fallback_email` | `OSError` | 5 attempts, 60 seconds apart, growing linearly |
+
+  `post_case_event` keeps its per-case `ordered` lock while it waits, so later posts for the
+  case wait too. It sends the fallback email only on its first failure.
 - `finish_triage` locks the session and does nothing if it already ended, so the triage job
   and the sweep can both reach a session at the end of its budget.
 
