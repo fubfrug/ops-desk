@@ -54,10 +54,10 @@ check refuses the form. The core does not yet trust the reverse proxy's `X-Forwa
 header. Do the steps in
 [let the core trust the proxy's headers](core.md#let-the-core-trust-the-proxys-headers).
 
-## The runner restarts with `PermissionError`
+## The runner restarts with `cannot read`
 
 ```text
-PermissionError: [Errno 13] Permission denied: '/etc/ops-desk-runner/held_credentials.toml'
+[CRITICAL] runner: Cannot start: cannot read /etc/ops-desk-runner/held_credentials.toml. The runner runs as uid 999. ...
 ```
 
 The runner runs as uid 999 and cannot read the credentials file. In the runner folder:

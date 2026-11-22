@@ -106,8 +106,9 @@ from its output and never logs one. A missing file means the runner holds no cre
    sudo chmod 600 config/held_credentials.toml
    ```
 
-   The runner runs as uid 999. If the runner cannot read the file, it stops with
-   `PermissionError` and restarts in a loop.
+   The runner runs as uid 999. If the runner cannot read the file, it logs
+   `Cannot start: cannot read /etc/ops-desk-runner/held_credentials.toml` and restarts in a
+   loop.
 
 The file has one table for each credential:
 

@@ -36,12 +36,21 @@ def load_held_credentials(path: Path) -> dict[str, HeldCredential]:
     """Read the credentials file. A missing file means the runner holds no credentials.
 
     Raises:
-        HeldCredentialsFileError: the file is not TOML or has the wrong shape.
+        HeldCredentialsFileError: the runner cannot read the file, or the file is not TOML or
+            has the wrong shape.
     """
     if not path.exists():
         return {}
     try:
-        data = tomllib.loads(path.read_text())
+        text = path.read_text()
+    except PermissionError:
+        raise HeldCredentialsFileError(
+            f"cannot read {path}. The runner runs as uid 999. In the runner folder on the host, "
+            "run `sudo chown 999 config/held_credentials.toml` and "
+            "`sudo chmod 600 config/held_credentials.toml`"
+        ) from None
+    try:
+        data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as error:
         # The decode error can quote the line, which may hold a secret. Keep only the place.
         raise HeldCredentialsFileError(
