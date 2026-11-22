@@ -13,6 +13,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from django.contrib.auth.models import User
 from django.test import Client
 
+from ops_desk.cases.models import Case
 from ops_desk.runners.gateway import serve_runner
 from ops_desk.tenancy.models import Environment
 from runner.credentials import RunnerCredentials
@@ -87,3 +88,15 @@ def api_get(client: Client, staging_user: User) -> Callable[[str], object]:
         return response.json()
 
     return get
+
+
+@pytest.fixture
+def staging_case(staging: Environment) -> Case:
+    return Case.objects.create(
+        environment=staging, title="HighLoad on web-1", alert_name="HighLoad"
+    )
+
+
+@pytest.fixture
+def production_case(production: Environment) -> Case:
+    return Case.objects.create(environment=production, title="DiskFull on db-1")

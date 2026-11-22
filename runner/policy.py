@@ -4,11 +4,15 @@ The environment owner writes the file, and Ansible deploys it. The runner refuse
 call outside it, whatever the core says. The file is TOML:
 
     # Tools the core may call. The runner refuses every other tool.
-    allowed_tools = ["promql"]
+    allowed_tools = ["promql", "ssh", "forgejo_read"]
 
     # The endpoints each held credential may reach. A credential with no entry reaches nothing.
     [credentials.prometheus]
     endpoints = ["http://prometheus:9090"]
+
+    # The hosts the read-only SSH key may reach, as exact names.
+    [credentials.ssh]
+    hosts = ["web-1.floorwatch.internal"]
 
 A missing file means an empty policy, which refuses everything. A malformed file stops the
 runner from starting, so an owner's mistake is loud instead of silently permissive.
@@ -34,10 +38,11 @@ class PolicyRefusalError(Exception):
 
 @dataclass(frozen=True)
 class Policy:
-    """Allowed tool names, and the endpoints each credential may reach, by credential name."""
+    """Allowed tool names, and the endpoints and hosts each credential may reach, by name."""
 
     allowed_tools: frozenset[str] = frozenset()
     endpoints: dict[str, frozenset[str]] = field(default_factory=dict)
+    hosts: dict[str, frozenset[str]] = field(default_factory=dict)
 
     def check_tool(self, tool: str) -> None:
         """Raises: PolicyRefusalError: the tool is not in `allowed_tools`."""
@@ -50,6 +55,13 @@ class Policy:
         if normalized_endpoint(endpoint) not in allowed:
             raise PolicyRefusalError(
                 f"credential {credential_name!r} may not reach {endpoint} under the local policy"
+            )
+
+    def check_host(self, credential_name: str, host: str) -> None:
+        """Raises: PolicyRefusalError: the credential may not reach this host."""
+        if host not in self.hosts.get(credential_name, frozenset()):
+            raise PolicyRefusalError(
+                f"credential {credential_name!r} may not reach host {host} under the local policy"
             )
 
 
@@ -71,22 +83,29 @@ def load_policy(path: Path) -> Policy:
         data = tomllib.loads(path.read_text())
     except tomllib.TOMLDecodeError as error:
         raise PolicyFileError(f"{path} is not valid TOML: {error}") from error
+    credentials = credential_tables(data.get("credentials", {}), path)
     return Policy(
         allowed_tools=frozenset(string_list(data, "allowed_tools", path)),
-        endpoints=credential_endpoints(data.get("credentials", {}), path),
+        endpoints={name: endpoint_set(entry, path) for name, entry in credentials.items()},
+        hosts={
+            name: frozenset(string_list(entry, "hosts", path))
+            for name, entry in credentials.items()
+        },
     )
 
 
-def credential_endpoints(section: object, path: Path) -> dict[str, frozenset[str]]:
+def endpoint_set(entry: dict[str, object], path: Path) -> frozenset[str]:
+    listed = string_list(entry, "endpoints", path)
+    return frozenset(normalized_endpoint(endpoint) for endpoint in listed)
+
+
+def credential_tables(section: object, path: Path) -> dict[str, dict[str, object]]:
     if not isinstance(section, dict):
         raise PolicyFileError(f"{path}: [credentials] must be a table")
-    endpoints = {}
     for name, entry in section.items():
         if not isinstance(entry, dict):
             raise PolicyFileError(f"{path}: [credentials.{name}] must be a table")
-        listed = string_list(entry, "endpoints", path)
-        endpoints[name] = frozenset(normalized_endpoint(endpoint) for endpoint in listed)
-    return endpoints
+    return section
 
 
 def string_list(table: dict[str, object], key: str, path: Path) -> list[str]:

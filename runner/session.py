@@ -1,8 +1,8 @@
 """The runner end of the protocol: the handshake, then heartbeats and answers until close.
 
-Each tool call runs in its own task, so a slow query does not hold up heartbeats or other
-calls. Runs over any `Transport`. `runner.websocket_client` supplies a WebSocket in production, and
-tests supply an in-memory pair.
+Each tool call runs in its own task in the runner's `Outbox`, so a slow query does not hold up
+heartbeats or other calls. Runs over any `Transport`. `runner.websocket_client` supplies a
+WebSocket in production, and tests supply an in-memory pair.
 """
 
 from __future__ import annotations
@@ -10,10 +10,10 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from collections.abc import Coroutine
 
 from runner import RUNNER_VERSION
 from runner.credentials import RunnerCredentials
+from runner.outbox import Outbox
 from runner.toolbox import Toolbox
 from runner_protocol.messages import (
     HEARTBEAT_INTERVAL_SECONDS,
@@ -77,10 +77,13 @@ async def run_session(
     credentials: RunnerCredentials,
     heartbeat_interval: float = HEARTBEAT_INTERVAL_SECONDS,
     toolbox: Toolbox | None = None,
+    outbox: Outbox | None = None,
 ) -> None:
     """Handshake, then send heartbeats and answer the core until the link closes.
 
-    With no `toolbox`, the runner has an empty policy and refuses every tool call.
+    With no `toolbox`, the runner has an empty policy and refuses every tool call. Pass the
+    same `outbox` to every session of one runner process, so a tool call that outlives its
+    link delivers its reply on the next one.
 
     Raises:
         TransportClosedError: the link closed. The caller decides whether to reconnect.
@@ -88,47 +91,30 @@ async def run_session(
     """
     await handshake(transport, credentials)
     logger.info(f"Connected to the core as runner {credentials.runner_id}")
-    session = SessionTasks(transport, toolbox or Toolbox())
-    session.start(send_heartbeats(transport, heartbeat_interval))
+    outbox = outbox or Outbox()
+    heartbeats = asyncio.create_task(send_heartbeats(transport, heartbeat_interval))
     try:
+        await outbox.attach(transport)
         while True:
-            session.answer(await transport.receive())
+            answer(await transport.receive(), toolbox or Toolbox(), outbox)
     finally:
-        await session.stop()
+        outbox.detach(transport)
+        heartbeats.cancel()
+        with contextlib.suppress(asyncio.CancelledError, TransportClosedError):
+            await heartbeats
 
 
-class SessionTasks:
-    """The background tasks of one session: heartbeats and the tool calls in flight."""
-
-    def __init__(self, transport: Transport, toolbox: Toolbox) -> None:
-        self.transport = transport
-        self.toolbox = toolbox
-        self.tasks: set[asyncio.Task[None]] = set()
-
-    def start(self, work: Coroutine[object, object, None]) -> None:
-        task = asyncio.create_task(work)
-        self.tasks.add(task)
-        task.add_done_callback(self.tasks.discard)
-
-    def answer(self, text: str) -> None:
-        try:
-            message = decode(text)
-        except ProtocolError as error:
-            logger.warning(f"Core sent a malformed frame: {error}")
-            return
-        if isinstance(message, ToolCall):
-            self.start(answer_tool_call(self.transport, self.toolbox, message))
-            return
-        if isinstance(message, Refusal):
-            logger.warning(f"Core refused message {message.correlation_id}: {message.reason}")
-
-    async def stop(self) -> None:
-        """Cancel the tasks. A call still running loses its result (held results: ticket #10)."""
-        for task in list(self.tasks):
-            task.cancel()
-        for task in list(self.tasks):
-            with contextlib.suppress(asyncio.CancelledError, Exception):
-                await task
+def answer(text: str, toolbox: Toolbox, outbox: Outbox) -> None:
+    try:
+        message = decode(text)
+    except ProtocolError as error:
+        logger.warning(f"Core sent a malformed frame: {error}")
+        return
+    if isinstance(message, ToolCall):
+        outbox.start(answer_tool_call(toolbox, outbox, message))
+        return
+    if isinstance(message, Refusal):
+        logger.warning(f"Core refused message {message.correlation_id}: {message.reason}")
 
 
 async def send_heartbeats(transport: Transport, interval: float) -> None:
@@ -137,9 +123,5 @@ async def send_heartbeats(transport: Transport, interval: float) -> None:
         await asyncio.sleep(interval)
 
 
-async def answer_tool_call(transport: Transport, toolbox: Toolbox, call: ToolCall) -> None:
-    reply = await toolbox.answer(call)
-    try:
-        await transport.send(encode(reply))
-    except TransportClosedError:
-        logger.warning(f"Link closed before the result of tool call {call.correlation_id} left")
+async def answer_tool_call(toolbox: Toolbox, outbox: Outbox, call: ToolCall) -> None:
+    await outbox.deliver(await toolbox.answer(call))

@@ -33,4 +33,49 @@ PROMQL_TOOL = {
     },
 }
 
-EVIDENCE_TOOLS: dict[str, dict[str, object]] = {str(tool["name"]): tool for tool in (PROMQL_TOOL,)}
+SSH_TOOL = {
+    "name": "ssh",
+    "title": "Read-only SSH",
+    "description": (
+        "Ask a host of this case's environment to run one read-only command, through the "
+        "environment's runner. The runner's key is limited by a ForceCommand on the host, so "
+        "the host decides which read-only commands it answers. The runner's local policy lists "
+        "the hosts it may reach. Secrets in the output are replaced with [REDACTED:...] markers."
+    ),
+    "inputSchema": {
+        "type": "object",
+        "properties": {
+            "host": {"type": "string", "description": "Host name, such as `web-1`."},
+            "command": {
+                "type": "string",
+                "description": "The read-only command, such as `uptime`.",
+            },
+        },
+        "required": ["host", "command"],
+        "additionalProperties": False,
+    },
+}
+
+FORGEJO_READ_TOOL = {
+    "name": "forgejo_read",
+    "title": "Read a Forgejo repository",
+    "description": (
+        "Read a file, or list a directory, in a Forgejo repository of this case's environment, "
+        "through the environment's runner. Use it for runbooks and infrastructure code. "
+        "Secrets in the output are replaced with [REDACTED:...] markers."
+    ),
+    "inputSchema": {
+        "type": "object",
+        "properties": {
+            "repository": {"type": "string", "description": "`owner/name`, such as `ops/infra`."},
+            "path": {"type": "string", "description": "File or directory. Default: the root."},
+            "ref": {"type": "string", "description": "Branch, tag, or commit. Default branch."},
+        },
+        "required": ["repository"],
+        "additionalProperties": False,
+    },
+}
+
+EVIDENCE_TOOLS: dict[str, dict[str, object]] = {
+    str(tool["name"]): tool for tool in (PROMQL_TOOL, SSH_TOOL, FORGEJO_READ_TOOL)
+}
