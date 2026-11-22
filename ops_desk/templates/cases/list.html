@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Cases | ops-desk{% endblock %}
+{% block content %}
+  <h1>Cases</h1>
+  {% if cases %}
+    <table>
+      <thead>
+        <tr>
+          <th>Case</th>
+          <th>Title</th>
+          <th>State</th>
+          <th>Severity</th>
+          <th>Environment</th>
+          <th>Opened</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for case in cases %}
+          <tr>
+            <td><a href="{% url 'case' case.pk %}">#{{ case.pk }}</a></td>
+            <td><a href="{% url 'case' case.pk %}">{{ case.title }}</a></td>
+            <td>{{ case.state }}</td>
+            <td>{{ case.severity|default:"none" }}</td>
+            <td>{{ case.environment.slug }}</td>
+            <td>{{ case.opened_at|date:"Y-m-d H:i:s" }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p>No cases in your environments.</p>
+  {% endif %}
+{% endblock %}

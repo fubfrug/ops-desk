@@ -1,0 +1,65 @@
+"""The case table, its states, and the fingerprint that groups repeat alerts.
+
+The lifecycle transition table belongs to ticket #6. This module only names the states.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+
+from django.db import models
+from django.utils import timezone
+
+from ops_desk.tenancy.models import Environment
+
+
+class CaseState(models.TextChoices):
+    """Every lifecycle state in `docs/spec.md`. No slice 1 path enters `remediating`."""
+
+    OPEN = "open"
+    TRIAGING = "triaging"
+    AWAITING_HUMAN = "awaiting-human"
+    REMEDIATING = "remediating"
+    RESOLVED = "resolved"
+    CLOSED = "closed"
+
+
+def fingerprint_of(alert_name: str, host: str, service: str) -> str:
+    """Return the key that groups repeat alerts into one case.
+
+    The key is a SHA-256 of the three parts as a JSON list, so no part can contain a
+    separator that makes two different alerts collide.
+    """
+    parts = json.dumps([alert_name, host, service])
+    return hashlib.sha256(parts.encode()).hexdigest()
+
+
+class Case(models.Model):
+    """One incident in one environment.
+
+    `fingerprint` is empty for a manual case (slice 2), which dedup never matches.
+    `alert_name`, `host`, and `service` are the parts the fingerprint was built from.
+    """
+
+    environment = models.ForeignKey(Environment, on_delete=models.PROTECT, related_name="cases")
+    title = models.CharField(max_length=500)
+    state = models.CharField(max_length=20, choices=CaseState, default=CaseState.OPEN)
+    severity = models.CharField(max_length=50, blank=True)
+    fingerprint = models.CharField(max_length=64, blank=True, db_index=True)
+    alert_name = models.CharField(max_length=200, blank=True)
+    host = models.CharField(max_length=200, blank=True)
+    service = models.CharField(max_length=200, blank=True)
+    opened_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-opened_at", "-id"]
+        indexes = [models.Index(fields=["environment", "-opened_at"], name="case_environment_time")]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(state__in=CaseState.values), name="case_state_is_known"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"case {self.pk}: {self.title}"

@@ -48,8 +48,8 @@ leaves the code shape open.
   transactional tests. Only the table owner can truncate, so production must run the app as
   a database role that does not own the tables if that gap matters.
 - Every audit entry needs an environment. An event with no known environment (for example, a
-  webhook call with an unknown token) cannot be audited as-is. The ticket that meets this case
-  decides how to handle it.
+  webhook call with an unknown token) cannot be audited as-is.
+  [ADR 0010](0010-auditing-refused-unauthenticated-requests.md) decides how to handle it.
 - The audit entry time comes from `django.utils.timezone.now`. When the injectable clock lands,
   `record()` should read from it.
 
