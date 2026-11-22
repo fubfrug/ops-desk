@@ -15,7 +15,7 @@ from django.db.models import Q
 from ops_desk import clock
 from ops_desk.audit.log import CaseAction, record_on_case
 from ops_desk.cases.models import Case
-from ops_desk.runbooks.models import DraftState, RunbookDraft
+from ops_desk.runbooks.models import DeadRunbookLink, DraftState, RunbookDraft
 from ops_desk.tenancy.identity import Actor, Identity
 from ops_desk.tenancy.scoping import scoped, within
 
@@ -41,7 +41,7 @@ def record_opened_draft(actor: Actor, case: Case, output: str) -> RunbookDraft |
 
     The agent opens a draft only when the case has no runbook or its runbook link is dead
     (ADR 0020). So a draft opened on a case with a `runbook_url` records that annotation as
-    dead, and later cases with the same annotation show the draft instead.
+    a dead link the draft replaces, and later cases with the same annotation show the draft.
 
     Call inside the transaction that stores the tool call's result.
     """
@@ -61,10 +61,32 @@ def record_opened_draft(actor: Actor, case: Case, output: str) -> RunbookDraft |
         base_branch=opened["base"],
         draft_url=opened["draft_url"],
         main_url=opened["main_url"],
-        replaces_url=case.runbook_url,
     )
-    audit_draft(actor, draft, CaseAction.RUNBOOK_DRAFT_OPENED)
+    if case.runbook_url:
+        add_dead_link(case, draft)
+    audit_draft(actor, draft, CaseAction.RUNBOOK_DRAFT_OPENED, case)
     return draft
+
+
+def record_dead_link_behind(actor: Actor, case: Case, draft: RunbookDraft) -> bool:
+    """Record the case's `runbook_url` as dead and replaced by `draft`, an existing draft.
+
+    The agent calls `open_runbook_pr` when the runbook link is dead, but the alert already has
+    an open or merged `draft`, so no second PR opens (ADR 0020). Returns False, and records
+    nothing, when the case has no annotation or a live draft already replaces it.
+    """
+    if not case.runbook_url or runbook_url_replaced(case):
+        return False
+    with transaction.atomic():
+        add_dead_link(case, draft)
+        audit_draft(actor, draft, CaseAction.RUNBOOK_LINK_DEAD, case)
+    return True
+
+
+def add_dead_link(case: Case, draft: RunbookDraft) -> None:
+    DeadRunbookLink.objects.create(
+        environment=case.environment, draft=draft, case=case, url=case.runbook_url
+    )
 
 
 def parsed_opened_pull_request(output: str) -> dict[str, object] | None:
@@ -119,8 +141,11 @@ def runbook_link(case: Case) -> dict[str, object] | None:
 
 def runbook_url_replaced(case: Case) -> bool:
     """True if a live draft for the case's alert replaced its `runbook_url` as dead."""
-    live = within(RunbookDraft.objects.filter(drafts_for(case)), case)
-    return live.exclude(state=DraftState.CLOSED).filter(replaces_url=case.runbook_url).exists()
+    live = within(RunbookDraft.objects.filter(drafts_for(case)), case).exclude(
+        state=DraftState.CLOSED
+    )
+    dead_links = within(DeadRunbookLink.objects.filter(url=case.runbook_url), case)
+    return dead_links.filter(draft__in=live).exists()
 
 
 def open_drafts(identity: Identity) -> list[RunbookDraft]:
@@ -146,16 +171,17 @@ def settle_draft(identity: Identity, draft_id: int, state: str, merged: bool) ->
         draft.settled_at = clock.now()
         draft.save(update_fields=["state", "settled_at"])
         action = CaseAction.RUNBOOK_DRAFT_MERGED if merged else CaseAction.RUNBOOK_DRAFT_CLOSED
-        audit_draft(identity, draft, action)
+        audit_draft(identity, draft, action, draft.case)
 
 
-def audit_draft(actor: Actor, draft: RunbookDraft, action: str) -> None:
+def audit_draft(actor: Actor, draft: RunbookDraft, action: str, case: Case) -> None:
+    """Record a draft event on `case`. `replaces_url` is the case's annotation, if any."""
     payload = {
         "runbook_draft_id": draft.pk,
         "repository": draft.repository,
         "path": draft.path,
         "pull_request_url": draft.pull_request_url,
         "url": draft.main_url if draft.state == DraftState.MERGED else draft.draft_url,
-        "replaces_url": draft.replaces_url,
+        "replaces_url": case.runbook_url,
     }
-    record_on_case(actor, draft.case, action, payload)
+    record_on_case(actor, case, action, payload)

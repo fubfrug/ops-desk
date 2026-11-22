@@ -36,6 +36,7 @@ class CaseAction(StrEnum):
     RUNBOOK_DRAFT_OPENED = "case.runbook_draft_opened"
     RUNBOOK_DRAFT_MERGED = "case.runbook_draft_merged"
     RUNBOOK_DRAFT_CLOSED = "case.runbook_draft_closed"
+    RUNBOOK_LINK_DEAD = "case.runbook_link_dead"
     AGENT_SESSION_START = "agent_session.start"
 
 

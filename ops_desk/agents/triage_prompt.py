@@ -30,8 +30,9 @@ RESULT_INSTRUCTIONS = """\
 1. Read the runbook named above, if there is one, with the evidence tools.
    If the runbook is "none", write one in Markdown for this alert and open it with the
    `open_runbook_pr` tool, then go on. If you cannot read the runbook because the link is
-   dead, do the same: the new draft replaces the dead link on the case. If a draft is named
-   above, open no other PR.
+   dead, do the same: the new draft replaces the dead link on the case. If a draft for this
+   alert already exists, the tool opens no second PR and links that draft instead. If a
+   draft is named above, open no other PR.
 2. Gather evidence with the read-only evidence tools. Change nothing.
 3. End with one JSON object as your final message, and no text after it. It has these keys:
 """ + "".join(

@@ -23,6 +23,7 @@ RUNBOOK_DRAFT_TEXTS = {
     CaseAction.RUNBOOK_DRAFT_OPENED: "Draft runbook (draft, unreviewed)",
     CaseAction.RUNBOOK_DRAFT_MERGED: "Runbook PR merged; the runbook is now",
     CaseAction.RUNBOOK_DRAFT_CLOSED: "Runbook PR closed without merging; the draft was",
+    CaseAction.RUNBOOK_LINK_DEAD: "Runbook link is dead; the case links the existing runbook",
 }
 
 # Case actions that never post. The tool call's result posts instead.

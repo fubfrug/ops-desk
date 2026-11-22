@@ -34,7 +34,8 @@ from ops_desk.cases.scoped_reads import case_in_scope
 from ops_desk.evidence.models import ToolCallStatus
 from ops_desk.evidence.tool_catalogue import CASE_TOOLS
 from ops_desk.evidence.tool_runs import run_tool_on_case
-from ops_desk.runbooks.drafts import live_draft
+from ops_desk.runbooks.drafts import live_draft, record_dead_link_behind
+from ops_desk.runbooks.models import RunbookDraft
 from ops_desk.tenancy.identity import Identity, UserIdentity
 from ops_desk.tenancy.models import may_write
 from runner_protocol.tool_names import OPEN_RUNBOOK_PR_TOOL
@@ -197,10 +198,25 @@ async def call_tool(params: dict[str, object], identity: Identity, case: Case) -
     if name == OPEN_RUNBOOK_PR_TOOL:
         draft = await sync_to_async(live_draft)(case)
         if draft is not None:
-            return tool_answer(f"A draft runbook already exists: {draft.draft_url}", True)
+            return await answer_with_existing_draft(identity, case, draft)
     tool_call = await run_tool_on_case(identity, case, str(name), arguments)
     text = text_for_agent(tool_call.status, tool_call.output)
     return tool_answer(text, tool_call.status != ToolCallStatus.COMPLETED)
+
+
+async def answer_with_existing_draft(
+    identity: Identity, case: Case, draft: RunbookDraft
+) -> dict[str, object]:
+    """Open no second PR for the alert, but record a dead annotation against `draft`.
+
+    One PR per alert stays the rule. A case whose own `runbook_url` is dead still needs the
+    existing draft to replace that link, so the agent's call records it (ADR 0020).
+    """
+    exists = f"A draft runbook already exists: {draft.draft_url}"
+    if not await sync_to_async(record_dead_link_behind)(identity, case, draft):
+        return tool_answer(exists, True)
+    recorded = f"{exists}. Recorded {case.runbook_url} as dead; the case now links this draft."
+    return tool_answer(recorded, False)
 
 
 def tool_answer(text: str, is_error: bool) -> dict[str, object]:

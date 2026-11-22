@@ -104,9 +104,32 @@ is the agent's report that the link is dead: the agent opens a draft only when t
 is missing or dead, so no separate "dead link" tool exists.
 
 - `RunbookDraft.replaces_url` stores the case's `runbook_url` when the draft opens, and the
-  `case.runbook_draft_opened` audit entry carries it as `replaces_url`.
+  `case.runbook_draft_opened` audit entry carries it as `replaces_url`. (Replaced by
+  `DeadRunbookLink` in the next amendment.)
 - `runbook_link` shows the annotation unless an open or merged draft for the same alert
   replaced that exact URL. Then the draft shows, and its main branch link once it merges.
 - A draft closed without merging stops replacing the annotation, so the dead link shows
   again and the next triage can draft again.
 - A draft that replaced one URL does not hide a different, working annotation.
+
+### 2026-11-22: a dead link behind an existing draft
+
+A follow-up review found a gap in the amendment above. The MCP guard opens one PR per alert,
+so when the alert already had an open or merged draft, the agent's `open_runbook_pr` call
+returned that draft and recorded nothing. A later case with a different dead annotation kept
+showing the dead link, even after the draft merged.
+
+- A new model, `DeadRunbookLink`, records each dead annotation: its `url`, the `case` where
+  the agent found it dead, and the `draft` that replaces it. It replaces
+  `RunbookDraft.replaces_url`. Migration `runbooks/0003` copies each `replaces_url` into a
+  row and drops the field.
+- When the agent calls `open_runbook_pr` and the alert has an open or merged draft, the guard
+  still opens no PR. If the case has a `runbook_url` that no live draft replaces yet, the
+  guard records it as a dead link of the existing draft, audits `case.runbook_link_dead` on
+  the case, and tells the agent the case now links that draft.
+- `runbook_link` shows the annotation unless a dead link with that exact URL belongs to an
+  open or merged draft of the same alert. A different, working annotation still wins.
+- The triage prompt tells the agent that the tool links an existing draft instead of opening
+  a second PR.
+- A separate "report dead link" tool was the alternative. It was not taken: the agent already
+  calls `open_runbook_pr` for a dead link, and a second tool adds a choice it can get wrong.
