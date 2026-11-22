@@ -17,6 +17,7 @@ from ops_desk.messaging.case_event_text import event_text, topic_title
 from ops_desk.messaging.connection_state import record_connected, record_disconnected
 from ops_desk.messaging.models import CaseTopic
 from ops_desk.messaging.seam import Messenger, MessengerUnavailableError
+from ops_desk.settings_store.store import current_value
 from ops_desk.tenancy.identity import SystemTimer
 from ops_desk.tenancy.scoping import get_in_scope, scoped
 
@@ -40,6 +41,10 @@ def deliver_case_event(audit_entry_id: int) -> None:
         logger.warning(f"Messaging is off; audit entry {audit_entry_id} not posted")
         return
     entry, case = entry_and_case(audit_entry_id)
+    if not current_value(case.environment, "telegram_chat_id"):
+        slug = case.environment.slug
+        logger.warning(f"{slug} has no telegram_chat_id; audit entry {audit_entry_id} not posted")
+        return
     try:
         conversation = topic_for(case, messenger)
         messenger.post(conversation, event_text(entry, case), notify=rings_operator(entry, case))
@@ -63,7 +68,8 @@ def topic_for(case: Case, messenger: Messenger) -> str:
     ).first()
     if topic is not None:
         return topic.conversation
-    conversation = messenger.create_topic(topic_title(case))
+    group = str(current_value(case.environment, "telegram_chat_id"))
+    conversation = messenger.create_topic(topic_title(case), group)
     CaseTopic.objects.create(
         environment=case.environment,
         case=case,

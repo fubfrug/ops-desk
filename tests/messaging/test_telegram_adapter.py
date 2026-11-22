@@ -34,7 +34,7 @@ def text_update(update_id: int, **message: object) -> dict[str, object]:
 def test_create_topic_returns_chat_and_thread() -> None:
     bot_api = ScriptedBotApi(results=[{"message_thread_id": 7, "name": "x"}])
 
-    conversation = TelegramMessenger(bot_api, CHAT_ID).create_topic("#1 " + "x" * 300)
+    conversation = TelegramMessenger(bot_api).create_topic("#1 " + "x" * 300, CHAT_ID)
 
     assert conversation == "-100123/7"
     method, params = bot_api.calls[0]
@@ -46,7 +46,7 @@ def test_create_topic_returns_chat_and_thread() -> None:
 def test_post_to_a_topic_sets_thread_and_silence(notify: bool, silent: bool) -> None:
     bot_api = ScriptedBotApi()
 
-    TelegramMessenger(bot_api, CHAT_ID).post("-100123/7", "hello", notify=notify)
+    TelegramMessenger(bot_api).post("-100123/7", "hello", notify=notify)
 
     assert bot_api.calls == [
         (
@@ -64,7 +64,7 @@ def test_post_to_a_topic_sets_thread_and_silence(notify: bool, silent: bool) -> 
 def test_post_to_a_direct_chat_has_no_thread() -> None:
     bot_api = ScriptedBotApi()
 
-    TelegramMessenger(bot_api, CHAT_ID).post("42", "linked")
+    TelegramMessenger(bot_api).post("42", "linked")
 
     assert "message_thread_id" not in bot_api.calls[0][1]
 
@@ -77,7 +77,7 @@ def test_receive_maps_text_messages_and_confirms_them_next_time() -> None:
         text_update(13, text="from a bot", **{"from": {"id": 5, "is_bot": True}}),
     ]
     bot_api = ScriptedBotApi(results=[updates, []])
-    messenger = TelegramMessenger(bot_api, CHAT_ID)
+    messenger = TelegramMessenger(bot_api)
 
     messages = messenger.receive()
     messenger.receive()

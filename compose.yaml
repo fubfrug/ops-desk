@@ -10,10 +10,10 @@ x-database-env: &database-env
   POSTGRES_USER: ops_desk
   POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ops_desk}
 
-# Messaging stays off unless both are set in your shell. Never write the token in this file.
+# Messaging stays off unless the bot token is set in your shell. Never write the token in this
+# file. Each environment's supergroup is its `telegram_chat_id` setting (ADR 0015).
 x-telegram-env: &telegram-env
   TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
-  TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
 
 # The email fallback stays off unless FALLBACK_EMAIL_TO is set. Never write the password here.
 x-email-env: &email-env

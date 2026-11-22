@@ -14,11 +14,11 @@ supergroup is configured.
 
 ### Seam
 
-`ops_desk/messaging/seam.py` defines `Messenger` with `create_topic(title)`,
+`ops_desk/messaging/seam.py` defines `Messenger` with `create_topic(title, group)`,
 `post(conversation, text, notify)`, and `receive()`. A conversation is an opaque string the
 adapter gives out: Telegram uses `<chat id>/<thread id>` for a topic and `<chat id>` for a
 direct chat. `configured.messenger()` returns the Telegram adapter, or None when
-`TELEGRAM_BOT_TOKEN` or `TELEGRAM_CHAT_ID` is unset. None turns messaging off.
+`TELEGRAM_BOT_TOKEN` is unset. None turns messaging off.
 
 ### Outbound: one job per case audit entry
 
@@ -68,9 +68,13 @@ direct chat. `configured.messenger()` returns the Telegram adapter, or None when
 
 ### Configuration
 
-One supergroup serves every environment. `TELEGRAM_CHAT_ID` and `TELEGRAM_BOT_TOKEN` are
-environment variables, not settings, because they are deployment infrastructure. Topic titles
-start with `#<case id> [<environment>]`. The bot must be an admin with the "manage topics"
+Each environment has its own supergroup, named by its `telegram_chat_id` setting (amended
+2026-11-22; the first version had one supergroup and a `TELEGRAM_CHAT_ID` variable). One bot
+serves every group, so `TELEGRAM_BOT_TOKEN` stays one deployment environment variable. A
+topic opens in its case's environment's group, and its conversation carries that chat ID, so
+every later post and every reply lands in the same group. An environment with an empty
+`telegram_chat_id` posts nothing, and the delivery job logs a warning. Topic titles start
+with `#<case id> [<environment>]`. The bot must be an admin with the "manage topics"
 right, so it can create topics and read every message.
 
 ## Consequences

@@ -39,8 +39,12 @@ class Messenger(Protocol):
         """The chat app's name, such as `telegram`. Account links store it."""
         ...
 
-    def create_topic(self, title: str) -> str:
-        """Create a topic for one case and return its conversation."""
+    def create_topic(self, title: str, group: str) -> str:
+        """Create a topic for one case in the chat group `group`, and return its conversation.
+
+        `group` is the adapter's ID for the case's environment's group, from the
+        `telegram_chat_id` setting. Each environment has its own group (ADR 0015).
+        """
         ...
 
     def post(self, conversation: str, text: str, notify: bool = False) -> None:

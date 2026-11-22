@@ -126,6 +126,12 @@ SETTING_DEFINITIONS = [
         "The model that runs triage.",
     ),
     SettingDefinition(
+        "telegram_chat_id",
+        SettingType.STR,
+        "",
+        "The Telegram supergroup that holds this environment's case topics. Empty posts nothing.",
+    ),
+    SettingDefinition(
         "transcript_retention_days",
         SettingType.INT,
         365,

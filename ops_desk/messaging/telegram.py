@@ -66,7 +66,7 @@ def describe(error: urllib.error.HTTPError) -> str:
 
 
 class TelegramMessenger:
-    """Implements the messaging seam on one Telegram supergroup.
+    """Implements the messaging seam with one bot that serves a supergroup per environment.
 
     It remembers the last update it returned, so each `receive` call confirms the updates
     before it. A restart may deliver the last batch again.
@@ -74,15 +74,14 @@ class TelegramMessenger:
 
     provider = "telegram"
 
-    def __init__(self, bot_api: BotApi, chat_id: str) -> None:
+    def __init__(self, bot_api: BotApi) -> None:
         self._bot_api = bot_api
-        self._chat_id = chat_id
         self._next_update_id = 0
 
-    def create_topic(self, title: str) -> str:
-        params = {"chat_id": self._chat_id, "name": title[:TOPIC_NAME_LIMIT]}
+    def create_topic(self, title: str, group: str) -> str:
+        params = {"chat_id": group, "name": title[:TOPIC_NAME_LIMIT]}
         topic = self._bot_api.call("createForumTopic", params)
-        return f"{self._chat_id}/{topic['message_thread_id']}"
+        return f"{group}/{topic['message_thread_id']}"
 
     def post(self, conversation: str, text: str, notify: bool = False) -> None:
         chat_id, _, thread_id = conversation.partition("/")

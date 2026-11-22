@@ -20,6 +20,6 @@ class Command(BaseCommand):
     def handle(self, *args: object, **options: object) -> None:
         messenger = configured.messenger()
         if messenger is None:
-            raise CommandError("Messaging is off. Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID.")
+            raise CommandError("Messaging is off. Set TELEGRAM_BOT_TOKEN.")
         logger.info(f"Bot loop started for {messenger.provider}")
         run_forever(messenger)

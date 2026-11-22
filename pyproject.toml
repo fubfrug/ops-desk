@@ -56,7 +56,6 @@ POSTGRES_PORT = { value = "5433", skip_if_set = true }
 POSTGRES_PASSWORD = { value = "ops_desk", skip_if_set = true }
 # Tests never reach the real Telegram API, even when your shell holds a bot token.
 TELEGRAM_BOT_TOKEN = ""
-TELEGRAM_CHAT_ID = ""
 # Tests never start Claude Code or reach the Anthropic API, even when your shell holds a key.
 ANTHROPIC_API_KEY_STAGING = ""
 ANTHROPIC_API_KEY_PRODUCTION = ""

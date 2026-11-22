@@ -109,17 +109,20 @@ If an environment has no key, its triage records a failed session and moves the 
 
 ### Turn on Telegram topics
 
-Messaging stays off until you set a bot token and a chat ID. See
-[ADR 0015](docs/adr/0015-messaging-seam-and-telegram-topics.md).
+Messaging stays off until you set a bot token. Each environment posts to its own supergroup.
+See [ADR 0015](docs/adr/0015-messaging-seam-and-telegram-topics.md).
 
 1. Create a bot with BotFather and copy its token.
-2. Create a private supergroup and turn on topics.
-3. Add the bot to the supergroup as an admin with the "manage topics" right.
-4. Export `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in your shell. Do not write the token in
-   a file that git tracks.
+2. For each environment, create a private supergroup and turn on topics.
+3. Add the bot to each supergroup as an admin with the "manage topics" right.
+4. Export `TELEGRAM_BOT_TOKEN` in your shell. Do not write the token in a file that git
+   tracks.
 5. Start the stack with the bot: `docker compose --profile telegram up --build`.
-6. Open `http://127.0.0.1:8080/chat-links/` and click **Get a link code**.
-7. Send `/link <code>` to the bot. The bot replies "Linked."
+6. Open `http://127.0.0.1:8080/settings/`. For each environment, set `telegram_chat_id` to the
+   chat ID of its supergroup, such as `-1001234567890`. An environment with no chat ID posts
+   nothing.
+7. Open `http://127.0.0.1:8080/chat-links/` and click **Get a link code**.
+8. Send `/link <code>` to the bot. The bot replies "Linked."
 
 ### Turn on the email fallback and metrics
 

@@ -18,12 +18,14 @@ class Post:
 class FakeMessenger:
     """Implements the messaging seam in memory.
 
-    `topics` maps each conversation the fake created to its title. `inbox` holds messages
+    `topics` maps each conversation the fake created to its title, and `topic_groups` maps
+    it to the chat group it was opened in. `inbox` holds messages
     that the next `receive` call returns, as if a person had just sent them. Set `reachable`
     to False to make every call fail as if the chat app were down.
     """
 
     topics: dict[str, str] = field(default_factory=dict)
+    topic_groups: dict[str, str] = field(default_factory=dict)
     posts: list[Post] = field(default_factory=list)
     inbox: list[IncomingMessage] = field(default_factory=list)
     reachable: bool = True
@@ -32,10 +34,11 @@ class FakeMessenger:
     def provider(self) -> str:
         return "fake"
 
-    def create_topic(self, title: str) -> str:
+    def create_topic(self, title: str, group: str) -> str:
         self.fail_if_unreachable()
         conversation = f"topic-{len(self.topics) + 1}"
         self.topics[conversation] = title
+        self.topic_groups[conversation] = group
         return conversation
 
     def post(self, conversation: str, text: str, notify: bool = False) -> None:

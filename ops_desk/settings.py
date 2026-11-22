@@ -95,10 +95,10 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 # The pin file fixes settings by key (ops_desk/settings_store/pins.py). Unset means no pins.
 SETTINGS_PIN_FILE = os.environ.get("OPS_DESK_PIN_FILE") or None
 
-# The Telegram bot (ops_desk/messaging/telegram.py). Leave either unset to turn messaging off.
-# The token is a secret: the deployment sets it, and nothing logs it.
+# The Telegram bot (ops_desk/messaging/telegram.py). Leave it unset to turn messaging off.
+# The token is a secret: the deployment sets it, and nothing logs it. Each environment names
+# its own supergroup in the `telegram_chat_id` setting (ADR 0015).
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
-TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
 
 # Agent sessions (ops_desk/agents/). The worker starts headless Claude Code, which reaches the
 # core's MCP endpoint at CORE_URL. Each environment's Anthropic API key comes from its own

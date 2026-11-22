@@ -10,9 +10,12 @@ from django.contrib.auth.models import User
 from django.test import Client
 from fake_messenger import FakeMessenger
 
+from ops_desk.alerts.models import AlertSource
 from ops_desk.cases.models import Case
 from ops_desk.evidence.tool_runs import run_tool_on_case
+from ops_desk.settings_store.models import SettingValue
 from ops_desk.tenancy.identity import UserIdentity
+from ops_desk.tenancy.models import Environment
 
 
 def test_a_new_page_case_gets_a_topic_and_rings_the_operator(
@@ -31,6 +34,42 @@ def test_a_new_page_case_gets_a_topic_and_rings_the_operator(
     assert opening.notify is True
     assert "page" in opening.text
     assert "DiskFull on web-1" in opening.text
+
+
+def test_each_environment_gets_its_topics_in_its_own_chat_group(
+    client: Client,
+    messenger: FakeMessenger,
+    run_jobs: Callable[[], None],
+    staging_source_token: str,
+    production: Environment,
+) -> None:
+    SettingValue.objects.create(
+        environment=production, key="telegram_chat_id", value="production-group"
+    )
+    _source, production_token = AlertSource.issue(environment=production, name="prod am")
+    staging_case = open_case(client, staging_source_token)
+    production_case = open_case(client, production_token, host="db-1")
+
+    run_jobs()
+
+    staging_topic = messenger.topic_titled(f"#{staging_case} ")
+    production_topic = messenger.topic_titled(f"#{production_case} ")
+    assert messenger.topic_groups[staging_topic] == "staging-group"
+    assert messenger.topic_groups[production_topic] == "production-group"
+
+
+def test_an_environment_without_a_chat_group_posts_nothing(
+    client: Client,
+    messenger: FakeMessenger,
+    run_jobs: Callable[[], None],
+    production: Environment,
+) -> None:
+    _source, production_token = AlertSource.issue(environment=production, name="prod am")
+    open_case(client, production_token)
+
+    run_jobs()
+
+    assert messenger.topics == {}
 
 
 def test_a_ticket_case_gets_a_topic_without_ringing_the_operator(
