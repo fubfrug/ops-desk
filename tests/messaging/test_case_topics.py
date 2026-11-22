@@ -1,0 +1,106 @@
+"""Each case gets a topic, and its timeline reaches that topic."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+from asgiref.sync import async_to_sync
+from cases.alertmanager_payloads import alert, open_case, post_webhook, webhook_body
+from django.contrib.auth.models import User
+from django.test import Client
+from fake_messenger import FakeMessenger
+
+from ops_desk.cases.models import Case
+from ops_desk.evidence.tool_runs import run_tool_on_case
+from ops_desk.tenancy.identity import UserIdentity
+
+
+def test_a_new_page_case_gets_a_topic_and_rings_the_operator(
+    client: Client,
+    messenger: FakeMessenger,
+    run_jobs: Callable[[], None],
+    staging_source_token: str,
+) -> None:
+    case_id = open_case(client, staging_source_token, severity="page")
+
+    run_jobs()
+
+    topic = messenger.topic_titled(f"#{case_id} ")
+    assert "DiskFull on web-1" in messenger.topics[topic]
+    [opening] = messenger.posts_to(topic)
+    assert opening.notify is True
+    assert "page" in opening.text
+    assert "DiskFull on web-1" in opening.text
+
+
+def test_a_ticket_case_gets_a_topic_without_ringing_the_operator(
+    client: Client,
+    messenger: FakeMessenger,
+    run_jobs: Callable[[], None],
+    staging_source_token: str,
+) -> None:
+    case_id = open_case(client, staging_source_token, severity="ticket")
+
+    run_jobs()
+
+    [opening] = messenger.posts_to(messenger.topic_titled(f"#{case_id} "))
+    assert opening.notify is False
+    assert "ticket" in opening.text
+
+
+def test_a_web_comment_and_a_resolve_post_to_the_same_topic_in_order(
+    client: Client,
+    messenger: FakeMessenger,
+    run_jobs: Callable[[], None],
+    staging_source_token: str,
+    staging_user: User,
+) -> None:
+    case_id = open_case(client, staging_source_token)
+    client.force_login(staging_user)
+    client.post(f"/cases/{case_id}/comments/", {"body": "Disk is at 99%, cleaning logs."})
+    client.post(f"/cases/{case_id}/resolve/")
+
+    run_jobs()
+
+    assert len(messenger.topics) == 1
+    posts = messenger.posts_to(messenger.topic_titled(f"#{case_id} "))
+    assert [post.text for post in posts[1:]] == [
+        "stella: Disk is at 99%, cleaning logs.",
+        "State: open -> resolved (stella)",
+    ]
+    assert not any(post.notify for post in posts[1:])
+
+
+def test_a_repeat_firing_posts_to_the_existing_topic(
+    client: Client,
+    messenger: FakeMessenger,
+    run_jobs: Callable[[], None],
+    staging_source_token: str,
+) -> None:
+    case_id = open_case(client, staging_source_token)
+    run_jobs()
+    repeat = webhook_body(alert(starts_at="2026-11-22T11:00:00Z"))
+    post_webhook(client, repeat, staging_source_token)
+
+    run_jobs()
+
+    assert len(messenger.topics) == 1
+    posts = messenger.posts_to(messenger.topic_titled(f"#{case_id} "))
+    assert posts[-1].text.startswith("staging alertmanager: fired again (count 2)")
+
+
+def test_a_tool_call_posts_one_short_line_without_its_output(
+    client: Client,
+    messenger: FakeMessenger,
+    run_jobs: Callable[[], None],
+    staging_source_token: str,
+    staging_user: User,
+) -> None:
+    case_id = open_case(client, staging_source_token)
+    case = Case.objects.get(pk=case_id)
+    async_to_sync(run_tool_on_case)(UserIdentity(staging_user), case, "promql", {"query": "up"})
+
+    run_jobs()
+
+    posts = messenger.posts_to(messenger.topic_titled(f"#{case_id} "))
+    assert [post.text for post in posts[1:]] == ["Tool promql: failed (stella)"]

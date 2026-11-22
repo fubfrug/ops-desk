@@ -13,22 +13,11 @@ from django.db import connection
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WORKER_STOP_SECONDS = 10
-QUEUE_TABLES = (
-    "procrastinate_events",
-    "procrastinate_periodic_defers",
-    "procrastinate_jobs",
-    "procrastinate_workers",
-)
 
 
 @pytest.fixture(autouse=True)
-def empty_queue(transactional_db: None) -> None:
-    """Empty Procrastinate's tables before each test.
-
-    Django's test flush skips them because Procrastinate's models are unmanaged.
-    """
-    with connection.cursor() as cursor:
-        cursor.execute(f"TRUNCATE {', '.join(QUEUE_TABLES)} RESTART IDENTITY CASCADE")
+def empty_queue(empty_job_queue: None) -> None:
+    """Every spike test starts with an empty queue. See `empty_job_queue` in tests/conftest.py."""
 
 
 @pytest.fixture

@@ -1,0 +1,57 @@
+"""A fake messenger for the HTTP-seam tests. It records topics and posts, and never calls out."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from ops_desk.messaging.seam import IncomingMessage
+
+
+@dataclass(frozen=True)
+class Post:
+    conversation: str
+    text: str
+    notify: bool
+
+
+@dataclass
+class FakeMessenger:
+    """Implements the messaging seam in memory.
+
+    `topics` maps each conversation the fake created to its title. `inbox` holds messages
+    that the next `receive` call returns, as if a person had just sent them.
+    """
+
+    topics: dict[str, str] = field(default_factory=dict)
+    posts: list[Post] = field(default_factory=list)
+    inbox: list[IncomingMessage] = field(default_factory=list)
+
+    @property
+    def provider(self) -> str:
+        return "fake"
+
+    def create_topic(self, title: str) -> str:
+        conversation = f"topic-{len(self.topics) + 1}"
+        self.topics[conversation] = title
+        return conversation
+
+    def post(self, conversation: str, text: str, notify: bool = False) -> None:
+        self.posts.append(Post(conversation, text, notify))
+
+    def receive(self) -> list[IncomingMessage]:
+        received, self.inbox = self.inbox, []
+        return received
+
+    def send(self, external_user_id: str, conversation: str, text: str) -> None:
+        """Queue a message from a person for the bot to receive."""
+        self.inbox.append(IncomingMessage(external_user_id, conversation, text))
+
+    def posts_to(self, conversation: str) -> list[Post]:
+        return [post for post in self.posts if post.conversation == conversation]
+
+    def topic_titled(self, prefix: str) -> str:
+        """The conversation of the one topic whose title starts with `prefix`."""
+        matches = [key for key, title in self.topics.items() if title.startswith(prefix)]
+        if len(matches) != 1:
+            raise LookupError(f"expected one topic titled {prefix!r}, found {matches}")
+        return matches[0]

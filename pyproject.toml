@@ -54,6 +54,9 @@ DJANGO_SECRET_KEY = { value = "test-only-not-a-secret", skip_if_set = true }
 POSTGRES_HOST = { value = "localhost", skip_if_set = true }
 POSTGRES_PORT = { value = "5433", skip_if_set = true }
 POSTGRES_PASSWORD = { value = "ops_desk", skip_if_set = true }
+# Tests never reach the real Telegram API, even when your shell holds a bot token.
+TELEGRAM_BOT_TOKEN = ""
+TELEGRAM_CHAT_ID = ""
 
 [tool.importlinter]
 root_packages = ["ops_desk", "runner", "runner_protocol"]
