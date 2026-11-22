@@ -75,13 +75,17 @@ services:
       context: .
       dockerfile: docker/core.Dockerfile
     command: ["python", "manage.py", "procrastinate", "worker"]
+    # Each environment's Anthropic API key, one `ANTHROPIC_API_KEY_<SLUG>=...` line each
+    # (ADR 0022). Git ignores this file. With no key for an environment, its triage records a
+    # failed session and hands the case on.
+    env_file:
+      - path: agent-keys.env
+        required: false
     environment:
       <<: [*database-env, *telegram-env, *email-env]
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-development-only-not-a-secret}
-      # Triage sessions (ADR 0019) reach the core's MCP endpoint here. The API key comes from
-      # your shell. With none set, triage records a failed session and hands the case on.
+      # Triage sessions (ADR 0019) reach the core's MCP endpoint here.
       OPS_DESK_CORE_URL: http://core:8000
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     restart: unless-stopped
     depends_on:
       core:

@@ -175,21 +175,20 @@ class ClaudeCodeSession:
 
 @dataclass(frozen=True)
 class ClaudeCodeRuntime:
-    """Starts headless Claude Code. `api_key` is the Anthropic API key; never log it."""
+    """Starts headless Claude Code with the request's API key, which it never logs."""
 
     binary: str
-    api_key: str = field(repr=False)
 
     def start(self, request: SessionRequest) -> ClaudeCodeSession:
-        if not self.api_key:
-            raise AgentRuntimeError("ANTHROPIC_API_KEY is not set, so no agent can start")
+        if not request.api_key:
+            raise AgentRuntimeError("the environment has no Anthropic API key (ADR 0022)")
         directory = Path(tempfile.mkdtemp(prefix="ops-desk-agent-"))
         command = claude_command(self.binary, request.model, write_mcp_config(directory, request))
         try:
             process = subprocess.Popen(
                 command,
                 cwd=directory,
-                env=self.child_environment(directory),
+                env=child_environment(directory, request.api_key),
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
@@ -202,11 +201,13 @@ class ClaudeCodeRuntime:
         session.collect(request.prompt)
         return session
 
-    def child_environment(self, directory: Path) -> dict[str, str]:
-        return {
-            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-            "HOME": str(directory),
-            "ANTHROPIC_API_KEY": self.api_key,
-            "DISABLE_AUTOUPDATER": "1",
-            "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
-        }
+
+def child_environment(directory: Path, api_key: str) -> dict[str, str]:
+    """Claude Code's whole environment: only what it needs, and one environment's API key."""
+    return {
+        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+        "HOME": str(directory),
+        "ANTHROPIC_API_KEY": api_key,
+        "DISABLE_AUTOUPDATER": "1",
+        "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+    }

@@ -101,11 +101,11 @@ TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
 
 # Agent sessions (ops_desk/agents/). The worker starts headless Claude Code, which reaches the
-# core's MCP endpoint at CORE_URL. The API key is a secret: the deployment sets it, and
-# nothing logs it.
+# core's MCP endpoint at CORE_URL. Each environment's Anthropic API key comes from its own
+# `ANTHROPIC_API_KEY_<SLUG>` variable, read when a session starts (ops_desk/agents/api_keys.py,
+# ADR 0022). The keys are secrets: the deployment sets them, and nothing logs them.
 CORE_URL = os.environ.get("OPS_DESK_CORE_URL", "http://localhost:8000").rstrip("/")
 CLAUDE_CODE_BINARY = os.environ.get("CLAUDE_CODE_BINARY", "claude")
-ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
 
 # The email fallback (ops_desk/messaging/email_fallback.py): when the chat app cannot be
 # reached, notifications that would ring the operator go to FALLBACK_EMAIL_TO through SMTP.

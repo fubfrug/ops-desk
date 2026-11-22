@@ -42,8 +42,9 @@ subprocess, in an empty temporary directory that is also its `HOME`.
   for exactly one object with `evidence`, `findings`, `confidence`, `runbook_used`, and
   `recommendation`. The core keeps only those fields and adds a `problem` when one is
   missing, so a bad answer still shows on the case instead of vanishing.
-- The API key is one per deployment, from `ANTHROPIC_API_KEY`. A key per environment can
-  come when a second environment needs its own billing.
+- Superseded by [ADR 0022](0022-per-environment-anthropic-api-keys.md): the API key is one
+  per environment, from `ANTHROPIC_API_KEY_<SLUG>`. The first version read: the API key is
+  one per deployment, from `ANTHROPIC_API_KEY`, with a key per environment to come later.
 
 ### Session tokens
 
@@ -82,7 +83,8 @@ The agent reads the runbook through the evidence tools.
 ## Consequences
 
 - The worker image needs the `claude` binary on its `PATH` (or `CLAUDE_CODE_BINARY` set),
-  and the worker needs `OPS_DESK_CORE_URL` and `ANTHROPIC_API_KEY`. Without the binary,
+  and the worker needs `OPS_DESK_CORE_URL` and one `ANTHROPIC_API_KEY_<SLUG>` per
+  environment (ADR 0022). Without the binary,
   every triage records a failed session.
 - The job blocks a worker slot for the whole session. Ticket #12 adds the concurrency limit,
   the budget overrun that calls `stop()`, and storm grouping ([ADR 0021](0021-triage-guards-and-housekeeping.md)).

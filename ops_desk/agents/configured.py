@@ -14,4 +14,4 @@ from ops_desk.agents.runtime import AgentRuntime
 
 def agent_runtime() -> AgentRuntime:
     """Return the runtime. Slice 1 has one adapter: headless Claude Code."""
-    return ClaudeCodeRuntime(binary=settings.CLAUDE_CODE_BINARY, api_key=settings.ANTHROPIC_API_KEY)
+    return ClaudeCodeRuntime(binary=settings.CLAUDE_CODE_BINARY)

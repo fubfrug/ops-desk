@@ -68,7 +68,7 @@ def stand_in_claude(directory: Path, body: str) -> Path:
     return script
 
 
-def session_request() -> SessionRequest:
+def session_request(api_key: str = API_KEY) -> SessionRequest:
     return SessionRequest(
         prompt="Triage case #7.",
         mcp_url="http://core.test/mcp/cases/7/",
@@ -76,6 +76,7 @@ def session_request() -> SessionRequest:
         model="sonnet",
         token_budget=200_000,
         time_budget_seconds=900,
+        api_key=api_key,
     )
 
 
@@ -84,7 +85,7 @@ def test_a_session_runs_claude_with_the_case_mcp_server_and_returns_its_result(
 ) -> None:
     record_file = tmp_path / "record.json"
     script = ANSWERING_SCRIPT.replace("RECORD_PATH", str(record_file))
-    runtime = ClaudeCodeRuntime(binary=str(stand_in_claude(tmp_path, script)), api_key=API_KEY)
+    runtime = ClaudeCodeRuntime(binary=str(stand_in_claude(tmp_path, script)))
 
     outcome = runtime.start(session_request()).wait()
 
@@ -104,9 +105,7 @@ def test_a_session_runs_claude_with_the_case_mcp_server_and_returns_its_result(
 
 
 def test_stop_ends_a_running_session_with_what_it_has(tmp_path: Path) -> None:
-    runtime = ClaudeCodeRuntime(
-        binary=str(stand_in_claude(tmp_path, SLEEPING_SCRIPT)), api_key=API_KEY
-    )
+    runtime = ClaudeCodeRuntime(binary=str(stand_in_claude(tmp_path, SLEEPING_SCRIPT)))
     session = runtime.start(session_request())
     deadline = time.monotonic() + 5
     while not session.lines and time.monotonic() < deadline:
@@ -120,24 +119,20 @@ def test_stop_ends_a_running_session_with_what_it_has(tmp_path: Path) -> None:
 
 def test_a_missing_binary_or_api_key_is_a_runtime_error(tmp_path: Path) -> None:
     with pytest.raises(AgentRuntimeError, match="could not start"):
-        ClaudeCodeRuntime(binary=str(tmp_path / "missing"), api_key=API_KEY).start(
-            session_request()
-        )
-    with pytest.raises(AgentRuntimeError, match="ANTHROPIC_API_KEY"):
-        ClaudeCodeRuntime(binary="claude", api_key="").start(session_request())
+        ClaudeCodeRuntime(binary=str(tmp_path / "missing")).start(session_request())
+    with pytest.raises(AgentRuntimeError, match="no Anthropic API key"):
+        ClaudeCodeRuntime(binary="claude").start(session_request(api_key=""))
 
 
 def test_the_api_key_and_token_stay_out_of_the_runtime_repr() -> None:
-    text = repr(ClaudeCodeRuntime(binary="claude", api_key=API_KEY)) + repr(session_request())
+    text = repr(ClaudeCodeRuntime(binary="claude")) + repr(session_request())
 
     assert API_KEY not in text
     assert SESSION_TOKEN not in text
 
 
 def test_a_running_session_reports_its_tokens_so_far(tmp_path: Path) -> None:
-    runtime = ClaudeCodeRuntime(
-        binary=str(stand_in_claude(tmp_path, WORKING_SCRIPT)), api_key=API_KEY
-    )
+    runtime = ClaudeCodeRuntime(binary=str(stand_in_claude(tmp_path, WORKING_SCRIPT)))
     session = runtime.start(session_request())
     deadline = time.monotonic() + 5
     while session.tokens_so_far() < 1370 and time.monotonic() < deadline:

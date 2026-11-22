@@ -91,6 +91,22 @@ author_email = "<the signing key's commit email>"
 
 3. Restart the runner: `docker compose restart runner`.
 
+### Give each environment its Anthropic API key
+
+Triage runs headless Claude Code with the case's environment's own API key. See
+[ADR 0022](docs/adr/0022-per-environment-anthropic-api-keys.md).
+
+> **Critical invariant:** never store an API key in the database, a tracked file, or a log.
+
+1. Create the file `agent-keys.env` in the repository root. Git ignores this file.
+2. Add one line for each environment: `ANTHROPIC_API_KEY_<SLUG>=<key>`. Write the slug in
+   upper case, and change each character that is not a letter or a digit to `_`. For the
+   `staging` environment, the name is `ANTHROPIC_API_KEY_STAGING`.
+3. Restart the worker: `docker compose up -d worker`.
+
+If an environment has no key, its triage records a failed session and moves the case to
+`awaiting-human`.
+
 ### Turn on Telegram topics
 
 Messaging stays off until you set a bot token and a chat ID. See
@@ -158,6 +174,7 @@ CI runs the same four checks on every push and pull request.
 | [0015](docs/adr/0015-messaging-seam-and-telegram-topics.md) | Telegram topics fed from the audit log, a long-poll bot, and chat account links |
 | [0016](docs/adr/0016-email-fallback-and-health-metrics.md) | Email fallback as its own job, and health metrics read from the database |
 | [0017](docs/adr/0017-pause-on-disconnect-and-late-tool-replies.md) | The runner holds replies across a dropped link, and late replies land on their record |
+| [0022](docs/adr/0022-per-environment-anthropic-api-keys.md) | Each environment's Anthropic API key comes from its own environment variable |
 | [0018](docs/adr/0018-read-only-ssh-and-forgejo-tools.md) | Read-only SSH through a ForceCommand key, and Forgejo read through the contents API |
 | [0019](docs/adr/0019-agent-sessions-and-triage.md) | Agent sessions, session tokens, and the triage job |
 | [0020](docs/adr/0020-draft-runbook-prs-and-merge-polling.md) | Draft runbook PRs through a runner tool, and merge detection by polling |

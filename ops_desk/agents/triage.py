@@ -22,6 +22,7 @@ from django.urls import reverse
 
 from ops_desk import clock
 from ops_desk.agents import configured
+from ops_desk.agents.api_keys import api_key_for
 from ops_desk.agents.identity import AgentSessionIdentity
 from ops_desk.agents.models import TRIAGE_SCOPES, AgentSession, SessionState
 from ops_desk.agents.runtime import AgentRuntimeError, SessionOutcome, SessionRequest
@@ -94,6 +95,7 @@ def begin_session(covered: list[Case]) -> StartedTriage:
         model=session.model,
         token_budget=current_value(lead.environment, "case_token_budget"),
         time_budget_seconds=60 * current_value(lead.environment, "case_time_budget_minutes"),
+        api_key=api_key_for(lead.environment),
     )
     return StartedTriage(session, request)
 
