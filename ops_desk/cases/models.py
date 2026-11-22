@@ -46,6 +46,7 @@ class Case(models.Model):
     starts there. It keeps its value after a reopen, so read it only on a resolved case.
     `earlier_case` is the most recent closed case with the same fingerprint when this case
     opened. Its reverse, `later_cases`, lists the cases that link back to this one.
+    `runbook_url` is the alert's `runbook_url` annotation when the case opened, or empty.
     """
 
     environment = models.ForeignKey(Environment, on_delete=models.PROTECT, related_name="cases")
@@ -62,6 +63,7 @@ class Case(models.Model):
     earlier_case = models.ForeignKey(
         "self", on_delete=models.PROTECT, null=True, blank=True, related_name="later_cases"
     )
+    runbook_url = models.URLField(max_length=1000, blank=True)
 
     class Meta:
         ordering = ["-opened_at", "-id"]

@@ -66,10 +66,13 @@ def render_case(
 ) -> HttpResponse:
     identity = UserIdentity(request.user)
     can_change = may_work_case(identity, case)
+    sessions = list(case.agent_sessions.all())
     context = {
         "case": case,
         "timeline": timeline_for(case, identity),
         "later_cases": later_cases(case),
+        "agent_sessions": sessions,
+        "latest_triage": next((session.result for session in reversed(sessions)), None),
         "can_comment": can_change,
         "can_resolve": can_change and CaseState.RESOLVED in TRANSITIONS[CaseState(case.state)],
         "error": error,

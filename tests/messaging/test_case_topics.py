@@ -27,7 +27,7 @@ def test_a_new_page_case_gets_a_topic_and_rings_the_operator(
 
     topic = messenger.topic_titled(f"#{case_id} ")
     assert "DiskFull on web-1" in messenger.topics[topic]
-    [opening] = messenger.posts_to(topic)
+    opening = messenger.posts_to(topic)[0]
     assert opening.notify is True
     assert "page" in opening.text
     assert "DiskFull on web-1" in opening.text
@@ -43,7 +43,7 @@ def test_a_ticket_case_gets_a_topic_without_ringing_the_operator(
 
     run_jobs()
 
-    [opening] = messenger.posts_to(messenger.topic_titled(f"#{case_id} "))
+    opening = messenger.posts_to(messenger.topic_titled(f"#{case_id} "))[0]
     assert opening.notify is False
     assert "ticket" in opening.text
 
@@ -102,5 +102,6 @@ def test_a_tool_call_posts_one_short_line_without_its_output(
 
     run_jobs()
 
-    posts = messenger.posts_to(messenger.topic_titled(f"#{case_id} "))
-    assert [post.text for post in posts[1:]] == ["Tool promql: failed (stella)"]
+    texts = [post.text for post in messenger.posts_to(messenger.topic_titled(f"#{case_id} "))]
+    assert "Tool promql: failed (stella)" in texts
+    assert not any("no runner is connected" in text for text in texts)

@@ -13,21 +13,12 @@ from django.views.decorators.http import require_POST
 from ops_desk.alerts.alertmanager import FingerprintLabels, MalformedPayloadError, parse_webhook
 from ops_desk.alerts.models import AlertSource
 from ops_desk.audit.log import record_refused_request
+from ops_desk.bearer_auth import bearer_token
 from ops_desk.cases.ingestion import ingest
 from ops_desk.settings_store.store import current_value
 from ops_desk.tenancy.models import Environment
 
 logger = logging.getLogger(__name__)
-
-BEARER_PREFIX = "Bearer "
-
-
-def bearer_token(request: HttpRequest) -> str:
-    """Return the token from the `Authorization: Bearer` header, or an empty string."""
-    header = request.headers.get("Authorization", "")
-    if not header.startswith(BEARER_PREFIX):
-        return ""
-    return header.removeprefix(BEARER_PREFIX).strip()
 
 
 def fingerprint_labels(environment: Environment) -> FingerprintLabels:

@@ -8,10 +8,14 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+import pytest
 from cases.alertmanager_payloads import open_case
 from django.contrib.auth.models import User
 from django.test import Client
 from scripted_agent import DEFAULT_RESULT, ScriptedAgentRuntime
+
+# The in-process worker reads jobs on its own connection, so every test commits for real.
+pytestmark = pytest.mark.usefixtures("empty_job_queue")
 
 
 def case_as_operator(client: Client, user: User, case_id: int) -> dict[str, object]:
@@ -28,7 +32,7 @@ def test_alert_is_triaged_and_the_result_is_on_the_case(
     staging_source_token: str,
     staging_user: User,
     agent_runtime: ScriptedAgentRuntime,
-    run_jobs: Callable[..., None],
+    run_jobs: Callable[[], None],
 ) -> None:
     case_id = open_case(client, staging_source_token)
 

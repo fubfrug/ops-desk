@@ -20,6 +20,14 @@
     <dd>{{ case.service|default:"none" }}</dd>
     <dt>Fingerprint</dt>
     <dd><code>{{ case.fingerprint|default:"none" }}</code></dd>
+    <dt>Runbook</dt>
+    <dd>
+      {% if case.runbook_url|lower|slice:":4" == "http" %}
+        <a href="{{ case.runbook_url }}" rel="noopener noreferrer">{{ case.runbook_url }}</a>
+      {% else %}
+        {{ case.runbook_url|default:"none" }}
+      {% endif %}
+    </dd>
     <dt>Earlier case</dt>
     <dd>
       {% if case.earlier_case_id %}
@@ -46,6 +54,10 @@
       <button type="submit">Resolve</button>
     </form>
   {% endif %}
+  {% if latest_triage %}
+    <h2>Triage</h2>
+    {% include "cases/triage_result.html" with result=latest_triage %}
+  {% endif %}
   <h2>Timeline</h2>
   <ol>
     {% for item in timeline %}
@@ -58,6 +70,9 @@
           {{ item.actor.type }}:{{ item.actor.id }} called <code>{{ item.tool }}</code>
           ({{ item.status }}) with <code>{{ item.arguments }}</code>
           <pre>{{ item.output }}</pre>
+        {% elif item.kind == "triage_result" %}
+          {{ item.actor.type }}:{{ item.actor.id }} recorded a triage result
+          {% include "cases/triage_result.html" with result=item.result %}
         {% elif item.from %}
           {{ item.actor.type }}:{{ item.actor.id }} moved the case {{ item.from }} → {{ item.to }}
         {% else %}
@@ -66,6 +81,19 @@
       </li>
     {% endfor %}
   </ol>
+  <h2>Agent sessions</h2>
+  {% for session in agent_sessions %}
+    <section>
+      <h3>Session {{ session.pk }} ({{ session.state }}, {{ session.model }})</h3>
+      <p>Started {{ session.started_at|date:"Y-m-d H:i:s" }}{% if session.ended_at %}, ended {{ session.ended_at|date:"Y-m-d H:i:s" }}{% endif %}. Tokens used: {{ session.tokens_used }}.</p>
+      <details>
+        <summary>Transcript</summary>
+        <pre>{{ session.transcript|default:"(none)" }}</pre>
+      </details>
+    </section>
+  {% empty %}
+    <p>No agent session yet.</p>
+  {% endfor %}
   {% if can_comment %}
     <form method="post" action="{% url 'case-comment' case.pk %}">
       {% csrf_token %}

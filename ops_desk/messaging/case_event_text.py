@@ -1,7 +1,6 @@
 """The text the bot posts for a case's topic title and for each case event.
 
-An action this module does not know yet (a triage result, before its own text exists) still
-posts, as the action name and its payload.
+An action this module does not know yet still posts, as the action name and its payload.
 
 Tool calls post one short line when they finish. Their arguments and output stay on the
 case page, because a phone topic is no place for raw query output.
@@ -36,7 +35,28 @@ def event_text(entry: AuditEntry, case: Case) -> str:
         return f"{actor_label(entry)}: {entry.payload['body']}"
     if entry.action == "case.tool_result":
         return f"Tool {entry.payload['tool']}: {entry.payload['status']} ({actor_label(entry)})"
+    if entry.action == "agent_session.start":
+        return f"Triage started ({actor_label(entry)}, model {entry.payload['model']})"
+    if entry.action == "case.triage_result":
+        return triage_result_text(entry)
     return f"{entry.action} ({actor_label(entry)}): {json.dumps(entry.payload, sort_keys=True)}"
+
+
+def triage_result_text(entry: AuditEntry) -> str:
+    """The triage result in full: the operator reads it here instead of on a laptop."""
+    result = entry.payload["result"]
+    lines = [f"Triage result ({actor_label(entry)})"]
+    if result.get("problem"):
+        lines.append(f"Problem: {result['problem']}")
+    lines += [
+        f"Recommendation: {result.get('recommendation') or 'none'}",
+        f"Findings: {result.get('findings') or 'none'}",
+        f"Confidence: {result.get('confidence') or 'none'}",
+        f"Runbook: {result.get('runbook_used') or 'none'}",
+        "Evidence:",
+    ]
+    lines += [f"- {fact}" for fact in result.get("evidence") or ["none"]]
+    return "\n".join(lines)
 
 
 def opening_text(case: Case) -> str:

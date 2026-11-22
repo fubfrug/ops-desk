@@ -1,7 +1,8 @@
-"""A case's timeline: its comments, state changes, and evidence tool calls, oldest first.
+"""A case's timeline: comments, state changes, tool calls, and triage results, oldest first.
 
-Comments come from the ticket store. State changes come from the audit log, which the core
-keeps and the ticket store never sees. Tool calls come from the case's tool call records.
+Comments come from the ticket store. State changes and triage results come from the audit
+log, which the core keeps and the ticket store never sees. Tool calls come from the case's
+tool call records.
 The JSON API and the case page show the same items.
 """
 
@@ -18,10 +19,11 @@ from ops_desk.tickets.configured import ticket_store
 from ops_desk.tickets.seam import TicketComment
 
 STATE_ACTIONS = ("case.open", "case.transition")
+TRIAGE_RESULT_ACTION = "case.triage_result"
 
 
 def timeline_for(case: Case, identity: Identity) -> list[dict[str, object]]:
-    """Every comment, state change, and tool call on the case, as JSON-ready dicts, oldest first.
+    """Every item on the case's timeline, as JSON-ready dicts, oldest first.
 
     A comment is `{"kind": "comment", "at", "author": {"type", "name"}, "body"}`.
     A state change is `{"kind": "state_change", "at", "actor": {"type", "id"}, "from", "to"}`;
@@ -29,12 +31,17 @@ def timeline_for(case: Case, identity: Identity) -> list[dict[str, object]]:
     A tool call is `{"kind": "tool_call", "at", "actor", "tool", "arguments", "status",
     "output"}`; `output` is the runner's redacted result, or the reason it was refused or
     failed.
+    A triage result is `{"kind": "triage_result", "at", "actor", "result"}`; `result` holds
+    `evidence`, `findings`, `confidence`, `runbook_used`, `recommendation`, and `problem`
+    when the agent gave no usable result.
     """
     comments = [comment_item(comment) for comment in ticket_store().comments(case)]
     entries = entries_in_scope(identity).filter(
-        target_type="case", target_id=str(case.pk), action__in=STATE_ACTIONS
+        target_type="case",
+        target_id=str(case.pk),
+        action__in=(*STATE_ACTIONS, TRIAGE_RESULT_ACTION),
     )
-    changes = [state_change_item(entry) for entry in entries]
+    changes = [audit_item(entry) for entry in entries]
     tool_calls = [tool_call_item(tool_call) for tool_call in case.tool_calls.all()]
     return sorted(
         changes + comments + tool_calls, key=lambda item: datetime.fromisoformat(item["at"])
@@ -47,6 +54,21 @@ def comment_item(comment: TicketComment) -> dict[str, object]:
         "at": comment.at.isoformat(),
         "author": {"type": comment.author_type, "name": comment.author_name},
         "body": comment.body,
+    }
+
+
+def audit_item(entry: AuditEntry) -> dict[str, object]:
+    if entry.action == TRIAGE_RESULT_ACTION:
+        return triage_result_item(entry)
+    return state_change_item(entry)
+
+
+def triage_result_item(entry: AuditEntry) -> dict[str, object]:
+    return {
+        "kind": "triage_result",
+        "at": entry.at.isoformat(),
+        "actor": {"type": entry.actor_type, "id": entry.actor_id},
+        "result": entry.payload["result"],
     }
 
 

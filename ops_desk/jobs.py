@@ -13,7 +13,9 @@ import time
 from procrastinate.contrib.django import app
 from procrastinate.jobs import Status
 
+from ops_desk.agents.triage import run_triage
 from ops_desk.cases.autoclose import close_expired_cases
+from ops_desk.cases.models import Case
 from ops_desk.messaging.delivery import deliver_case_event
 
 logger = logging.getLogger(__name__)
@@ -61,6 +63,21 @@ def post_case_event(audit_entry_id: int) -> None:
     If the messenger cannot be reached, the job fails and Procrastinate keeps it.
     """
     deliver_case_event(audit_entry_id)
+
+
+@app.task(name="triage_case")
+def triage_case(case_id: int) -> None:
+    """Triage one case with an agent session. Queue it with `queue_triage`, never directly."""
+    run_triage(case_id)
+
+
+def queue_triage(case: Case) -> None:
+    """Queue triage for a case that just opened or reopened, inside the caller's transaction.
+
+    The per-case lock runs one triage job per case at a time. The job itself skips a case
+    that is no longer `open`, so a duplicate or retried job never starts a second session.
+    """
+    triage_case.configure(lock=f"case-triage:{case.pk}").defer(case_id=case.pk)
 
 
 @app.periodic(cron="*/5 * * * *")

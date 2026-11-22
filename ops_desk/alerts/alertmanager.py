@@ -76,6 +76,7 @@ def normalize(
         firing=status == FIRING,
         source_alert_id=required_string(entry, position, "fingerprint"),
         starts_at=start_time(entry, position),
+        runbook_url=annotations.get("runbook_url", ""),
     )
 
 
