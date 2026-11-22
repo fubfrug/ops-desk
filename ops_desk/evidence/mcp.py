@@ -132,4 +132,6 @@ def text_for_agent(status: str, output: str) -> str:
         return f"The runner refused this call: {output}"
     if status == ToolCallStatus.FAILED:
         return f"The call failed: {output}"
+    if status == ToolCallStatus.TIMED_OUT:
+        return f"The call timed out: {output}. A late answer will appear on the case."
     return output

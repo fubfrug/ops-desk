@@ -34,6 +34,7 @@ def prometheus_url() -> Iterator[str]:
     thread.start()
     yield f"http://127.0.0.1:{server.server_port}"
     server.shutdown()
+    server.server_close()
 
 
 def request_for(url: str, query: str) -> PromqlRequest:

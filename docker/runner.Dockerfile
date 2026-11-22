@@ -11,6 +11,11 @@ ENV UV_COMPILE_BYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     OPS_DESK_RUNNER_HOME=/var/lib/ops-desk-runner
 
+# The read-only SSH tool calls the system `ssh` binary (ADR 0018).
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends openssh-client \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 COPY pyproject.toml uv.lock ./

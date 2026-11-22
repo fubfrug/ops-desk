@@ -13,15 +13,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from runner.evidence_backends import EvidenceBackendError, HttpPrometheus, PrometheusBackend
+from runner.forgejo_backend import ForgejoBackend, HttpForgejo
+from runner.forgejo_tool import FORGEJO_CREDENTIAL, FORGEJO_TOOL, forgejo_request, readable_contents
 from runner.held_credentials import HeldCredential, load_held_credentials, secret_values
 from runner.policy import Policy, PolicyRefusalError, load_policy
-from runner.promql_tool import (
-    PROMETHEUS_CREDENTIAL,
-    PROMQL_TOOL,
-    ToolArgumentError,
-    promql_request,
-)
+from runner.promql_tool import PROMETHEUS_CREDENTIAL, PROMQL_TOOL, promql_request
 from runner.redaction import Redactor
+from runner.ssh_backend import OpenSshClient, SshBackend
+from runner.ssh_tool import SSH_CREDENTIAL, SSH_TOOL, ssh_request
+from runner.tool_arguments import ToolArgumentError
 from runner_protocol.messages import Refusal, ToolCall, ToolError, ToolResult
 
 logger = logging.getLogger(__name__)
@@ -41,6 +41,8 @@ class Toolbox:
     credentials: dict[str, HeldCredential] = field(default_factory=dict)
     redactor: Redactor = field(default_factory=Redactor)
     prometheus: PrometheusBackend = field(default_factory=HttpPrometheus)
+    ssh: SshBackend = field(default_factory=OpenSshClient)
+    forgejo: ForgejoBackend = field(default_factory=HttpForgejo)
 
     async def answer(self, call: ToolCall) -> ToolReply:
         """Return the reply for one call. Never raises for a refused or failed call."""
@@ -61,6 +63,8 @@ class Toolbox:
         self.policy.check_tool(call.tool)
         tools: dict[str, Callable[[dict[str, object]], Awaitable[str]]] = {
             PROMQL_TOOL: self.run_promql,
+            SSH_TOOL: self.run_ssh,
+            FORGEJO_TOOL: self.run_forgejo,
         }
         tool = tools.get(call.tool)
         if tool is None:
@@ -72,6 +76,17 @@ class Toolbox:
         request = promql_request(arguments, credential)
         self.policy.check_endpoint(credential.name, request.endpoint)
         return await asyncio.to_thread(self.prometheus.query, request)
+
+    async def run_ssh(self, arguments: dict[str, object]) -> str:
+        request = ssh_request(arguments, self.credential(SSH_CREDENTIAL))
+        self.policy.check_host(SSH_CREDENTIAL, request.host)
+        return await asyncio.to_thread(self.ssh.run, request)
+
+    async def run_forgejo(self, arguments: dict[str, object]) -> str:
+        credential = self.credential(FORGEJO_CREDENTIAL)
+        request = forgejo_request(arguments, credential)
+        self.policy.check_endpoint(credential.name, request.endpoint)
+        return readable_contents(await asyncio.to_thread(self.forgejo.contents, request))
 
     def credential(self, name: str) -> HeldCredential:
         held = self.credentials.get(name)
@@ -88,9 +103,15 @@ def truncated(output: str) -> str:
 
 
 def load_toolbox(
-    policy_file: Path, credentials_file: Path, prometheus: PrometheusBackend | None = None
+    policy_file: Path,
+    credentials_file: Path,
+    prometheus: PrometheusBackend | None = None,
+    ssh: SshBackend | None = None,
+    forgejo: ForgejoBackend | None = None,
 ) -> Toolbox:
     """Build the toolbox from the policy file and the held credentials file.
+
+    Pass a backend only to replace the real one, as tests do.
 
     Raises:
         PolicyFileError: the policy file is malformed.
@@ -102,4 +123,6 @@ def load_toolbox(
         credentials=credentials,
         redactor=Redactor.holding(secret_values(credentials)),
         prometheus=prometheus or HttpPrometheus(),
+        ssh=ssh or OpenSshClient(),
+        forgejo=forgejo or HttpForgejo(),
     )

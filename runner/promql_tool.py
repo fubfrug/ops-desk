@@ -13,6 +13,12 @@ from __future__ import annotations
 
 from runner.evidence_backends import PromqlRequest
 from runner.held_credentials import HeldCredential
+from runner.tool_arguments import (
+    ToolArgumentError,
+    check_all_strings,
+    check_argument_names,
+    required_string,
+)
 
 PROMQL_TOOL = "promql"
 PROMETHEUS_CREDENTIAL = "prometheus"
@@ -22,26 +28,14 @@ RANGE_ARGUMENTS = ("start", "end", "step")
 KNOWN_ARGUMENTS = frozenset({"query", "time", "endpoint", *RANGE_ARGUMENTS})
 
 
-class ToolArgumentError(ValueError):
-    """The tool call's arguments are missing, unknown, or the wrong type."""
-
-
 def promql_request(arguments: dict[str, object], credential: HeldCredential) -> PromqlRequest:
     """Raises: ToolArgumentError: the arguments do not describe one valid query."""
-    check_argument_names(arguments)
-    if not isinstance(arguments.get("query"), str) or not arguments["query"]:
-        raise ToolArgumentError("promql needs a non-empty string argument 'query'")
-    if not all(isinstance(value, str) for value in arguments.values()):
-        raise ToolArgumentError("every promql argument must be a string")
+    check_argument_names(PROMQL_TOOL, arguments, KNOWN_ARGUMENTS)
+    required_string(PROMQL_TOOL, arguments, "query")
+    check_all_strings(PROMQL_TOOL, arguments)
     parameters = {name: value for name, value in arguments.items() if name != "endpoint"}
     endpoint = str(arguments.get("endpoint") or credential.endpoint)
     return PromqlRequest(endpoint, query_path(parameters), parameters, credential)
-
-
-def check_argument_names(arguments: dict[str, object]) -> None:
-    unknown = set(arguments) - KNOWN_ARGUMENTS
-    if unknown:
-        raise ToolArgumentError(f"promql does not take arguments {sorted(unknown)}")
 
 
 def query_path(parameters: dict[str, object]) -> str:

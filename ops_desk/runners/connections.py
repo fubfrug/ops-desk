@@ -4,6 +4,10 @@ The registry is per process. ADR 0011 runs the runner WebSocket in the same sing
 process as the HTTP views, so a revoke request or a tool call always reaches the registry that
 holds the connection. Running more than one core process needs a cross-process signal first;
 see the ADR.
+
+Calls in flight belong to the runner, not to one connection. When a link drops, the runner
+finishes the step and delivers the reply on its next connection (pause on disconnect), so a
+call keeps waiting across the drop until its timeout.
 """
 
 from __future__ import annotations
@@ -21,27 +25,40 @@ type ToolReply = ToolResult | ToolError | Refusal
 
 
 class RunnerUnavailableError(Exception):
-    """The runner's connection closed before it answered. The message says why."""
+    """The runner is not connected, or the call could not be sent. The message says why."""
+
+
+class RunnerTimeoutError(RunnerUnavailableError):
+    """The call was sent, but no reply came in time. The runner may still deliver it later."""
+
+
+type PendingCalls = dict[str, asyncio.Future[ToolReply]]
 
 
 class RunnerConnection:
     """One admitted runner connection: its transport, its event loop, and calls in flight.
 
-    Each pending call is a future keyed by the call's correlation ID. Only touch `pending`
-    from the connection's own event loop.
+    Each pending call is a future keyed by the call's correlation ID. `pending` is shared by
+    every connection of the same runner, so a reply held across a drop settles the call on
+    the next connection. Only touch it from the core's event loop (one process, ADR 0011).
     """
 
-    def __init__(self, transport: Transport, loop: asyncio.AbstractEventLoop) -> None:
+    def __init__(
+        self, transport: Transport, loop: asyncio.AbstractEventLoop, pending: PendingCalls
+    ) -> None:
         self.transport = transport
         self.loop = loop
-        self.pending: dict[str, asyncio.Future[ToolReply]] = {}
+        self.pending = pending
 
     async def call(self, call: ToolCall, timeout: float) -> ToolReply:
         """Send the call and wait for its reply. Run this on the connection's event loop.
 
+        A drop after the call is sent does not end the wait: the reply may come on the
+        runner's next connection.
+
         Raises:
             TimeoutError: no reply within `timeout` seconds.
-            RunnerUnavailableError: the connection closed first.
+            RunnerUnavailableError: the call could not be sent.
         """
         reply: asyncio.Future[ToolReply] = self.loop.create_future()
         self.pending[call.correlation_id] = reply
@@ -62,11 +79,6 @@ class RunnerConnection:
         waiting.set_result(reply)
         return True
 
-    def fail_pending(self, reason: str) -> None:
-        for waiting in self.pending.values():
-            if not waiting.done():
-                waiting.set_exception(RunnerUnavailableError(reason))
-
 
 class ConnectionRegistry:
     """Open connections by runner ID. Safe to call from the event loop and from view threads."""
@@ -74,14 +86,16 @@ class ConnectionRegistry:
     def __init__(self) -> None:
         self.lock = threading.Lock()
         self.open: dict[int, RunnerConnection] = {}
+        self.pending: dict[int, PendingCalls] = {}
 
     def add(self, runner_id: int, transport: Transport) -> RunnerConnection:
         """Register a connection. Call from the event loop that serves it.
 
         A runner holds at most one connection. An older one for the same runner is closed.
         """
-        connection = RunnerConnection(transport, asyncio.get_running_loop())
         with self.lock:
+            pending = self.pending.setdefault(runner_id, {})
+            connection = RunnerConnection(transport, asyncio.get_running_loop(), pending)
             previous = self.open.get(runner_id)
             self.open[runner_id] = connection
         if previous is not None:
