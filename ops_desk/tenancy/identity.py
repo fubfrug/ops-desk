@@ -22,6 +22,10 @@ class ActorType(models.TextChoices):
 
     `ALERT_SOURCE` is an audit actor only, not a scoping identity: an alert source writes
     cases (ticket #4) but never reads through the scoping layer.
+
+    `UNAUTHENTICATED` names a refused request that proved no identity, such as a webhook call
+    with a bad token. Its ID is the client address. Only such entries may lack an
+    environment (ADR 0009).
     """
 
     USER = "user"
@@ -29,6 +33,7 @@ class ActorType(models.TextChoices):
     RUNNER = "runner"
     SYSTEM_TIMER = "system_timer"
     ALERT_SOURCE = "alert_source"
+    UNAUTHENTICATED = "unauthenticated"
 
 
 class Actor(Protocol):

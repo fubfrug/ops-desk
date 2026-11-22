@@ -1,0 +1,67 @@
+"""Alertmanager webhook bodies, and a helper that posts one to the webhook."""
+
+from __future__ import annotations
+
+import json
+
+from django.http import HttpResponse
+from django.test import Client
+
+WEBHOOK_URL = "/hooks/alertmanager/"
+
+
+def alert(
+    alert_name: str = "DiskFull",
+    host: str = "web-1",
+    service: str = "postgres",
+    severity: str = "page",
+    status: str = "firing",
+) -> dict[str, object]:
+    """One alert in Alertmanager's webhook format."""
+    return {
+        "status": status,
+        "labels": {
+            "alertname": alert_name,
+            "host": host,
+            "service": service,
+            "severity": severity,
+        },
+        "annotations": {"summary": f"{alert_name} on {host}"},
+        "startsAt": "2026-11-22T10:00:00Z",
+        "endsAt": "0001-01-01T00:00:00Z",
+        "generatorURL": "http://prometheus/graph",
+        "fingerprint": "c0ffee",
+    }
+
+
+def webhook_body(*alerts: dict[str, object]) -> dict[str, object]:
+    """An Alertmanager webhook body (version 4) that carries `alerts`."""
+    return {
+        "version": "4",
+        "groupKey": '{}:{alertname="DiskFull"}',
+        "truncatedAlerts": 0,
+        "status": "firing",
+        "receiver": "ops-desk",
+        "groupLabels": {},
+        "commonLabels": {},
+        "commonAnnotations": {},
+        "externalURL": "http://alertmanager",
+        "alerts": list(alerts),
+    }
+
+
+def open_case(client: Client, token: str, **labels: str) -> int:
+    """Open one case through the webhook and return its ID. `labels` go to `alert`."""
+    response = post_webhook(client, webhook_body(alert(**labels)), token)
+    assert response.status_code == 200
+    return response.json()["opened"][0]
+
+
+def post_webhook(client: Client, body: object, token: str | None) -> HttpResponse:
+    headers = {} if token is None else {"Authorization": f"Bearer {token}"}
+    return client.post(
+        WEBHOOK_URL,
+        data=json.dumps(body),
+        content_type="application/json",
+        headers=headers,
+    )

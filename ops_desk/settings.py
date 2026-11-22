@@ -29,6 +29,8 @@ INSTALLED_APPS = [
     "ops_desk",
     "ops_desk.tenancy",
     "ops_desk.audit",
+    "ops_desk.cases",
+    "ops_desk.alerts",
 ]
 
 MIDDLEWARE = [

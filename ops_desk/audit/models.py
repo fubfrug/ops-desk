@@ -17,8 +17,10 @@ from ops_desk.tenancy.models import Environment
 class AuditEntry(models.Model):
     """One write: who did what to which target, in which environment, and when."""
 
+    # Empty only for a refused unauthenticated request, which names no environment. The
+    # scoping layer never returns such an entry to anyone (ADR 0009).
     environment = models.ForeignKey(
-        Environment, on_delete=models.PROTECT, related_name="audit_entries"
+        Environment, on_delete=models.PROTECT, related_name="audit_entries", null=True
     )
     actor_type = models.CharField(max_length=32, choices=ActorType)
     actor_id = models.CharField(max_length=200)
@@ -40,6 +42,11 @@ class AuditEntry(models.Model):
                 condition=~models.Q(actor_id=""), name="audit_actor_id_not_empty"
             ),
             models.CheckConstraint(condition=~models.Q(action=""), name="audit_action_not_empty"),
+            models.CheckConstraint(
+                condition=models.Q(environment__isnull=False)
+                | models.Q(actor_type=ActorType.UNAUTHENTICATED),
+                name="audit_environment_only_missing_for_unauthenticated",
+            ),
         ]
 
     def __str__(self) -> str:

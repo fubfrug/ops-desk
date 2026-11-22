@@ -5,7 +5,7 @@ from __future__ import annotations
 from django.db.models import QuerySet
 
 from ops_desk.audit.models import AuditEntry
-from ops_desk.tenancy.identity import Actor, Identity
+from ops_desk.tenancy.identity import Actor, ActorType, Identity
 from ops_desk.tenancy.models import Environment
 from ops_desk.tenancy.scoping import environment_in_scope, scoped
 
@@ -40,6 +40,27 @@ def record(
         action=action,
         target_type=target_type,
         target_id=target_id,
+        payload=payload,
+    )
+
+
+def record_refused_request(
+    *, client_address: str, action: str, payload: dict[str, object]
+) -> AuditEntry:
+    """Append an entry for a request that was refused before it proved any identity.
+
+    The entry has no environment, because the request named none that it could prove. Its
+    actor is `unauthenticated`, identified by the client address. The scoping layer never
+    returns these entries, since no identity can read an entry with no environment
+    (ADR 0009). Never put the offered credential in `payload`.
+    """
+    return AuditEntry.objects.create(
+        environment=None,
+        actor_type=ActorType.UNAUTHENTICATED,
+        actor_id=client_address or "unknown",
+        action=action,
+        target_type="request",
+        target_id="",
         payload=payload,
     )
 
