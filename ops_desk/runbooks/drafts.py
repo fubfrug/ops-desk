@@ -20,8 +20,6 @@ from ops_desk.tenancy.identity import Actor
 
 logger = logging.getLogger(__name__)
 
-# The runner tool that opens a draft runbook PR, and the read that reports its state.
-
 DRAFT_LABEL = "draft, unreviewed"
 CLOSED_LABEL = "draft PR closed without merging"
 
