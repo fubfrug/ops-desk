@@ -49,7 +49,7 @@ leaves the code shape open.
   a database role that does not own the tables if that gap matters.
 - Every audit entry needs an environment. An event with no known environment (for example, a
   webhook call with an unknown token) cannot be audited as-is.
-  [ADR 0009](0009-auditing-refused-unauthenticated-requests.md) decides how to handle it.
+  [ADR 0010](0010-auditing-refused-unauthenticated-requests.md) decides how to handle it.
 - The audit entry time comes from `django.utils.timezone.now`. When the injectable clock lands,
   `record()` should read from it.
 

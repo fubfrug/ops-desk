@@ -25,7 +25,7 @@ class ActorType(models.TextChoices):
 
     `UNAUTHENTICATED` names a refused request that proved no identity, such as a webhook call
     with a bad token. Its ID is the client address. Only such entries may lack an
-    environment (ADR 0009).
+    environment (ADR 0010).
     """
 
     USER = "user"

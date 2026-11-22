@@ -18,7 +18,7 @@ class AuditEntry(models.Model):
     """One write: who did what to which target, in which environment, and when."""
 
     # Empty only for a refused unauthenticated request, which names no environment. The
-    # scoping layer never returns such an entry to anyone (ADR 0009).
+    # scoping layer never returns such an entry to anyone (ADR 0010).
     environment = models.ForeignKey(
         Environment, on_delete=models.PROTECT, related_name="audit_entries", null=True
     )

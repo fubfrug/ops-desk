@@ -10,6 +10,9 @@ from django.contrib.auth.models import User
 from django.test import Client
 
 from ops_desk.audit.models import AuditEntry
+from ops_desk.settings_store.store import change_setting
+from ops_desk.tenancy.identity import UserIdentity
+from ops_desk.tenancy.models import Environment
 
 
 def list_cases(client: Client, user: User) -> list[dict[str, object]]:
@@ -36,6 +39,21 @@ def test_valid_alert_opens_a_case_in_the_source_environment(
     assert case["title"] == "DiskFull on web-1"
     assert case["alert"] == {"name": "DiskFull", "host": "web-1", "service": "postgres"}
     assert case["fingerprint"]
+
+
+def test_host_and_service_labels_follow_the_environment_settings(
+    client: Client, staging: Environment, staging_source_token: str, staging_user: User
+) -> None:
+    operator = UserIdentity(staging_user)
+    change_setting(actor=operator, environment=staging, key="alert_host_label", raw_value="node")
+    change_setting(actor=operator, environment=staging, key="alert_service_label", raw_value="app")
+    firing = alert(alert_name="DiskFull")
+    firing["labels"] = {"alertname": "DiskFull", "node": "db-3", "app": "billing"}
+
+    post_webhook(client, webhook_body(firing), staging_source_token)
+
+    case = list_cases(client, staging_user)[0]
+    assert case["alert"] == {"name": "DiskFull", "host": "db-3", "service": "billing"}
 
 
 @pytest.mark.parametrize("token", [None, "", "not-a-real-token"])

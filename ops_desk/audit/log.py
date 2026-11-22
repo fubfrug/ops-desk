@@ -52,7 +52,7 @@ def record_refused_request(
     The entry has no environment, because the request named none that it could prove. Its
     actor is `unauthenticated`, identified by the client address. The scoping layer never
     returns these entries, since no identity can read an entry with no environment
-    (ADR 0009). Never put the offered credential in `payload`.
+    (ADR 0010). Never put the offered credential in `payload`.
     """
     return AuditEntry.objects.create(
         environment=None,

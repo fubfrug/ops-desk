@@ -1,6 +1,6 @@
 """Only a refused unauthenticated request may write an audit entry with no environment.
 
-ADR 0009 allows the missing environment for that one actor type. These tests check that the
+ADR 0010 allows the missing environment for that one actor type. These tests check that the
 database still refuses it for every other actor, and that nobody reads such an entry.
 """
 

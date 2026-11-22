@@ -10,10 +10,12 @@ from django.http import HttpRequest, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from ops_desk.alerts.alertmanager import MalformedPayloadError, parse_webhook
+from ops_desk.alerts.alertmanager import FingerprintLabels, MalformedPayloadError, parse_webhook
 from ops_desk.alerts.models import AlertSource
 from ops_desk.audit.log import record_refused_request
 from ops_desk.cases.ingestion import ingest
+from ops_desk.settings_store.store import current_value
+from ops_desk.tenancy.models import Environment
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +28,13 @@ def bearer_token(request: HttpRequest) -> str:
     if not header.startswith(BEARER_PREFIX):
         return ""
     return header.removeprefix(BEARER_PREFIX).strip()
+
+
+def fingerprint_labels(environment: Environment) -> FingerprintLabels:
+    return FingerprintLabels(
+        host=str(current_value(environment, "alert_host_label")),
+        service=str(current_value(environment, "alert_service_label")),
+    )
 
 
 def refuse(request: HttpRequest, token: str) -> JsonResponse:
@@ -51,7 +60,7 @@ def alertmanager_webhook(request: HttpRequest) -> JsonResponse:
     if source is None:
         return refuse(request, token)
     try:
-        alerts = parse_webhook(request.body)
+        alerts = parse_webhook(request.body, fingerprint_labels(source.environment))
     except MalformedPayloadError as error:
         logger.warning(f"Alert source {source.pk} sent a malformed body: {error}")
         return JsonResponse({"error": str(error)}, status=400)

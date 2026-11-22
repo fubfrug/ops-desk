@@ -1,4 +1,4 @@
-# ADR 0009: Auditing refused requests that prove no identity
+# ADR 0010: Auditing refused requests that prove no identity
 
 > **Critical invariants:** every audit entry names an actor. Every query for
 > environment-owned records goes through `ops_desk/tenancy/scoping.py`. See

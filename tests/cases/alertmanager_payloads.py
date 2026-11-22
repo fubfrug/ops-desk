@@ -17,12 +17,16 @@ def alert(
     severity: str = "page",
     status: str = "firing",
 ) -> dict[str, object]:
-    """One alert in Alertmanager's webhook format."""
+    """One alert in Alertmanager's webhook format.
+
+    `host` and `service` go in the labels that the `alert_host_label` and
+    `alert_service_label` settings name by default.
+    """
     return {
         "status": status,
         "labels": {
             "alertname": alert_name,
-            "host": host,
+            "instance": host,
             "service": service,
             "severity": severity,
         },

@@ -7,13 +7,9 @@ https://prometheus.io/docs/alerting/latest/configuration/#webhook_config.
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 
 from ops_desk.cases.ingestion import NormalizedAlert
-
-# The label names that hold the fingerprint's host and service parts. Ticket #5 adds
-# settings; these move to settings defaults then. Until that, change them only here.
-HOST_LABEL_DEFAULT = "host"
-SERVICE_LABEL_DEFAULT = "service"
 
 ALERT_NAME_LABEL = "alertname"
 SEVERITY_LABEL = "severity"
@@ -25,7 +21,19 @@ class MalformedPayloadError(ValueError):
     """The body is not an Alertmanager webhook body. The message says what is wrong."""
 
 
-def parse_webhook(body: bytes) -> list[NormalizedAlert]:
+@dataclass(frozen=True)
+class FingerprintLabels:
+    """The label names that hold the fingerprint's host and service parts.
+
+    They come from the `alert_host_label` and `alert_service_label` settings of the alert
+    source's environment.
+    """
+
+    host: str
+    service: str
+
+
+def parse_webhook(body: bytes, labels: FingerprintLabels) -> list[NormalizedAlert]:
     """Return every alert in the body, in order.
 
     The whole body is checked before anything is returned, so a caller that stores the
@@ -40,10 +48,13 @@ def parse_webhook(body: bytes) -> list[NormalizedAlert]:
         raise MalformedPayloadError("body is not JSON") from error
     if not isinstance(document, dict) or not isinstance(document.get("alerts"), list):
         raise MalformedPayloadError("body has no `alerts` list")
-    return [normalize(entry, position) for position, entry in enumerate(document["alerts"])]
+    alerts = enumerate(document["alerts"])
+    return [normalize(entry, position, labels) for position, entry in alerts]
 
 
-def normalize(entry: object, position: int) -> NormalizedAlert:
+def normalize(
+    entry: object, position: int, fingerprint_labels: FingerprintLabels
+) -> NormalizedAlert:
     """Map one Alertmanager alert to a `NormalizedAlert`."""
     if not isinstance(entry, dict):
         raise MalformedPayloadError(f"alert {position} is not an object")
@@ -57,8 +68,8 @@ def normalize(entry: object, position: int) -> NormalizedAlert:
         raise MalformedPayloadError(f"alert {position} has no `{ALERT_NAME_LABEL}` label")
     return NormalizedAlert(
         alert_name=alert_name,
-        host=labels.get(HOST_LABEL_DEFAULT, ""),
-        service=labels.get(SERVICE_LABEL_DEFAULT, ""),
+        host=labels.get(fingerprint_labels.host, ""),
+        service=labels.get(fingerprint_labels.service, ""),
         severity=labels.get(SEVERITY_LABEL, ""),
         title=annotations.get("summary") or alert_name,
         firing=status == FIRING,
