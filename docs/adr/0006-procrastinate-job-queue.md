@@ -1,6 +1,6 @@
 # ADR 0006: Use Procrastinate as the job queue
 
-Status: proposed, 2026-11-21. It becomes accepted when the spike below passes.
+Status: accepted, 2026-11-22. The spike below passed. See [spike results](#spike-results-2026-11-22).
 
 ## Context
 
@@ -55,6 +55,30 @@ Write these as pytest tests on Django 6.1 and Python 3.14 against real Postgres:
 
 If test 1 or 2 fails and no supported way exists to share Django's transaction, reject this ADR.
 Transactional enqueue is the main reason for the choice.
+
+## Spike results (2026-11-22)
+
+All four tests pass on Django 6.1.3, Python 3.14, Procrastinate 3.12.0, and Postgres 18. The
+tests are in [`tests/spike/test_procrastinate_spike.py`](../../tests/spike/test_procrastinate_spike.py).
+They run real `procrastinate worker` processes against the test database.
+
+| Test | Result |
+|---|---|
+| 1. Rollback removes the job | Passes. The job is visible inside `transaction.atomic()` and gone after the rollback. |
+| 2. Commit keeps the job | Passes. |
+| 3. Stalled job after `SIGKILL` | Passes. `recover_stalled_jobs` in [`ops_desk/jobs.py`](../../ops_desk/jobs.py) retries the job, or marks it failed when its task name is in `NEVER_RETRY`. |
+| 4. Same `lock` never overlaps | Passes. A control test shows that two jobs without a lock do overlap on the same worker. |
+
+Findings that answer the open questions above:
+
+- **Django's transaction:** no workaround is needed. With `procrastinate.contrib.django`,
+  `defer()` in sync code runs on Django's own connection (`DjangoConnector`), so it joins the
+  open `transaction.atomic()` block. The spike did not test `defer_async()`. Defer from sync
+  code inside the atomic block when the job must share the transaction. Workers use their own
+  psycopg connection.
+- **Django 6.1:** the contrib app, its migrations, and the worker command work on Django 6.1.3.
+- **Stalled-job recovery:** the periodic `retry_stalled_jobs` job runs every minute. It treats a
+  job as stalled when its worker has sent no heartbeat for 30 seconds.
 
 ## Consequences
 

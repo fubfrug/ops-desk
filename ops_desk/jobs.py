@@ -1,0 +1,57 @@
+"""Every background job in ops-desk, defined in one place.
+
+ADR 0006 keeps all job definitions in this module, so a move to another queue stays a
+contained change. Defer a job inside the same `transaction.atomic()` block as the record it
+belongs to: the job then commits or rolls back with that record.
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+
+from procrastinate.contrib.django import app
+from procrastinate.jobs import Status
+
+logger = logging.getLogger(__name__)
+
+# A job counts as stalled when its worker has sent no heartbeat for this long. Procrastinate
+# workers send a heartbeat every 10 seconds by default.
+STALLED_WORKER_SECONDS = 30
+
+# Task names that must never run twice: jobs that send an action or a break-glass command to
+# the runner (ADR 0006). A stalled job of one of these types is marked failed instead of
+# retried. Slice 1 has none, so every job type is safe to retry.
+NEVER_RETRY: frozenset[str] = frozenset()
+
+
+async def recover_stalled_jobs(
+    seconds_since_heartbeat: float = STALLED_WORKER_SECONDS,
+    never_retry: frozenset[str] = NEVER_RETRY,
+) -> None:
+    """Retry jobs whose worker died mid-job, or mark them failed if they must not run twice.
+
+    Slice 3 adds posting to the case and notifying an approver for a failed unsafe job.
+    """
+    stalled_jobs = await app.job_manager.get_stalled_jobs(
+        seconds_since_heartbeat=seconds_since_heartbeat
+    )
+    for job in stalled_jobs:
+        if job.task_name in never_retry:
+            logger.warning(f"Marking stalled job {job.id} ({job.task_name}) failed, not retried")
+            await app.job_manager.finish_job(job, status=Status.FAILED, delete_job=False)
+            continue
+        logger.info(f"Retrying stalled job {job.id} ({job.task_name})")
+        await app.job_manager.retry_job(job)
+
+
+@app.periodic(cron="* * * * *")
+@app.task(name="retry_stalled_jobs", queueing_lock="retry_stalled_jobs")
+async def retry_stalled_jobs(timestamp: int) -> None:
+    await recover_stalled_jobs()
+
+
+@app.task(name="sleep_for_spike")
+def sleep_for_spike(seconds: float) -> None:
+    """Sleep, then finish. The ADR 0006 spike tests use this job and nothing else does."""
+    time.sleep(seconds)

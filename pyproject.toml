@@ -1,0 +1,61 @@
+[project]
+name = "ops-desk"
+version = "0.1.0"
+description = "Operations ticketing service built for agents first and people second."
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "django>=6.1,<6.2",
+    "gunicorn>=27.0.1",
+    "procrastinate[django]>=3.12,<4",
+    "psycopg[binary,pool]>=3.2",
+]
+
+[dependency-groups]
+dev = [
+    "import-linter>=2.17",
+    "pytest>=9.2.0",
+    "pytest-django>=4.14.0",
+    "pytest-env>=1.8.7",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "N", "G", "SIM", "C90", "PLR0915"]
+# G004 flags f-strings in log calls. Our logging rule allows them for simple values.
+ignore = ["G004"]
+
+# Function size. Ruff counts statements, not lines. 25 statements is about 40 lines.
+[tool.ruff.lint.pylint]
+max-statements = 25
+
+[tool.ruff.lint.mccabe]
+max-complexity = 7
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "ops_desk.settings"
+testpaths = ["tests"]
+
+# Test-only values. The database values match the `db` service in compose.yaml.
+# CI and your shell can override each one.
+[tool.pytest_env]
+DJANGO_SECRET_KEY = { value = "test-only-not-a-secret", skip_if_set = true }
+POSTGRES_HOST = { value = "localhost", skip_if_set = true }
+POSTGRES_PORT = { value = "5433", skip_if_set = true }
+POSTGRES_PASSWORD = { value = "ops_desk", skip_if_set = true }
+
+[tool.importlinter]
+root_packages = ["ops_desk", "runner"]
+include_external_packages = true
+
+# ADR 0004 and plan decision 4: the runner is a separate deployable. It must not depend on
+# the core or on the core's frameworks, so a later split or open-source release stays cheap.
+[[tool.importlinter.contracts]]
+name = "The runner does not import the core"
+type = "forbidden"
+source_modules = ["runner"]
+forbidden_modules = ["ops_desk", "django", "procrastinate"]
