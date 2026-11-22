@@ -25,6 +25,7 @@ from mcp_scenarios import (
 )
 
 from ops_desk.cases.models import Case
+from ops_desk.tenancy.models import EnvironmentRole, Role
 from runner.credentials import RunnerCredentials
 from runner.evidence_backends import PromqlRequest
 from runner.session import run_session
@@ -100,6 +101,25 @@ def test_runner_refusal_is_returned_as_an_error_and_logged_on_the_case(
     [logged] = tool_calls_on_case(client, staging_user, staging_case)
     assert logged["status"] == "refused"
     assert logged["output"] == "tool 'promql' is not allowed"
+
+
+def test_a_viewer_may_not_call_an_evidence_tool(
+    core_link: Callable,
+    staging_runner: RunnerCredentials,
+    staging_user: User,
+    staging_case: Case,
+    client: Client,
+) -> None:
+    """Story 54 gives evidence tools to the agent. A viewer may read the case, not run tools."""
+    EnvironmentRole.objects.filter(user=staging_user).update(role=Role.VIEWER)
+    runner = FakeRunner(staging_runner)
+    path = f"/mcp/cases/{staging_case.pk}/"
+
+    response = run_with_runner(core_link, runner, staging_user, path, promql_call())
+
+    assert "may not call promql" in response.json()["error"]["message"]
+    assert runner.calls == []
+    assert tool_calls_on_case(client, staging_user, staging_case) == []
 
 
 def test_case_in_another_environment_is_not_found_and_nothing_is_forwarded(

@@ -88,3 +88,13 @@ helper (`runner.evidence_backends.send`, used by PromQL, Forgejo reads, and runb
 now refuses every redirect and reports it as a tool error. Checking each hop against the
 policy was rejected: the Prometheus and Forgejo APIs do not need redirects, and a refusal
 has no hop logic to get wrong.
+
+### 2026-11-22: a user needs a writing role to call an evidence tool
+
+This ADR let any logged-in user call the evidence tools "for now", until agent session
+tokens arrived. Story 54 gives the tools to the agent. An agent session still needs its
+`call_evidence_tools` scope. A logged-in user now also needs a writing role (operator or
+approver) in the case's environment, so a viewer can read the case but cannot run a tool on
+the runner. Refusing users outright was the stricter option. It was not taken because
+operators keep a manual way to rerun a read-only check, and the review allowed a writing
+role as the minimum.

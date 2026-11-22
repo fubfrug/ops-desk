@@ -36,6 +36,7 @@ from ops_desk.evidence.tool_catalogue import CASE_TOOLS
 from ops_desk.evidence.tool_runs import run_tool_on_case
 from ops_desk.runbooks.drafts import live_draft
 from ops_desk.tenancy.identity import Identity, UserIdentity
+from ops_desk.tenancy.models import may_write
 from runner_protocol.tool_names import OPEN_RUNBOOK_PR_TOOL
 
 logger = logging.getLogger(__name__)
@@ -191,7 +192,7 @@ async def call_tool(params: dict[str, object], identity: Identity, case: Case) -
         raise JsonRpcError(INVALID_PARAMS, f"unknown tool {name!r}")
     if not isinstance(arguments, dict):
         raise JsonRpcError(INVALID_PARAMS, "arguments must be an object")
-    if not may_call(identity, str(name)):
+    if not await sync_to_async(may_call)(identity, str(name), case):
         raise JsonRpcError(INVALID_REQUEST, f"this session may not call {name}")
     if name == OPEN_RUNBOOK_PR_TOOL:
         draft = await sync_to_async(live_draft)(case)
@@ -206,14 +207,17 @@ def tool_answer(text: str, is_error: bool) -> dict[str, object]:
     return {"content": [{"type": "text", "text": text}], "isError": is_error}
 
 
-def may_call(identity: Identity, tool: str) -> bool:
-    """An agent session needs the tool's scope. A logged-in user may call the evidence tools.
+def may_call(identity: Identity, tool: str, case: Case) -> bool:
+    """An agent session needs the tool's scope. A user needs a writing role in the case's
+    environment to call an evidence tool, so a viewer cannot run tools (ADR 0014).
 
     Only an agent drafts runbooks, so a user may not call `open_runbook_pr`.
     """
     opens_pr = tool == OPEN_RUNBOOK_PR_TOOL
+    if isinstance(identity, UserIdentity):
+        return not opens_pr and may_write(identity.user, case.environment_id)
     if not isinstance(identity, AgentSessionIdentity):
-        return not opens_pr
+        return False
     needed = SessionScope.OPEN_RUNBOOK_PR if opens_pr else SessionScope.CALL_EVIDENCE_TOOLS
     return needed in identity.session.scopes
 
