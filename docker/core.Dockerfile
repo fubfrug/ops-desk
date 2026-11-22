@@ -9,7 +9,6 @@ RUN npm install --global --no-fund --no-audit "@anthropic-ai/claude-code@${CLAUD
 
 FROM python:3.14-slim
 
-COPY --from=ghcr.io/astral-sh/uv:0.11.7 /uv /usr/local/bin/uv
 COPY --from=claude-code /usr/local/lib/node_modules/@anthropic-ai/claude-code/bin/claude.exe \
     /usr/local/bin/claude
 
@@ -21,9 +20,12 @@ ENV UV_COMPILE_BYTECODE=1 \
 
 WORKDIR /app
 
-# Install dependencies first, so code changes do not rebuild this layer.
+# Install dependencies first, so code changes do not rebuild this layer. uv is mounted only for
+# this step, so it does not ship in the image, and its download cache survives lock changes.
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-install-project
+RUN --mount=from=ghcr.io/astral-sh/uv:0.11.7,source=/uv,target=/bin/uv \
+    --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --no-install-project
 
 COPY manage.py ./
 COPY ops_desk ./ops_desk

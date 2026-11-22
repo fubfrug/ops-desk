@@ -2,8 +2,6 @@
 # (ADR 0004, ADR 0007). It installs only the `runner` dependency group from the lock file.
 FROM python:3.14-slim
 
-COPY --from=ghcr.io/astral-sh/uv:0.11.7 /uv /usr/local/bin/uv
-
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
     UV_PROJECT_ENVIRONMENT=/opt/venv \
@@ -19,8 +17,11 @@ RUN apt-get update \
 
 WORKDIR /app
 
+# uv is mounted only for this step, so it does not ship in the image.
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-install-project --only-group runner
+RUN --mount=from=ghcr.io/astral-sh/uv:0.11.7,source=/uv,target=/bin/uv \
+    --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-install-project --only-group runner
 
 COPY runner_protocol ./runner_protocol
 COPY runner ./runner
