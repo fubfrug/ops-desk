@@ -10,7 +10,6 @@ import asyncio
 from collections.abc import Callable
 from datetime import timedelta
 
-import pytest
 from asgiref.sync import async_to_sync
 from django.contrib.auth.models import User
 from django.test import AsyncClient, Client
@@ -19,13 +18,7 @@ from test_evidence_mcp_tool import FakeRunner, promql_call, tool_calls_on_case
 from ops_desk import clock
 from ops_desk.agents.models import TRIAGE_SCOPES, AgentSession
 from ops_desk.cases.models import Case
-from ops_desk.tenancy.models import Environment
 from runner.credentials import RunnerCredentials
-
-
-@pytest.fixture
-def staging_case(staging: Environment) -> Case:
-    return Case.objects.create(environment=staging, title="HighLoad on web-1")
 
 
 def start_session(case: Case) -> tuple[AgentSession, str]:
