@@ -12,6 +12,7 @@ from django.test import Client
 from ops_desk.tenancy.models import Environment
 from runner.credentials import RunnerCredentials
 from runner.session import handshake
+from runner_protocol.messages import PROTOCOL_VERSION
 
 
 @pytest.mark.django_db
@@ -37,7 +38,7 @@ def test_page_shows_a_connected_runner_online_with_its_versions(
 
     assert "ops-1" in page
     assert "online" in page
-    assert "protocol 1" in page
+    assert f"protocol {PROTOCOL_VERSION}" in page
     assert "runner 0.1.0" in page
 
 
