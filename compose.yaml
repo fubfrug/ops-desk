@@ -1,0 +1,63 @@
+# Local stack: the core, Postgres, and the runner.
+# The default secret values below are for local development only. Production values come from
+# the deployment (Ansible and SOPS), never from this file.
+name: ops-desk
+
+x-database-env: &database-env
+  POSTGRES_HOST: db
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: ops_desk
+  POSTGRES_USER: ops_desk
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ops_desk}
+
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: ops_desk
+      POSTGRES_USER: ops_desk
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ops_desk}
+    ports:
+      # Tests on the host connect here. 5433 avoids a clash with a host Postgres on 5432.
+      - "127.0.0.1:${OPS_DESK_DB_PORT:-5433}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready --username=ops_desk --dbname=ops_desk"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  core:
+    build:
+      context: .
+      dockerfile: docker/core.Dockerfile
+    environment:
+      <<: *database-env
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-development-only-not-a-secret}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+    ports:
+      - "127.0.0.1:${OPS_DESK_HTTP_PORT:-8080}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/')"
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  runner:
+    build:
+      context: .
+      dockerfile: docker/runner.Dockerfile
+    depends_on:
+      core:
+        condition: service_healthy
+
+volumes:
+  db-data:
