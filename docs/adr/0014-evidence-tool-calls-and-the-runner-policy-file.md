@@ -1,4 +1,4 @@
-# ADR 0013: Evidence tool calls go through a case-scoped MCP endpoint to the runner's policy file
+# ADR 0014: Evidence tool calls go through a case-scoped MCP endpoint to the runner's policy file
 
 > **Critical invariant:** the core never holds environment credentials. The runner reads them
 > from its own held credentials file, checks every call against its local policy file, and

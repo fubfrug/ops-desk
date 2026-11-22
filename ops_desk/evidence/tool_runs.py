@@ -10,8 +10,8 @@ from __future__ import annotations
 
 from asgiref.sync import sync_to_async
 from django.db import transaction
-from django.utils import timezone
 
+from ops_desk import clock
 from ops_desk.audit.log import record
 from ops_desk.cases.models import Case
 from ops_desk.evidence.models import ToolCallRecord, ToolCallStatus
@@ -76,7 +76,7 @@ def finish_tool_call(
     with transaction.atomic():
         tool_call.status = status
         tool_call.output = output
-        tool_call.finished_at = timezone.now()
+        tool_call.finished_at = clock.now()
         tool_call.save(update_fields=["status", "output", "finished_at"])
         payload = {
             "tool_call_id": tool_call.pk,

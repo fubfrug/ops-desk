@@ -7,8 +7,8 @@ the runner redacts before anything leaves it (ADR 0004).
 from __future__ import annotations
 
 from django.db import models
-from django.utils import timezone
 
+from ops_desk import clock
 from ops_desk.tenancy.identity import ActorType
 
 
@@ -41,7 +41,7 @@ class ToolCallRecord(models.Model):
     )
     actor_type = models.CharField(max_length=20, choices=ActorType)
     actor_id = models.CharField(max_length=100)
-    requested_at = models.DateTimeField(default=timezone.now)
+    requested_at = models.DateTimeField(default=clock.now)
     finished_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
