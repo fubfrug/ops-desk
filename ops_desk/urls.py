@@ -30,4 +30,5 @@ urlpatterns = [
     path("", include("ops_desk.cases.urls")),
     path("", include("ops_desk.alerts.urls")),
     path("", include("ops_desk.runners.urls")),
+    path("", include("ops_desk.evidence.urls")),
 ]

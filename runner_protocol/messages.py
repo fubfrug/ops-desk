@@ -13,6 +13,12 @@ The connection opens like this:
 
 Bump `PROTOCOL_VERSION` on any change that an older peer cannot read. The core accepts the
 current version and the two before it.
+
+Version history:
+
+1. The handshake, heartbeats, tool calls, tool results, and refusals.
+2. Adds `ToolError`. A version 1 runner refuses every tool call, so a version 2 core can
+   still serve it.
 """
 
 from __future__ import annotations
@@ -22,7 +28,7 @@ import uuid
 from dataclasses import asdict, dataclass, field, fields
 from typing import Any, ClassVar
 
-PROTOCOL_VERSION = 1
+PROTOCOL_VERSION = 2
 HEARTBEAT_INTERVAL_SECONDS = 15
 
 
@@ -85,6 +91,19 @@ class ToolResult:
 
 
 @dataclass(frozen=True)
+class ToolError:
+    """Runner to core: the tool call was allowed but failed, and why. The reason is redacted.
+
+    A `Refusal` means the local policy said no. A `ToolError` means the policy said yes and
+    the tool itself failed, for example because Prometheus could not be reached.
+    """
+
+    TYPE: ClassVar[str] = "tool_error"
+    reason: str
+    correlation_id: str = field(default_factory=new_correlation_id)
+
+
+@dataclass(frozen=True)
 class Refusal:
     """Either direction: the message with the same correlation ID is refused, and why."""
 
@@ -101,11 +120,20 @@ class Heartbeat:
     correlation_id: str = field(default_factory=new_correlation_id)
 
 
-type Message = Challenge | Hello | Welcome | ToolCall | ToolResult | Refusal | Heartbeat
+type Message = Challenge | Hello | Welcome | ToolCall | ToolResult | ToolError | Refusal | Heartbeat
 
 MESSAGE_TYPES: dict[str, type[Message]] = {
     message_class.TYPE: message_class
-    for message_class in (Challenge, Hello, Welcome, ToolCall, ToolResult, Refusal, Heartbeat)
+    for message_class in (
+        Challenge,
+        Hello,
+        Welcome,
+        ToolCall,
+        ToolResult,
+        ToolError,
+        Refusal,
+        Heartbeat,
+    )
 }
 
 # The JSON types each annotated field type must decode to.

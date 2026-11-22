@@ -17,6 +17,7 @@ from websockets.exceptions import ConnectionClosed, InvalidHandshake
 
 from runner.credentials import RunnerCredentials
 from runner.session import run_session
+from runner.toolbox import Toolbox
 from runner_protocol.endpoints import CONNECT_PATH
 from runner_protocol.messages import ProtocolError
 from runner_protocol.transport import TransportClosedError
@@ -63,13 +64,13 @@ def websocket_url(core_url: str) -> str:
     return f"{websocket_scheme}://{rest}{CONNECT_PATH}"
 
 
-async def connect_once(credentials: RunnerCredentials) -> None:
+async def connect_once(credentials: RunnerCredentials, toolbox: Toolbox | None) -> None:
     """Connect and run one session until the link drops."""
     async with websockets.connect(websocket_url(credentials.core_url)) as connection:
-        await run_session(WebSocketTransport(connection), credentials)
+        await run_session(WebSocketTransport(connection), credentials, toolbox=toolbox)
 
 
-async def run_forever(credentials: RunnerCredentials) -> None:
+async def run_forever(credentials: RunnerCredentials, toolbox: Toolbox | None = None) -> None:
     """Stay connected, reconnecting with backoff.
 
     Raises:
@@ -79,7 +80,7 @@ async def run_forever(credentials: RunnerCredentials) -> None:
     while True:
         started = time.monotonic()
         try:
-            await connect_once(credentials)
+            await connect_once(credentials, toolbox)
         except (OSError, TransportClosedError, InvalidHandshake, ProtocolError) as error:
             logger.warning(f"Link to the core at {credentials.core_url} lost: {error}")
         if time.monotonic() - started > LONGEST_RETRY_SECONDS:

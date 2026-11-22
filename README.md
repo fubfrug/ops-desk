@@ -34,6 +34,30 @@ docker compose run --rm runner python -m runner enroll \
 
 4. Refresh the runner page. The runner shows `online` with its protocol and runner versions.
 
+### Give the runner a policy and credentials
+
+The runner refuses every tool call until it has a policy file. See
+[ADR 0013](docs/adr/0013-evidence-tool-calls-and-the-runner-policy-file.md) for the format.
+
+1. Write `policy.toml` in the runner home (`/var/lib/ops-desk-runner`):
+
+```toml
+allowed_tools = ["promql"]
+
+[credentials.prometheus]
+endpoints = ["http://prometheus:9090"]
+```
+
+2. Write `held_credentials.toml` in the runner home, readable only by the runner:
+
+```toml
+[prometheus]
+endpoint = "http://prometheus:9090"
+bearer_token = "<token>"
+```
+
+3. Restart the runner: `docker compose restart runner`.
+
 ## Run the checks
 
 1. Start Postgres: `docker compose up -d --wait db`.
@@ -69,3 +93,4 @@ CI runs the same four checks on every push and pull request.
 | [0006](docs/adr/0006-procrastinate-job-queue.md) | Use Procrastinate as the job queue |
 | [0007](docs/adr/0007-repo-layout-and-runner-language.md) | One repo, two top-level packages, runner in Python |
 | [0011](docs/adr/0011-runner-websocket-in-the-core-asgi-app.md) | The runner WebSocket lives in the core's ASGI app, without Django Channels |
+| [0013](docs/adr/0013-evidence-tool-calls-and-the-runner-policy-file.md) | Evidence tool calls go through a case-scoped MCP endpoint to the runner's policy file |

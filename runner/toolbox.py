@@ -1,0 +1,105 @@
+"""Answer the core's tool calls: check the local policy, run the tool, redact the output.
+
+Every reply that leaves the runner passes through the redactor here, including refusal and
+error reasons, because a backend error can quote a URL or a header (ADR 0004).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from runner.evidence_backends import EvidenceBackendError, HttpPrometheus, PrometheusBackend
+from runner.held_credentials import HeldCredential, load_held_credentials, secret_values
+from runner.policy import Policy, PolicyRefusalError, load_policy
+from runner.promql_tool import (
+    PROMETHEUS_CREDENTIAL,
+    PROMQL_TOOL,
+    ToolArgumentError,
+    promql_request,
+)
+from runner.redaction import Redactor
+from runner_protocol.messages import Refusal, ToolCall, ToolError, ToolResult
+
+logger = logging.getLogger(__name__)
+
+# Output past this many characters is cut, after redaction, so one query cannot flood the
+# agent's context or the case record.
+MAX_OUTPUT_CHARACTERS = 200_000
+
+type ToolReply = ToolResult | ToolError | Refusal
+
+
+@dataclass(frozen=True)
+class Toolbox:
+    """The runner's policy, held credentials, redactor, and evidence backends."""
+
+    policy: Policy = field(default_factory=Policy)
+    credentials: dict[str, HeldCredential] = field(default_factory=dict)
+    redactor: Redactor = field(default_factory=Redactor)
+    prometheus: PrometheusBackend = field(default_factory=HttpPrometheus)
+
+    async def answer(self, call: ToolCall) -> ToolReply:
+        """Return the reply for one call. Never raises for a refused or failed call."""
+        try:
+            output = await self.run(call)
+        except PolicyRefusalError as refusal:
+            reason = self.redactor.redact(str(refusal))
+            logger.warning(f"Refused tool call {call.correlation_id} ({call.tool}): {reason}")
+            return Refusal(reason, correlation_id=call.correlation_id)
+        except (ToolArgumentError, EvidenceBackendError) as error:
+            reason = self.redactor.redact(str(error))
+            logger.warning(f"Tool call {call.correlation_id} ({call.tool}) failed: {reason}")
+            return ToolError(reason, correlation_id=call.correlation_id)
+        logger.info(f"Answered tool call {call.correlation_id} ({call.tool})")
+        return ToolResult(truncated(self.redactor.redact(output)), call.correlation_id)
+
+    async def run(self, call: ToolCall) -> str:
+        self.policy.check_tool(call.tool)
+        tools: dict[str, Callable[[dict[str, object]], Awaitable[str]]] = {
+            PROMQL_TOOL: self.run_promql,
+        }
+        tool = tools.get(call.tool)
+        if tool is None:
+            raise ToolArgumentError(f"this runner has no tool {call.tool!r}")
+        return await tool(call.arguments)
+
+    async def run_promql(self, arguments: dict[str, object]) -> str:
+        credential = self.credential(PROMETHEUS_CREDENTIAL)
+        request = promql_request(arguments, credential)
+        self.policy.check_endpoint(credential.name, request.endpoint)
+        return await asyncio.to_thread(self.prometheus.query, request)
+
+    def credential(self, name: str) -> HeldCredential:
+        held = self.credentials.get(name)
+        if held is None:
+            raise EvidenceBackendError(f"this runner holds no {name!r} credential")
+        return held
+
+
+def truncated(output: str) -> str:
+    if len(output) <= MAX_OUTPUT_CHARACTERS:
+        return output
+    removed = len(output) - MAX_OUTPUT_CHARACTERS
+    return f"{output[:MAX_OUTPUT_CHARACTERS]}\n[TRUNCATED: {removed} characters removed]"
+
+
+def load_toolbox(
+    policy_file: Path, credentials_file: Path, prometheus: PrometheusBackend | None = None
+) -> Toolbox:
+    """Build the toolbox from the policy file and the held credentials file.
+
+    Raises:
+        PolicyFileError: the policy file is malformed.
+        HeldCredentialsFileError: the credentials file is malformed.
+    """
+    credentials = load_held_credentials(credentials_file)
+    return Toolbox(
+        policy=load_policy(policy_file),
+        credentials=credentials,
+        redactor=Redactor.holding(secret_values(credentials)),
+        prometheus=prometheus or HttpPrometheus(),
+    )
