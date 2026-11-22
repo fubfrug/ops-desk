@@ -1,0 +1,15 @@
+# A Prometheus scrape job for the ops-desk core's `/metrics/` (ADR 0016). Add this job under
+# `scrape_configs:` in your prometheus.yml, and change the target to your core.
+#
+# `/metrics/` stays off until the core has METRICS_TOKEN set. Prometheus sends that token as
+# a bearer token. Keep the token in a file only Prometheus can read, not in this config.
+# The alert rules in ops-desk-alerts.example.yml expect `job="ops-desk"`.
+scrape_configs:
+  - job_name: ops-desk
+    metrics_path: /metrics/
+    scheme: https
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/secrets/ops-desk-metrics-token
+    static_configs:
+      - targets: ["ops.example.com"]

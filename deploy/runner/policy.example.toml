@@ -1,0 +1,26 @@
+# The runner's local policy: the final word on what the core may ask for (ADR 0004, ADR 0014).
+# Copy this file to config/policy.toml and change the example hosts to your own.
+#
+# The runner refuses any tool call outside this file, whatever the core asks. A missing file
+# refuses everything. A malformed file stops the runner from starting.
+
+# Tools the core may call. The runner refuses every other tool. Remove the tools you do not use.
+allowed_tools = ["promql", "ssh", "forgejo_read", "forgejo_pr_state", "open_runbook_pr"]
+
+# The endpoints each held credential may reach. A credential with no entry reaches nothing.
+[credentials.prometheus]
+endpoints = ["http://prometheus.example.internal:9090"]
+
+# SSH is limited by host name, not endpoint, as exact names (ADR 0018).
+[credentials.ssh]
+hosts = ["web-1.example.internal"]
+
+# Read-only Forgejo access through the contents API (ADR 0018).
+[credentials.forgejo]
+endpoints = ["https://git.example.internal"]
+
+# The draft runbook PR tool may write only to the repositories listed here, as owner/name
+# (ADR 0020).
+[credentials.forgejo_pr]
+endpoints = ["https://git.example.internal"]
+repositories = ["example-org/infra"]

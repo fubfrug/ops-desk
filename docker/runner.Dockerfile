@@ -26,10 +26,16 @@ RUN --mount=from=ghcr.io/astral-sh/uv:0.11.7,source=/uv,target=/bin/uv \
 COPY runner_protocol ./runner_protocol
 COPY runner ./runner
 
-RUN useradd --system --no-create-home runner \
+# The uid is fixed at 999, so an operator can `chown 999` the mounted credentials file
+# (deploy/runner/compose.yaml). It is the uid `useradd --system` gave before it was pinned.
+RUN useradd --system --uid 999 --no-create-home runner \
     && mkdir -p /var/lib/ops-desk-runner \
     && chown runner /var/lib/ops-desk-runner \
     && chmod 700 /var/lib/ops-desk-runner
 USER runner
+
+# The release workflow passes the image tag. The runner reports it in its hello.
+ARG OPS_DESK_VERSION=dev
+ENV OPS_DESK_VERSION=${OPS_DESK_VERSION}
 
 CMD ["python", "-m", "runner", "run"]

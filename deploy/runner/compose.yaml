@@ -1,0 +1,70 @@
+# Production install of the ops-desk runner, apart from the core. Run it on a host inside the
+# monitored network: it reaches Prometheus, SSH hosts, and Forgejo there, and holds every
+# credential for them (ADR 0004). It connects out to the core; the core never connects in.
+#
+# Copy this folder to the host, copy `.env.example` to `.env`, and fill in `.env`. Then put
+# the runner's files in `config/`:
+#   config/policy.toml             from policy.example.toml: what the core may ask for
+#   config/held_credentials.toml   from held_credentials.example.toml: the secrets
+# The runner runs as uid 999, so give it the credentials file:
+#   chown 999 config/held_credentials.toml && chmod 600 config/held_credentials.toml
+#
+# Enroll once, with a one-time token from the core's runner page:
+#   OPS_DESK_ENROLLMENT_TOKEN=<token> docker compose run --rm enroll
+# Then start the runner:
+#   docker compose up -d runner
+name: ops-desk-runner
+
+x-runner-image: &runner-image
+  image: ghcr.io/fubfrug/ops-desk-runner:${OPS_DESK_VERSION:?Set OPS_DESK_VERSION in .env to the release to run, such as 1.0.0}
+
+services:
+  runner:
+    <<: *runner-image
+    command:
+      - python
+      - -m
+      - runner
+      - run
+      - --policy-file
+      - /etc/ops-desk-runner/policy.toml
+      - --credentials-file
+      - /etc/ops-desk-runner/held_credentials.toml
+    volumes:
+      # The runner's identity: its private key and runner ID, written by `enroll`.
+      - runner-home:/var/lib/ops-desk-runner
+      - ./config:/etc/ops-desk-runner:ro
+    restart: unless-stopped
+    # To reach services on another Compose project's network, such as a Prometheus container,
+    # join that network here and declare it under `networks:` below with `external: true`.
+    # networks:
+    #   - default
+    #   - monitoring
+
+  # A one-off enrollment. The core URL and the runner name come from .env, and the one-time
+  # token from your shell, so it never sits in a file.
+  enroll:
+    <<: *runner-image
+    profiles: ["enroll"]
+    environment:
+      OPS_DESK_CORE_URL: ${OPS_DESK_CORE_URL:-}
+      OPS_DESK_RUNNER_NAME: ${OPS_DESK_RUNNER_NAME:-}
+      OPS_DESK_ENROLLMENT_TOKEN: ${OPS_DESK_ENROLLMENT_TOKEN:-}
+    # `$$` hands `$` to the shell in the container, which refuses an empty value by name.
+    command:
+      - sh
+      - -c
+      - >-
+        exec python -m runner enroll
+        --core-url "$${OPS_DESK_CORE_URL:?Set OPS_DESK_CORE_URL in .env}"
+        --name "$${OPS_DESK_RUNNER_NAME:?Set OPS_DESK_RUNNER_NAME in .env}"
+        --token "$${OPS_DESK_ENROLLMENT_TOKEN:?Pass OPS_DESK_ENROLLMENT_TOKEN=<token> before the command}"
+    volumes:
+      - runner-home:/var/lib/ops-desk-runner
+
+volumes:
+  runner-home:
+
+# networks:
+#   monitoring:
+#     external: true

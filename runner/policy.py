@@ -1,6 +1,6 @@
 """The runner's local policy file: the final word on what the core may ask for (ADR 0004).
 
-The environment owner writes the file, and Ansible deploys it. The runner refuses any tool
+The environment owner writes and deploys the file. The runner refuses any tool
 call outside it, whatever the core says. The file is TOML:
 
     # Tools the core may call. The runner refuses every other tool.
@@ -12,12 +12,12 @@ call outside it, whatever the core says. The file is TOML:
 
     # The hosts the read-only SSH key may reach, as exact names.
     [credentials.ssh]
-    hosts = ["web-1.floorwatch.internal"]
+    hosts = ["web-1.example.internal"]
 
     # The repositories the runbook PR credential may open pull requests in, as owner/name.
     [credentials.forgejo_pr]
-    endpoints = ["https://git.floorwatch.internal"]
-    repositories = ["floorwatch/infra"]
+    endpoints = ["https://git.example.internal"]
+    repositories = ["example-org/infra"]
 
 A missing file means an empty policy, which refuses everything. A malformed file stops the
 runner from starting, so an owner's mistake is loud instead of silently permissive.

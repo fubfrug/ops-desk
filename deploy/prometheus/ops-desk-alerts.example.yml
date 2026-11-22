@@ -1,0 +1,32 @@
+# Alert rules for ops-desk itself, built on the metrics in ops_desk/metrics.py (ADR 0016).
+# Add this file under `rule_files:` in your prometheus.yml.
+#
+# Route these two alerts to email (or another channel) in Alertmanager, not to ops-desk: when
+# ops-desk is down, it cannot tell you so itself.
+groups:
+  - name: ops-desk
+    rules:
+      # The core does not answer scrapes, or it answers but cannot query its Postgres.
+      - alert: OpsDeskDown
+        expr: up{job="ops-desk"} == 0 or ops_desk_database_up{job="ops-desk"} == 0
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: "ops-desk is down"
+          description: >-
+            The ops-desk core at {{ $labels.instance }} has not answered a scrape, or could
+            not query its database, for 2 minutes. Alerts are not opening cases.
+
+      # A runner that is not revoked has been offline for 5 minutes. Triage in its
+      # environment cannot gather evidence until it reconnects.
+      - alert: RunnerDisconnected
+        expr: ops_desk_runner_connected{job="ops-desk"} == 0
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: "ops-desk runner {{ $labels.runner }} is disconnected"
+          description: >-
+            Runner {{ $labels.runner }} (ID {{ $labels.runner_id }}) in environment
+            {{ $labels.environment }} has been offline for 5 minutes.

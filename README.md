@@ -13,7 +13,8 @@ and the runner container starts idle.
 You need Docker and [uv](https://docs.astral.sh/uv/).
 
 1. Start the stack: `docker compose up --build`.
-2. Check the core: `curl http://127.0.0.1:8080/health/`. The output is `{"status": "ok"}`.
+2. Check the core: `curl http://127.0.0.1:8080/health/`. The output is
+   `{"status": "ok", "version": "dev"}`. A release image reports its version instead of `dev`.
 
 The core listens on port 8080 and Postgres on port 5433, both on `127.0.0.1`. Set
 `OPS_DESK_HTTP_PORT` or `OPS_DESK_DB_PORT` to change them.
@@ -51,15 +52,15 @@ endpoints = ["http://prometheus:9090"]
 
 # SSH is limited by host name, not endpoint.
 [credentials.ssh]
-hosts = ["web-1.floorwatch.internal"]
+hosts = ["web-1.example.internal"]
 
 [credentials.forgejo]
-endpoints = ["https://git.floorwatch.internal"]
+endpoints = ["https://git.example.internal"]
 
 # The draft runbook PR tool may write only to the repositories listed here.
 [credentials.forgejo_pr]
-endpoints = ["https://git.floorwatch.internal"]
-repositories = ["floorwatch/infra"]
+endpoints = ["https://git.example.internal"]
+repositories = ["example-org/infra"]
 ```
 
 2. Write `held_credentials.toml` in the runner home, readable only by the runner:
@@ -77,13 +78,13 @@ known_hosts = """<known_hosts lines for each allowed host>"""
 
 # A Forgejo token with only the read:repository scope.
 [forgejo]
-endpoint = "https://git.floorwatch.internal"
+endpoint = "https://git.example.internal"
 token = "<token>"
 
 # Only for draft runbook PRs: a token that may push branches and open pull requests, and the
 # deployment's agent signing key (an OpenSSH key) that signs each commit.
 [forgejo_pr]
-endpoint = "https://git.floorwatch.internal"
+endpoint = "https://git.example.internal"
 token = "<token>"
 signing_key = """<OpenSSH private key>"""
 author_email = "<the signing key's commit email>"
@@ -102,13 +103,13 @@ Triage runs headless Claude Code with the case's environment's own API key. See
 2. Add one line for each environment: `ANTHROPIC_API_KEY_<ORGANIZATION>__<ENVIRONMENT>=<key>`.
    Write the organization slug and the environment slug in upper case. Change each character
    that is not a letter or a digit to `_`. Join the two with `__`. For the `staging`
-   environment in the `floor-watch` organization, the name is
-   `ANTHROPIC_API_KEY_FLOOR_WATCH__STAGING`.
+   environment in the `example-org` organization, the name is
+   `ANTHROPIC_API_KEY_EXAMPLE_ORG__STAGING`.
 3. Restart the worker: `docker compose up -d worker`.
 
 If an environment has no key, its triage records a failed session and moves the case to
-`awaiting-human`. If two environments map to the same name, such as `floor-watch` and
-`floor_watch`, neither gets a key: each triage fails and names the clash. Rename one slug.
+`awaiting-human`. If two environments map to the same name, such as `example-org` and
+`example_org`, neither gets a key: each triage fails and names the clash. Rename one slug.
 
 ### Change the agent session limit
 

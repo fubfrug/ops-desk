@@ -31,6 +31,11 @@ COPY manage.py ./
 COPY ops_desk ./ops_desk
 COPY runner_protocol ./runner_protocol
 
+# The release workflow passes the image tag, and `/health/` reports it (ops_desk/version.py).
+# Put it last, so a new version does not rebuild the layers above.
+ARG OPS_DESK_VERSION=dev
+ENV OPS_DESK_VERSION=${OPS_DESK_VERSION}
+
 RUN useradd --system --no-create-home ops_desk
 USER ops_desk
 
