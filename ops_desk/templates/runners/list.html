@@ -8,7 +8,7 @@
       <h2>Enroll a runner in {{ issued.environment.slug }}</h2>
       <p>Run this command on the runner host. The token works once and expires
         {{ issued.expires_at|date:"Y-m-d H:i:s e" }}. This page shows it only now.</p>
-      <pre><code>python -m runner enroll --core-url {{ core_url }} --token {{ issued.token }} --name RUNNER-NAME</code></pre>
+      <pre><code>python -m runner enroll --core-url {{ core_url }} --token={{ issued.token }} --name RUNNER-NAME</code></pre>
     </section>
   {% endif %}
 

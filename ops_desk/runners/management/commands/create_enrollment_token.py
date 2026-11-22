@@ -34,5 +34,5 @@ class Command(BaseCommand):
         write_next_step(
             self.stdout,
             f"on the runner host, run python -m runner enroll --core-url {settings.CORE_URL} "
-            f"--token {issued.token} --name RUNNER-NAME",
+            f"--token={issued.token} --name RUNNER-NAME",
         )

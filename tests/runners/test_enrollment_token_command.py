@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import shlex
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -11,6 +12,7 @@ from django.test import Client
 
 from ops_desk.audit.models import AuditEntry
 from ops_desk.tenancy.models import Environment
+from runner.__main__ import parse_arguments
 from runner_protocol.signing import public_key_text
 
 
@@ -45,7 +47,7 @@ def test_next_step_is_the_runner_enroll_command(staging: Environment) -> None:
     assert printed[0].startswith("Created an enrollment token for floor-watch/staging.")
     assert printed[-1] == (
         f"Next: on the runner host, run python -m runner enroll --core-url "
-        f"http://localhost:8000 --token {token} --name RUNNER-NAME"
+        f"http://localhost:8000 --token={token} --name RUNNER-NAME"
     )
 
 
@@ -59,3 +61,15 @@ def test_token_creation_is_audited_with_the_command_line_as_actor(staging: Envir
 def test_unknown_environment_is_an_error(staging: Environment) -> None:
     with pytest.raises(CommandError, match="No environment floor-watch/nowhere"):
         create_token("nowhere")
+
+
+def test_next_step_parses_even_when_the_token_starts_with_a_dash(
+    monkeypatch: pytest.MonkeyPatch, staging: Environment
+) -> None:
+    monkeypatch.setattr("ops_desk.runners.enrollment.new_token", lambda: "-starts-with-a-dash")
+    printed = create_token()
+
+    command = printed[-1].removeprefix("Next: on the runner host, run python -m runner ")
+    arguments = parse_arguments(shlex.split(command))
+
+    assert arguments.token == "-starts-with-a-dash"
