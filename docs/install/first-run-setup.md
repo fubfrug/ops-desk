@@ -29,9 +29,7 @@ Each command ends with one `Next:` line that names the next step. Two things to 
 
 - Each command also prints `procrastinate` log lines on standard error. Ignore them, or add
   `-e DJANGO_LOG_LEVEL=WARNING` after `exec`.
-- Links in `Next:` lines start with `http://localhost:8000`. Read that as your core's public
-  URL, such as `https://ops.example.com`. To print the public URL instead, add
-  `-e OPS_DESK_CORE_URL=https://ops.example.com` after `exec`.
+- Links in `Next:` lines start with `OPS_DESK_CORE_URL`, such as `https://ops.example.com`.
 
 ## Set up with one command
 
@@ -64,7 +62,7 @@ prints a runner enrollment token.
    Created an enrollment token for acme/production. It works once, until 2026-11-22 21:54 UTC.
    Store this enrollment token now. It is not shown again:
    wARJKC1mPEhfzyaSjzXX9sz7_lbb2t2Ksva6_VDxMxE
-   Next: on the runner host, run python -m runner enroll --core-url http://localhost:8000 --token=wARJKC1mPEhfzyaSjzXX9sz7_lbb2t2Ksva6_VDxMxE --name RUNNER-NAME
+   Next: on the runner host, run python -m runner enroll --core-url https://ops.example.com --token=wARJKC1mPEhfzyaSjzXX9sz7_lbb2t2Ksva6_VDxMxE --name RUNNER-NAME
    ```
 
 3. Copy the enrollment token. You need it within one hour to
@@ -84,7 +82,7 @@ prints a runner enrollment token.
    Created alert source 1 in acme/production.
    Store this bearer token now. It is not shown again:
    TACRkz7d135zJO-sBA83uefoLRnOY_M_P7PNe5iD-MY
-   Next: point Alertmanager's webhook at http://localhost:8000/hooks/alertmanager/ with this token as its bearer token.
+   Next: point Alertmanager's webhook at https://ops.example.com/hooks/alertmanager/ with this token as its bearer token.
    ```
 
 6. Store the bearer token for [Connect Alertmanager](alertmanager.md).

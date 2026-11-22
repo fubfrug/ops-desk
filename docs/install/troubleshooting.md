@@ -23,8 +23,8 @@ required variable DJANGO_SECRET_KEY is missing a value: Set DJANGO_SECRET_KEY in
 ```
 
 A required setting is empty. Set it in `.env` in the same folder as `compose.yaml`. The
-required core settings are `OPS_DESK_VERSION`, `DJANGO_SECRET_KEY`, `POSTGRES_PASSWORD`, and
-`DJANGO_ALLOWED_HOSTS`. If the value is in `.env` and Compose still reports it, check that you
+required core settings are `OPS_DESK_VERSION`, `DJANGO_SECRET_KEY`, `POSTGRES_PASSWORD`,
+`DJANGO_ALLOWED_HOSTS`, and `OPS_DESK_CORE_URL`. If the value is in `.env` and Compose still reports it, check that you
 run `docker compose` in that folder.
 
 ## `docker compose pull` fails: `denied` or `unauthorized`
@@ -49,10 +49,13 @@ host in the runner's `OPS_DESK_CORE_URL` must be in the core's `DJANGO_ALLOWED_H
 
 ## Sign-in fails with `403 Forbidden`
 
-The core sees the request as plain HTTP while the browser sent it over HTTPS, so Django's CSRF
-check refuses the form. The core does not yet trust the reverse proxy's `X-Forwarded-Proto`
-header. Do the steps in
-[let the core trust the proxy's headers](core.md#let-the-core-trust-the-proxys-headers).
+The browser's origin does not match `OPS_DESK_CORE_URL`, so Django's CSRF check refuses the
+form. The core logs `Origin checking failed - https://ops.example.com does not match any
+trusted origins`.
+
+1. Find the URL in the browser's address bar, such as `https://ops.example.com`.
+2. Set `OPS_DESK_CORE_URL` in the core's `.env` to that scheme and host.
+3. Restart the core: `docker compose up -d --wait`.
 
 ## The runner restarts with `cannot read`
 

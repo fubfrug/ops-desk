@@ -41,4 +41,7 @@ USER ops_desk
 
 EXPOSE 8000
 
+# `--proxy-headers` reads X-Forwarded-Proto and X-Forwarded-For only from the addresses in
+# FORWARDED_ALLOW_IPS, which defaults to 127.0.0.1. deploy/core/compose.yaml sets it from
+# OPS_DESK_TRUSTED_PROXIES.
 CMD ["sh", "-c", "python manage.py migrate --noinput && exec uvicorn ops_desk.asgi:application --host 0.0.0.0 --port 8000 --lifespan off --proxy-headers"]

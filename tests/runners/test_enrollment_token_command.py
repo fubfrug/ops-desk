@@ -47,7 +47,7 @@ def test_next_step_is_the_runner_enroll_command(staging: Environment) -> None:
     assert printed[0].startswith("Created an enrollment token for floor-watch/staging.")
     assert printed[-1] == (
         f"Next: on the runner host, run python -m runner enroll --core-url "
-        f"http://localhost:8000 --token={token} --name RUNNER-NAME"
+        f"https://ops.example.com --token={token} --name RUNNER-NAME"
     )
 
 

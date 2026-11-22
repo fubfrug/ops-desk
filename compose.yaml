@@ -88,7 +88,7 @@ services:
       <<: [*database-env, *telegram-env, *email-env]
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-development-only-not-a-secret}
       # Triage sessions (ADR 0019) reach the core's MCP endpoint here.
-      OPS_DESK_CORE_URL: http://core:8000
+      OPS_DESK_INTERNAL_URL: http://core:8000
       # Agent sessions that may run at once in the whole deployment (ADR 0021).
       OPS_DESK_MAX_CONCURRENT_AGENT_SESSIONS: ${OPS_DESK_MAX_CONCURRENT_AGENT_SESSIONS:-2}
     restart: unless-stopped

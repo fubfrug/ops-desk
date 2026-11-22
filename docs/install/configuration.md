@@ -23,6 +23,8 @@ These go in `.env` next to the core's `compose.yaml`. The file
 | `DJANGO_SECRET_KEY` | Yes | none | Secret. Django's signing key for sessions and tokens. Changing it signs everyone out |
 | `POSTGRES_PASSWORD` | Yes | none | Secret. The bundled Postgres password. Postgres keeps the value from the first start |
 | `DJANGO_ALLOWED_HOSTS` | Yes | none | The core's public host names, separated by commas. Compose adds `localhost`, `127.0.0.1`, and `core` |
+| `OPS_DESK_CORE_URL` | Yes | none | The core's public URL through the reverse proxy, such as `https://ops.example.com`. Printed links start with it, and sign-in trusts its origin |
+| `OPS_DESK_TRUSTED_PROXIES` | No | `127.0.0.1` | Addresses or networks, separated by commas, that may send `X-Forwarded-Proto` and `X-Forwarded-For`. `*` trusts every client. See [trust the proxy's headers](core.md#let-the-core-trust-the-proxys-headers) |
 | `OPS_DESK_BIND_ADDRESS` | No | `127.0.0.1` | The host address the core's HTTP port binds to |
 | `OPS_DESK_HTTP_PORT` | No | `8000` | The host port of the core's plain HTTP |
 | `OPS_DESK_MAX_CONCURRENT_AGENT_SESSIONS` | No | `2` | Agent sessions that may run at once in the whole deployment. At least 1 |
@@ -42,12 +44,10 @@ These go in `.env` next to the core's `compose.yaml`. The file
 `agent-keys.env` holds one `ANTHROPIC_API_KEY_<ORGANIZATION>__<ENVIRONMENT>` line for each
 environment that runs triage. Only the worker reads it. See [Anthropic API keys](api-keys.md).
 
-`compose.override.yaml`, if you create it, can set `FORWARDED_ALLOW_IPS` for the core. See
-[trust the proxy's headers](core.md#let-the-core-trust-the-proxys-headers).
-
 Compose or the image sets these values. Do not set them in `.env`: `POSTGRES_HOST`,
-`POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `OPS_DESK_CORE_URL` (the worker's
-`http://core:8000`), `CLAUDE_CODE_BINARY`, and `DJANGO_DEBUG` (always false).
+`POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `OPS_DESK_INTERNAL_URL` (the worker's
+`http://core:8000`), `FORWARDED_ALLOW_IPS` (from `OPS_DESK_TRUSTED_PROXIES`),
+`CLAUDE_CODE_BINARY`, and `DJANGO_DEBUG` (always false).
 
 ## Runner settings
 

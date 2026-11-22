@@ -64,6 +64,9 @@ CLAUDE_CODE_BINARY = "/nonexistent/claude"
 # The metrics endpoint stays off and the email fallback has no recipients unless a test sets them.
 METRICS_TOKEN = ""
 FALLBACK_EMAIL_TO = ""
+# A public URL that is not the default, so tests prove that links and the CSRF check use it.
+OPS_DESK_CORE_URL = "https://ops.example.com"
+OPS_DESK_INTERNAL_URL = ""
 
 [tool.importlinter]
 root_packages = ["ops_desk", "runner", "runner_protocol"]

@@ -52,8 +52,10 @@ The folder holds [`compose.yaml`](../../deploy/core/compose.yaml),
 6. Set `POSTGRES_PASSWORD` to the second secret.
 7. Set `DJANGO_ALLOWED_HOSTS` to the core's public host name, such as `ops.example.com`.
    Separate more than one name with commas.
+8. Set `OPS_DESK_CORE_URL` to the core's public URL, such as `https://ops.example.com`.
+   Use the URL that browsers and runners use, through the reverse proxy.
 
-The four values above are required. Compose refuses to start while one is empty, and names
+The five values above are required. Compose refuses to start while one is empty, and names
 it. Every other setting is optional and is described in `.env.example` and the
 [configuration reference](configuration.md).
 
@@ -98,29 +100,31 @@ The core serves plain HTTP. Put a reverse proxy with TLS in front of it. The pro
 - pass WebSocket upgrades, because the runner connects to `/runner/connect/` over a WebSocket;
 - send the `X-Forwarded-Proto` header, so the core knows the request came over HTTPS.
 
+Sign-in through the proxy works with no more settings. The core trusts the origin of
+`OPS_DESK_CORE_URL`, so the browser's `https` origin passes Django's CSRF check.
+
 ### Let the core trust the proxy's headers
 
-The core reads `X-Forwarded-Proto` only from a proxy it trusts. By default it trusts only
-`127.0.0.1` inside its own container, which never matches a proxy on the host. Without this
-step, every sign-in through the proxy fails with `403 Forbidden` (a CSRF failure).
+This step is optional. By default the core ignores `X-Forwarded-Proto` and
+`X-Forwarded-For`, so it sees each request as plain HTTP from the proxy's address. To make
+the core log the real client address and see the request as HTTPS, tell the core which
+proxy to trust:
 
-1. Create the file `compose.override.yaml` in the core folder. Compose reads this file
-   together with `compose.yaml`, and an upgrade does not replace it. If the file already
-   exists, add the `core` lines to it:
+1. Open `.env` in an editor.
+2. Set `OPS_DESK_TRUSTED_PROXIES` to the address that the proxy's requests come from. If the
+   proxy runs on this host, find that address with this command:
 
-   ```yaml
-   # Trust X-Forwarded-Proto from any address. This is safe only while the core's port is
-   # bound to 127.0.0.1 (OPS_DESK_BIND_ADDRESS), so that only the proxy can reach it.
-   services:
-     core:
-       environment:
-         FORWARDED_ALLOW_IPS: "*"
+   ```bash
+   docker network inspect ops-desk_default --format '{{(index .IPAM.Config 0).Gateway}}'
    ```
 
-2. Restart the core: `docker compose up -d --wait`.
+   The output is an address such as `172.18.0.1`.
 
-If the core's port is reachable from other hosts, set `FORWARDED_ALLOW_IPS` to the proxy's
-address instead of `*`.
+3. Restart the core: `docker compose up -d --wait`.
+
+Warning: do not set `OPS_DESK_TRUSTED_PROXIES=*` while other hosts can reach the core's port.
+Any client could then forge its address and scheme. `*` is safe only while
+`OPS_DESK_BIND_ADDRESS` is `127.0.0.1`.
 
 ### Caddy example
 

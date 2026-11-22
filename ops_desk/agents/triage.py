@@ -102,7 +102,7 @@ def begin_session(covered: list[Case]) -> StartedTriage:
         prompt="\n\n".join(
             filter(None, [triage_prompt(lead, identity), storm_prompt_section(covered)])
         ),
-        mcp_url=settings.CORE_URL + reverse("case-mcp", args=[lead.pk]),
+        mcp_url=settings.CORE_INTERNAL_URL + reverse("case-mcp", args=[lead.pk]),
         session_token=token,
         model=session.model,
         token_budget=current_value(lead.environment, "case_token_budget"),

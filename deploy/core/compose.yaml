@@ -9,7 +9,8 @@
 #
 # TLS comes from your reverse proxy. The core serves plain HTTP on OPS_DESK_BIND_ADDRESS and
 # OPS_DESK_HTTP_PORT; point the proxy there, and let it pass WebSocket upgrades, because
-# runners connect over a WebSocket (ADR 0011). Postgres has no host port.
+# runners connect over a WebSocket (ADR 0011). To let the core trust the proxy's forwarded
+# headers, set OPS_DESK_TRUSTED_PROXIES. Postgres has no host port.
 #
 # The runner installs apart from the core, inside the monitored network: see ../runner/.
 name: ops-desk
@@ -30,6 +31,8 @@ x-django-env: &django-env
   # `localhost` and `127.0.0.1` let the health checks through, from the container and from
   # the host. `core` lets the worker reach the MCP endpoint (ops_desk/agents/).
   DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:?Set DJANGO_ALLOWED_HOSTS in .env to the core's public host name},localhost,127.0.0.1,core
+  # The public URL: links the core prints start with it, and sign-in trusts its origin.
+  OPS_DESK_CORE_URL: ${OPS_DESK_CORE_URL:?Set OPS_DESK_CORE_URL in .env to the core's public URL, such as https://ops.example.com}
   DJANGO_LOG_LEVEL: ${DJANGO_LOG_LEVEL:-INFO}
   OPS_DESK_PIN_FILE: ${OPS_DESK_PIN_FILE:-}
   # Messaging stays off while the bot token is empty (ADR 0015).
@@ -68,6 +71,8 @@ services:
       <<: [*database-env, *django-env]
       # `/metrics/` stays off while this is empty (ADR 0016).
       METRICS_TOKEN: ${METRICS_TOKEN:-}
+      # uvicorn reads X-Forwarded-Proto and X-Forwarded-For only from these addresses.
+      FORWARDED_ALLOW_IPS: ${OPS_DESK_TRUSTED_PROXIES:-127.0.0.1}
     ports:
       - "${OPS_DESK_BIND_ADDRESS:-127.0.0.1}:${OPS_DESK_HTTP_PORT:-8000}:8000"
     depends_on:
@@ -96,7 +101,8 @@ services:
         required: false
     environment:
       <<: [*database-env, *django-env]
-      OPS_DESK_CORE_URL: http://core:8000
+      # Triage sessions reach the core's MCP endpoint inside Compose, not through the proxy.
+      OPS_DESK_INTERNAL_URL: http://core:8000
       OPS_DESK_MAX_CONCURRENT_AGENT_SESSIONS: ${OPS_DESK_MAX_CONCURRENT_AGENT_SESSIONS:-2}
       # The email fallback stays off while FALLBACK_EMAIL_TO is empty (ADR 0016).
       EMAIL_HOST: ${EMAIL_HOST:-localhost}

@@ -57,6 +57,7 @@ Replace `1.0.0` with the release you want, and `ops.example.com` with the core's
    DJANGO_SECRET_KEY=$(openssl rand -hex 32)
    POSTGRES_PASSWORD=$(openssl rand -hex 32)
    DJANGO_ALLOWED_HOSTS=ops.example.com
+   OPS_DESK_CORE_URL=https://ops.example.com
    EOF
    chmod 600 .env
    ```

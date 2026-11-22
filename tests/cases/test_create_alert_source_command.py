@@ -47,7 +47,7 @@ def test_next_step_names_the_webhook_url(staging: Environment) -> None:
 
     assert printed.splitlines()[0].startswith("Created alert source ")
     assert printed.splitlines()[-1] == (
-        "Next: point Alertmanager's webhook at http://localhost:8000/hooks/alertmanager/ "
+        "Next: point Alertmanager's webhook at https://ops.example.com/hooks/alertmanager/ "
         "with this token as its bearer token."
     )
 
