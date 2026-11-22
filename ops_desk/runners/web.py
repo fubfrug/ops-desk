@@ -10,18 +10,18 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET, require_POST
 
 from ops_desk import clock
-from ops_desk.runners.access import MANAGING_ROLES, managed_environment, managed_runner
+from ops_desk.runners.access import managed_environment, managed_runner
 from ops_desk.runners.api import runners_in_scope
 from ops_desk.runners.enrollment import IssuedToken, create_enrollment_token
 from ops_desk.runners.lifecycle import revoke_runner
-from ops_desk.tenancy.models import Environment
+from ops_desk.tenancy.models import WRITING_ROLES, Environment
 
 
 def page_context(request: HttpRequest, issued: IssuedToken | None = None) -> dict[str, object]:
     now = clock.now()
     runners = [(runner, runner.state(now)) for runner in runners_in_scope(request.user)]
     managed = Environment.objects.filter(
-        roles__user=request.user, roles__role__in=MANAGING_ROLES
+        roles__user=request.user, roles__role__in=WRITING_ROLES
     ).order_by("slug")
     return {
         "runners": runners,

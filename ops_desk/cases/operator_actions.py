@@ -9,10 +9,7 @@ from __future__ import annotations
 from ops_desk.cases.lifecycle import add_comment, transition
 from ops_desk.cases.models import Case, CaseState
 from ops_desk.tenancy.identity import UserIdentity
-from ops_desk.tenancy.models import EnvironmentRole, Role
-
-# Roles that may comment on and resolve cases. A viewer may only read them.
-ROLES_THAT_WORK_CASES = (Role.OPERATOR, Role.APPROVER)
+from ops_desk.tenancy.models import may_write
 
 
 class CaseActionForbiddenError(PermissionError):
@@ -24,9 +21,7 @@ class EmptyCommentError(ValueError):
 
 
 def may_work_case(identity: UserIdentity, case: Case) -> bool:
-    return EnvironmentRole.objects.filter(
-        user=identity.user, environment_id=case.environment_id, role__in=ROLES_THAT_WORK_CASES
-    ).exists()
+    return may_write(identity.user, case.environment_id)
 
 
 def comment_as(identity: UserIdentity, case: Case, body: str) -> None:

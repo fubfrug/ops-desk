@@ -14,10 +14,7 @@ from ops_desk.settings_store.models import SettingValue
 from ops_desk.settings_store.pins import active_pins
 from ops_desk.settings_store.registry import REGISTRY, SETTING_DEFINITIONS, SettingDefinition
 from ops_desk.tenancy.identity import UserIdentity
-from ops_desk.tenancy.models import Environment, EnvironmentRole, Role
-
-# Roles that may change settings. A viewer may only read them.
-ROLES_THAT_CHANGE_SETTINGS = (Role.OPERATOR, Role.APPROVER)
+from ops_desk.tenancy.models import Environment, may_write
 
 
 class UnknownSettingError(LookupError):
@@ -74,9 +71,7 @@ def current_value(environment: Environment, key: str) -> int | str:
 
 
 def may_change_settings(identity: UserIdentity, environment: Environment) -> bool:
-    return EnvironmentRole.objects.filter(
-        user=identity.user, environment=environment, role__in=ROLES_THAT_CHANGE_SETTINGS
-    ).exists()
+    return may_write(identity.user, environment.pk)
 
 
 def change_setting(

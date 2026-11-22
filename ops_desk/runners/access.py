@@ -11,18 +11,13 @@ from django.core.exceptions import PermissionDenied
 
 from ops_desk.runners.models import Runner
 from ops_desk.tenancy.identity import UserIdentity
-from ops_desk.tenancy.models import Environment, EnvironmentRole, Role
+from ops_desk.tenancy.models import Environment, may_write
 from ops_desk.tenancy.scoping import environment_in_scope, get_in_scope
-
-MANAGING_ROLES = (Role.OPERATOR, Role.APPROVER)
 
 
 def require_manager(user: AbstractBaseUser, environment: Environment) -> None:
     """Raises: PermissionDenied: the user's role in `environment` cannot manage runners."""
-    may_manage = EnvironmentRole.objects.filter(
-        user=user, environment=environment, role__in=MANAGING_ROLES
-    ).exists()
-    if not may_manage:
+    if not may_write(user, environment.pk):
         raise PermissionDenied("your role cannot manage runners in this environment")
 
 

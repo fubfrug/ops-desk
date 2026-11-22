@@ -7,6 +7,7 @@ The scoping layer in `ops_desk.tenancy.scoping` relies on that name.
 from __future__ import annotations
 
 from django.conf import settings
+from django.contrib.auth.models import AbstractBaseUser
 from django.db import models
 
 
@@ -48,6 +49,11 @@ class Role(models.TextChoices):
     APPROVER = "approver"
 
 
+# Roles that may change an environment's records: work cases, change settings, manage runners.
+# A viewer may only read.
+WRITING_ROLES = (Role.OPERATOR, Role.APPROVER)
+
+
 class EnvironmentRole(models.Model):
     """The one role a user holds in one environment. No row means no access at all."""
 
@@ -69,3 +75,10 @@ class EnvironmentRole(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user} is {self.role} in {self.environment}"
+
+
+def may_write(user: AbstractBaseUser, environment_id: int) -> bool:
+    """True if the user holds one of the `WRITING_ROLES` in the environment."""
+    return EnvironmentRole.objects.filter(
+        user=user, environment_id=environment_id, role__in=WRITING_ROLES
+    ).exists()
