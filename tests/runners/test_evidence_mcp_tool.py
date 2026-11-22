@@ -99,8 +99,10 @@ def production_case(production: Environment) -> Case:
 
 
 def tool_calls_on_case(client: Client, user: User, case: Case) -> list[dict[str, object]]:
+    """The tool call items on the case timeline, as the case API returns them."""
     client.force_login(user)
-    return client.get(f"/api/cases/{case.pk}/tool-calls/").json()["tool_calls"]
+    timeline = client.get(f"/api/cases/{case.pk}/").json()["timeline"]
+    return [item for item in timeline if item["kind"] == "tool_call"]
 
 
 def test_scoped_promql_call_reaches_the_runner_and_appears_on_the_case(

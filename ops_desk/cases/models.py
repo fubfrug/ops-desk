@@ -1,6 +1,7 @@
-"""The case table, its states, and the fingerprint that groups repeat alerts.
+"""The case table, its states, the fingerprint that groups repeat alerts, and received alerts.
 
-The lifecycle transition table belongs to ticket #6. This module only names the states.
+The lifecycle transition table lives in `ops_desk.cases.lifecycle`. This module only names
+the states.
 """
 
 from __future__ import annotations
@@ -40,6 +41,7 @@ class Case(models.Model):
 
     `fingerprint` is empty for a manual case (slice 2), which dedup never matches.
     `alert_name`, `host`, and `service` are the parts the fingerprint was built from.
+    `firing_count` counts distinct firings that landed on this case, the first included.
     """
 
     environment = models.ForeignKey(Environment, on_delete=models.PROTECT, related_name="cases")
@@ -51,6 +53,7 @@ class Case(models.Model):
     host = models.CharField(max_length=200, blank=True)
     service = models.CharField(max_length=200, blank=True)
     opened_at = models.DateTimeField(default=timezone.now)
+    firing_count = models.PositiveIntegerField(default=1)
 
     class Meta:
         ordering = ["-opened_at", "-id"]
@@ -63,3 +66,33 @@ class Case(models.Model):
 
     def __str__(self) -> str:
         return f"case {self.pk}: {self.title}"
+
+
+class ReceivedAlert(models.Model):
+    """One alert event already ingested, kept so a webhook retry is a no-op.
+
+    The identity is the source's own alert ID (Alertmanager's `fingerprint`), the time the
+    alert started firing, and whether this event is the firing or the recovery. `case` is
+    empty when the event touched no case, such as a recovery with no live case.
+    """
+
+    environment = models.ForeignKey(
+        Environment, on_delete=models.PROTECT, related_name="received_alerts"
+    )
+    source_alert_id = models.CharField(max_length=200)
+    starts_at = models.DateTimeField()
+    firing = models.BooleanField()
+    case = models.ForeignKey(Case, on_delete=models.PROTECT, null=True, related_name="+")
+    received_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["environment", "source_alert_id", "starts_at", "firing"],
+                name="received_alert_identity_unique",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        status = "firing" if self.firing else "recovered"
+        return f"{self.source_alert_id} {status} from {self.starts_at:%Y-%m-%d %H:%M:%S}"

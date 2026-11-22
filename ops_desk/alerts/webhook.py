@@ -54,7 +54,10 @@ def refuse(request: HttpRequest, token: str) -> JsonResponse:
 @login_not_required
 @require_POST
 def alertmanager_webhook(request: HttpRequest) -> JsonResponse:
-    """Open a case for each firing alert. Answer 200 only after every case is stored."""
+    """Ingest each alert. Answer 200 only after every case and comment is stored.
+
+    The body lists the cases opened and the cases that got a repeat or recovery comment.
+    """
     token = bearer_token(request)
     source = AlertSource.authenticate(token)
     if source is None:
@@ -65,6 +68,8 @@ def alertmanager_webhook(request: HttpRequest) -> JsonResponse:
         logger.warning(f"Alert source {source.pk} sent a malformed body: {error}")
         return JsonResponse({"error": str(error)}, status=400)
     with transaction.atomic():
-        cases = [ingest(alert, source.environment, source) for alert in alerts]
-    opened = [case.pk for case in cases if case is not None]
-    return JsonResponse({"opened": opened})
+        outcomes = [ingest(alert, source.environment, source) for alert in alerts]
+    done = [outcome for outcome in outcomes if outcome is not None]
+    opened = [outcome.case.pk for outcome in done if outcome.opened]
+    updated = [outcome.case.pk for outcome in done if not outcome.opened]
+    return JsonResponse({"opened": opened, "updated": list(dict.fromkeys(updated))})

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from datetime import datetime
 
 from ops_desk.cases.ingestion import NormalizedAlert
 
@@ -73,7 +74,28 @@ def normalize(
         severity=labels.get(SEVERITY_LABEL, ""),
         title=annotations.get("summary") or alert_name,
         firing=status == FIRING,
+        source_alert_id=required_string(entry, position, "fingerprint"),
+        starts_at=start_time(entry, position),
     )
+
+
+def required_string(entry: dict[str, object], position: int, field: str) -> str:
+    value = entry.get(field)
+    if not isinstance(value, str) or not value:
+        raise MalformedPayloadError(f"alert {position} has no `{field}`")
+    return value
+
+
+def start_time(entry: dict[str, object], position: int) -> datetime:
+    """Parse `startsAt`. Python keeps microseconds, so nanosecond digits are dropped."""
+    text = required_string(entry, position, "startsAt")
+    try:
+        starts_at = datetime.fromisoformat(text)
+    except ValueError as error:
+        raise MalformedPayloadError(f"alert {position} `startsAt` is not a time") from error
+    if starts_at.tzinfo is None:
+        raise MalformedPayloadError(f"alert {position} `startsAt` has no time zone")
+    return starts_at
 
 
 def string_map(value: object, position: int, field: str) -> dict[str, str]:

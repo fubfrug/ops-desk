@@ -163,11 +163,12 @@ def test_fingerprint_is_alert_name_host_and_service(
         alert(alert_name="HighLoad", host="web-1", service="postgres"),
     )
 
-    post_webhook(client, body, staging_source_token)
+    response = post_webhook(client, body, staging_source_token)
 
     fingerprints = [case["fingerprint"] for case in list_cases(client, staging_user)]
-    assert len(fingerprints) == 5
+    assert len(fingerprints) == 4
     assert len(set(fingerprints)) == 4
+    assert len(response.json()["updated"]) == 1
 
 
 def test_alert_without_summary_is_titled_by_its_name(
