@@ -26,7 +26,7 @@ from __future__ import annotations
 import json
 import uuid
 from dataclasses import asdict, dataclass, field, fields
-from typing import Any, ClassVar
+from typing import Any, ClassVar, get_args
 
 PROTOCOL_VERSION = 2
 HEARTBEAT_INTERVAL_SECONDS = 15
@@ -125,18 +125,9 @@ type Message = Challenge | Hello | Welcome | ToolCall | ToolResult | ToolError |
 # Every answer the runner may give to a `ToolCall`.
 type ToolReply = ToolResult | ToolError | Refusal
 
+# Built from the `Message` union, so a new message class needs only that one edit.
 MESSAGE_TYPES: dict[str, type[Message]] = {
-    message_class.TYPE: message_class
-    for message_class in (
-        Challenge,
-        Hello,
-        Welcome,
-        ToolCall,
-        ToolResult,
-        ToolError,
-        Refusal,
-        Heartbeat,
-    )
+    message_class.TYPE: message_class for message_class in get_args(Message.__value__)
 }
 
 # The JSON types each annotated field type must decode to.
