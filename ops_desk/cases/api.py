@@ -2,10 +2,20 @@
 
 from __future__ import annotations
 
+import json
+
 from django.http import HttpRequest, JsonResponse
+from django.views.decorators.http import require_POST
 
 from ops_desk.api_view import api_view
+from ops_desk.cases.lifecycle import TransitionRefusedError
 from ops_desk.cases.models import Case
+from ops_desk.cases.operator_actions import (
+    CaseActionForbiddenError,
+    EmptyCommentError,
+    comment_as,
+    resolve_as,
+)
 from ops_desk.cases.scoped_reads import case_in_scope, cases_in_scope
 from ops_desk.cases.timeline import timeline_for
 from ops_desk.tenancy.identity import UserIdentity
@@ -37,3 +47,39 @@ def case_detail(request: HttpRequest, case_id: int) -> JsonResponse:
     identity = UserIdentity(request.user)
     case = case_in_scope(identity, case_id)
     return JsonResponse(case_as_json(case) | {"timeline": timeline_for(case, identity)})
+
+
+@api_view
+@require_POST
+def case_comment(request: HttpRequest, case_id: int) -> JsonResponse:
+    """Add a comment. The body is `{"body": "..."}`. Answers 201, 400, 403, or 404."""
+    identity = UserIdentity(request.user)
+    case = case_in_scope(identity, case_id)
+    try:
+        body = json.loads(request.body)["body"]
+    except ValueError, TypeError, KeyError:
+        return JsonResponse({"error": 'body must be JSON like {"body": "..."}'}, status=400)
+    if not isinstance(body, str):
+        return JsonResponse({"error": "the comment must be a string"}, status=400)
+    try:
+        comment_as(identity, case, body)
+    except CaseActionForbiddenError:
+        return JsonResponse({"error": "your role may not change cases"}, status=403)
+    except EmptyCommentError as error:
+        return JsonResponse({"error": str(error)}, status=400)
+    return JsonResponse({"timeline": timeline_for(case, identity)}, status=201)
+
+
+@api_view
+@require_POST
+def case_resolve(request: HttpRequest, case_id: int) -> JsonResponse:
+    """Resolve the case. Answers 200 with the case, 403, 404, or 409 if its state forbids it."""
+    identity = UserIdentity(request.user)
+    case = case_in_scope(identity, case_id)
+    try:
+        case = resolve_as(identity, case)
+    except CaseActionForbiddenError:
+        return JsonResponse({"error": "your role may not change cases"}, status=403)
+    except TransitionRefusedError as error:
+        return JsonResponse({"error": str(error), "state": error.from_state}, status=409)
+    return JsonResponse(case_as_json(case))
