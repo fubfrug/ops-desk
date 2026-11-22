@@ -23,7 +23,7 @@ from ops_desk.audit.log import record_on_case
 from ops_desk.cases.models import Case
 from ops_desk.evidence.models import AWAITING_REPLY, ToolCallRecord, ToolCallStatus
 from ops_desk.runbooks.drafts import record_opened_draft
-from ops_desk.runners.connections import RunnerTimeoutError, RunnerUnavailableError, ToolReply
+from ops_desk.runners.connections import RunnerTimeoutError, RunnerUnavailableError
 from ops_desk.runners.identity import RunnerIdentity
 from ops_desk.runners.models import Runner
 from ops_desk.runners.tool_calls import connected_runner_id, forward_tool_call
@@ -32,6 +32,7 @@ from runner_protocol.messages import (
     Refusal,
     ToolCall,
     ToolError,
+    ToolReply,
     ToolResult,
     new_correlation_id,
 )

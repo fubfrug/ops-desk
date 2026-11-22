@@ -16,12 +16,10 @@ import asyncio
 import logging
 from collections.abc import Coroutine
 
-from runner_protocol.messages import Refusal, ToolError, ToolResult, encode
+from runner_protocol.messages import ToolReply, encode
 from runner_protocol.transport import Transport, TransportClosedError
 
 logger = logging.getLogger(__name__)
-
-type ToolReply = ToolResult | ToolError | Refusal
 
 
 class Outbox:

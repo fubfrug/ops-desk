@@ -16,12 +16,10 @@ import asyncio
 import logging
 import threading
 
-from runner_protocol.messages import Refusal, ToolCall, ToolError, ToolResult, encode
+from runner_protocol.messages import ToolCall, ToolReply, encode
 from runner_protocol.transport import Transport, TransportClosedError
 
 logger = logging.getLogger(__name__)
-
-type ToolReply = ToolResult | ToolError | Refusal
 
 
 class RunnerUnavailableError(Exception):

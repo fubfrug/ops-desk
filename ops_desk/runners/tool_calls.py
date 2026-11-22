@@ -11,11 +11,10 @@ import asyncio
 from ops_desk.runners.connections import (
     RunnerTimeoutError,
     RunnerUnavailableError,
-    ToolReply,
     open_connections,
 )
 from ops_desk.runners.models import Runner
-from runner_protocol.messages import ToolCall
+from runner_protocol.messages import ToolCall, ToolReply
 
 # How long the core waits for a runner's reply. The runner's own backend timeouts are shorter.
 TOOL_CALL_TIMEOUT_SECONDS = 60.0

@@ -122,6 +122,9 @@ class Heartbeat:
 
 type Message = Challenge | Hello | Welcome | ToolCall | ToolResult | ToolError | Refusal | Heartbeat
 
+# Every answer the runner may give to a `ToolCall`.
+type ToolReply = ToolResult | ToolError | Refusal
+
 MESSAGE_TYPES: dict[str, type[Message]] = {
     message_class.TYPE: message_class
     for message_class in (

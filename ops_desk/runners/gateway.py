@@ -13,7 +13,7 @@ import secrets
 
 from ops_desk.evidence.tool_runs import record_late_reply
 from ops_desk.runbooks.merge_watch import watch_runbook_drafts
-from ops_desk.runners.connections import RunnerConnection, ToolReply, open_connections
+from ops_desk.runners.connections import RunnerConnection, open_connections
 from ops_desk.runners.database_calls import database_call
 from ops_desk.runners.lifecycle import (
     is_revoked,
@@ -32,6 +32,7 @@ from runner_protocol.messages import (
     ProtocolError,
     Refusal,
     ToolError,
+    ToolReply,
     ToolResult,
     Welcome,
     decode,

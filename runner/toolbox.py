@@ -30,7 +30,7 @@ from runner.runbook_pr_tool import (
 from runner.ssh_backend import OpenSshClient, SshBackend
 from runner.ssh_tool import SSH_CREDENTIAL, ssh_request
 from runner.tool_arguments import ToolArgumentError
-from runner_protocol.messages import Refusal, ToolCall, ToolError, ToolResult
+from runner_protocol.messages import Refusal, ToolCall, ToolError, ToolReply, ToolResult
 from runner_protocol.tool_names import (
     FORGEJO_READ_TOOL,
     OPEN_RUNBOOK_PR_TOOL,
@@ -44,8 +44,6 @@ logger = logging.getLogger(__name__)
 # Output past this many characters is cut, after redaction, so one query cannot flood the
 # agent's context or the case record.
 MAX_OUTPUT_CHARACTERS = 200_000
-
-type ToolReply = ToolResult | ToolError | Refusal
 
 
 @dataclass(frozen=True)
