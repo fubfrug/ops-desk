@@ -5,25 +5,37 @@ mode: each POST carries one JSON-RPC message and gets one JSON answer, with no S
 no session ID. The case is in the URL, so every tool call is scoped to that case and its
 environment, and a caller who may not read the case gets 404 before any method runs.
 
-Identity today is a logged-in user. Ticket #11 adds agent session bearer tokens here.
+Two kinds of caller may use it. An agent session sends its session token as a bearer token;
+the token reaches only its own case, works only while the session runs, and needs no CSRF
+token, because a browser never sends it on its own. A logged-in user keeps Django's CSRF
+check, which this view runs by hand, since the view as a whole is CSRF-exempt.
 """
 
 from __future__ import annotations
 
 import json
+import logging
 from importlib.metadata import PackageNotFoundError, version
 
 from asgiref.sync import sync_to_async
 from django.contrib.auth.decorators import login_not_required
 from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
+from django.middleware.csrf import CsrfViewMiddleware
+from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
+from ops_desk.agents.identity import AgentSessionIdentity
+from ops_desk.agents.models import AgentSession, SessionScope
+from ops_desk.audit.log import record_refused_request
+from ops_desk.bearer_auth import bearer_token
 from ops_desk.cases.models import Case
 from ops_desk.cases.scoped_reads import case_in_scope
 from ops_desk.evidence.models import ToolCallStatus
 from ops_desk.evidence.tool_catalogue import EVIDENCE_TOOLS
 from ops_desk.evidence.tool_runs import run_tool_on_case
 from ops_desk.tenancy.identity import Identity, UserIdentity
+
+logger = logging.getLogger(__name__)
 
 # MCP protocol revisions this endpoint speaks, newest first.
 SUPPORTED_MCP_VERSIONS = ("2025-06-18", "2025-03-26")
@@ -41,17 +53,77 @@ class JsonRpcError(Exception):
         self.message = message
 
 
+class CallerRefusedError(Exception):
+    """The request proved no identity that may use this endpoint."""
+
+
+@csrf_exempt
 @login_not_required
 @require_POST
 async def case_mcp_endpoint(request: HttpRequest, case_id: int) -> HttpResponse:
-    user = await request.auser()
-    if not user.is_authenticated:
-        return JsonResponse({"error": "login required"}, status=401)
-    identity = UserIdentity(user)
     try:
+        identity = await caller_identity(request, case_id)
         case = await sync_to_async(case_in_scope)(identity, case_id)
+    except CallerRefusedError as error:
+        return JsonResponse({"error": str(error)}, status=401)
     except Http404:
         return JsonResponse({"error": "not found"}, status=404)
+    if not isinstance(identity, AgentSessionIdentity):
+        refusal = csrf_refusal(request)
+        if refusal is not None:
+            return refusal
+    return await answer(request, identity, case)
+
+
+async def caller_identity(request: HttpRequest, case_id: int) -> Identity:
+    """The agent session that owns the bearer token, or else the logged-in user.
+
+    Raises:
+        CallerRefusedError: the token is not a running session's, or nobody is logged in.
+        Http404: the token belongs to a session on another case.
+    """
+    token = bearer_token(request)
+    if token:
+        session = await sync_to_async(AgentSession.authenticate)(token)
+        if session is None:
+            await sync_to_async(refuse_token)(request)
+            raise CallerRefusedError("invalid or expired session token")
+        if session.case_id != case_id:
+            raise Http404("not found")
+        return AgentSessionIdentity(session)
+    user = await request.auser()
+    if not user.is_authenticated:
+        raise CallerRefusedError("login required")
+    return UserIdentity(user)
+
+
+def refuse_token(request: HttpRequest) -> None:
+    """Log and audit a refused session token, without the token."""
+    client_address = request.META.get("REMOTE_ADDR", "")
+    logger.warning(f"Refused MCP call to {request.path} from {client_address}: bad session token")
+    record_refused_request(
+        client_address=client_address,
+        action="agent_session.auth_refused",
+        payload={"reason": "invalid or expired session token", "path": request.path},
+    )
+
+
+def csrf_refusal(request: HttpRequest) -> HttpResponse | None:
+    """Run Django's CSRF check for a session login. Returns the 403 answer, or None.
+
+    The check is given a plain callback: given this view, it would see `csrf_exempt` and
+    skip itself.
+    """
+    middleware = CsrfViewMiddleware(lambda _request: HttpResponse())
+    return middleware.process_view(request, csrf_checked_view, (), {})
+
+
+def csrf_checked_view(request: HttpRequest) -> HttpResponse:
+    """A stand-in view, not exempt from CSRF, for `csrf_refusal`. It never runs."""
+    raise NotImplementedError
+
+
+async def answer(request: HttpRequest, identity: Identity, case: Case) -> HttpResponse:
     try:
         message = parse_message(request.body)
     except JsonRpcError as error:
@@ -120,11 +192,19 @@ async def call_tool(params: dict[str, object], identity: Identity, case: Case) -
         raise JsonRpcError(INVALID_PARAMS, f"unknown tool {name!r}")
     if not isinstance(arguments, dict):
         raise JsonRpcError(INVALID_PARAMS, "arguments must be an object")
+    if not may_call_evidence_tools(identity):
+        raise JsonRpcError(INVALID_REQUEST, "this session may not call evidence tools")
     tool_call = await run_tool_on_case(identity, case, str(name), arguments)
     return {
         "content": [{"type": "text", "text": text_for_agent(tool_call.status, tool_call.output)}],
         "isError": tool_call.status != ToolCallStatus.COMPLETED,
     }
+
+
+def may_call_evidence_tools(identity: Identity) -> bool:
+    if isinstance(identity, AgentSessionIdentity):
+        return SessionScope.CALL_EVIDENCE_TOOLS in identity.session.scopes
+    return True
 
 
 def text_for_agent(status: str, output: str) -> str:

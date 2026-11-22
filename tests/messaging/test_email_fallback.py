@@ -67,4 +67,5 @@ def test_nothing_is_emailed_while_telegram_is_reachable(
     run_jobs()
 
     assert mailoutbox == []
-    assert len(messenger.posts) == 1
+    # The opening reached the topic. Triage, which runs on every new case, posts after it.
+    assert messenger.posts[0].text.startswith("Case #")

@@ -1,4 +1,7 @@
-"""Fixtures for alert ingestion: an alert source in `staging` and one in `production`."""
+"""Fixtures for alert ingestion: an alert source in `production`.
+
+`staging_source_token` lives in `tests/conftest.py`, because triage and messaging use it too.
+"""
 
 from __future__ import annotations
 
@@ -6,13 +9,6 @@ import pytest
 
 from ops_desk.alerts.models import AlertSource
 from ops_desk.tenancy.models import Environment
-
-
-@pytest.fixture
-def staging_source_token(staging: Environment) -> str:
-    """The bearer token of an alert source that belongs to `staging`."""
-    _source, token = AlertSource.issue(environment=staging, name="staging alertmanager")
-    return token
 
 
 @pytest.fixture

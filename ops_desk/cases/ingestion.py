@@ -13,6 +13,7 @@ from datetime import datetime
 from django.db import connection, transaction
 from django.db.models import F
 
+from ops_desk import jobs
 from ops_desk.audit.log import record
 from ops_desk.cases.autoclose import close_if_expired
 from ops_desk.cases.lifecycle import add_comment, transition
@@ -29,6 +30,7 @@ class NormalizedAlert:
     `source_alert_id` is the source's own ID for the alert (Alertmanager's `fingerprint`).
     With `starts_at` and `firing` it identifies one event, so a retried delivery is a no-op.
     It is not the case fingerprint, which `fingerprint_of` builds from name, host, service.
+    `runbook_url` comes from the alert rule's `runbook_url` annotation; empty if it has none.
     """
 
     alert_name: str
@@ -39,6 +41,7 @@ class NormalizedAlert:
     firing: bool
     source_alert_id: str
     starts_at: datetime
+    runbook_url: str = ""
 
     @property
     def fingerprint(self) -> str:
@@ -126,6 +129,7 @@ def apply(
         add_repeat_comment(case, alert, actor)
         if case.state == CaseState.RESOLVED:
             transition(case, CaseState.OPEN, actor)
+            jobs.queue_triage(case)
     else:
         started = alert.starts_at.isoformat()
         add_comment(case, actor, f"recovered: the alert that started at {started} stopped firing")
@@ -142,6 +146,7 @@ def open_case(alert: NormalizedAlert, environment: Environment, actor: Actor) ->
         host=alert.host,
         service=alert.service,
         earlier_case=latest_closed_case(environment, alert.fingerprint),
+        runbook_url=alert.runbook_url,
     )
     record(
         actor=actor,
@@ -156,6 +161,7 @@ def open_case(alert: NormalizedAlert, environment: Environment, actor: Actor) ->
         },
     )
     ticket_store().mirror(case)
+    jobs.queue_triage(case)
     return case
 
 

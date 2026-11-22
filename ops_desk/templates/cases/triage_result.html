@@ -1,0 +1,25 @@
+<dl>
+  {% if result.problem %}
+    <dt>Problem</dt>
+    <dd role="alert">{{ result.problem }}</dd>
+  {% endif %}
+  <dt>Recommendation</dt>
+  <dd>{{ result.recommendation|default:"none" }}</dd>
+  <dt>Findings</dt>
+  <dd>{{ result.findings|default:"none" }}</dd>
+  <dt>Confidence</dt>
+  <dd>{{ result.confidence|default:"none" }}</dd>
+  <dt>Runbook used</dt>
+  {# Model output: shown as text, never as a link, so it cannot carry a javascript: URL. #}
+  <dd><code>{{ result.runbook_used|default:"none" }}</code></dd>
+  <dt>Evidence</dt>
+  <dd>
+    <ul>
+      {% for fact in result.evidence %}
+        <li>{{ fact }}</li>
+      {% empty %}
+        <li>none</li>
+      {% endfor %}
+    </ul>
+  </dd>
+</dl>

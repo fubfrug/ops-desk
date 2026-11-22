@@ -7,6 +7,7 @@ import json
 from django.http import HttpRequest, JsonResponse
 from django.views.decorators.http import require_POST
 
+from ops_desk.agents.models import AgentSession
 from ops_desk.api_view import api_view
 from ops_desk.cases.lifecycle import TransitionRefusedError
 from ops_desk.cases.models import Case
@@ -31,6 +32,21 @@ def case_as_json(case: Case) -> dict[str, object]:
         "fingerprint": case.fingerprint,
         "alert": {"name": case.alert_name, "host": case.host, "service": case.service},
         "opened_at": case.opened_at.isoformat(),
+        "runbook_url": case.runbook_url,
+    }
+
+
+def agent_session_as_json(session: AgentSession) -> dict[str, object]:
+    return {
+        "id": session.pk,
+        "state": session.state,
+        "model": session.model,
+        "scopes": session.scopes,
+        "started_at": session.started_at.isoformat(),
+        "ended_at": session.ended_at.isoformat() if session.ended_at else None,
+        "tokens_used": session.tokens_used,
+        "result": session.result,
+        "transcript": session.transcript,
     }
 
 
@@ -43,13 +59,14 @@ def case_list(request: HttpRequest) -> JsonResponse:
 
 @api_view
 def case_detail(request: HttpRequest, case_id: int) -> JsonResponse:
-    """One case, with its timeline and the IDs of the earlier and later cases it links to."""
+    """One case, with its timeline, agent sessions, and the earlier and later case IDs."""
     identity = UserIdentity(request.user)
     case = case_in_scope(identity, case_id)
     details = {
         "earlier_case": case.earlier_case_id,
         "later_cases": [later.pk for later in later_cases(case)],
         "timeline": timeline_for(case, identity),
+        "agent_sessions": [agent_session_as_json(session) for session in case.agent_sessions.all()],
     }
     return JsonResponse(case_as_json(case) | details)
 

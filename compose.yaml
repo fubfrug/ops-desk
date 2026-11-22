@@ -78,6 +78,10 @@ services:
     environment:
       <<: [*database-env, *telegram-env, *email-env]
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-development-only-not-a-secret}
+      # Triage sessions (ADR 0017) reach the core's MCP endpoint here. The API key comes from
+      # your shell. With none set, triage records a failed session and hands the case on.
+      OPS_DESK_CORE_URL: http://core:8000
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     restart: unless-stopped
     depends_on:
       core:
