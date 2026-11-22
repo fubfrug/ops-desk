@@ -57,8 +57,8 @@ POSTGRES_PASSWORD = { value = "ops_desk", skip_if_set = true }
 # Tests never reach the real Telegram API, even when your shell holds a bot token.
 TELEGRAM_BOT_TOKEN = ""
 # Tests never start Claude Code or reach the Anthropic API, even when your shell holds a key.
-ANTHROPIC_API_KEY_STAGING = ""
-ANTHROPIC_API_KEY_PRODUCTION = ""
+ANTHROPIC_API_KEY_FLOOR_WATCH__STAGING = ""
+ANTHROPIC_API_KEY_FLOOR_WATCH__PRODUCTION = ""
 CLAUDE_CODE_BINARY = "/nonexistent/claude"
 # The metrics endpoint stays off and the email fallback has no recipients unless a test sets them.
 METRICS_TOKEN = ""

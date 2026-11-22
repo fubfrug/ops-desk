@@ -22,7 +22,7 @@ from django.urls import reverse
 
 from ops_desk import clock
 from ops_desk.agents import configured
-from ops_desk.agents.api_keys import api_key_for
+from ops_desk.agents.api_keys import AmbiguousApiKeyError, api_key_for
 from ops_desk.agents.identity import AgentSessionIdentity
 from ops_desk.agents.models import TRIAGE_SCOPES, AgentSession, SessionState
 from ops_desk.agents.runtime import AgentRuntimeError, SessionOutcome, SessionRequest
@@ -43,8 +43,11 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class StartedTriage:
+    """A session that started. `refusal` says why it must not run, or is "" if it may."""
+
     session: AgentSession
     request: SessionRequest
+    refusal: str = ""
 
 
 def run_triage(case_id: int) -> bool:
@@ -57,7 +60,11 @@ def run_triage(case_id: int) -> bool:
     started = start_triage(case_id)
     if started is None:
         return False
-    finish_triage(started.session, run_session(started.request))
+    if started.refusal:
+        end = SessionEnd(SessionOutcome(), failure=started.refusal)
+    else:
+        end = run_session(started.request)
+    finish_triage(started.session, end)
     return True
 
 
@@ -86,6 +93,11 @@ def begin_session(covered: list[Case]) -> StartedTriage:
     for case in covered:
         transition(case, CaseState.TRIAGING, identity)
     point_grouped_cases_at_lead(covered, identity)
+    try:
+        api_key, refusal = api_key_for(lead.environment), ""
+    except AmbiguousApiKeyError as error:
+        logger.error(f"Agent session {session.pk} will not run: {error}")
+        api_key, refusal = "", str(error)
     request = SessionRequest(
         prompt="\n\n".join(
             filter(None, [triage_prompt(lead, identity), storm_prompt_section(covered)])
@@ -95,9 +107,9 @@ def begin_session(covered: list[Case]) -> StartedTriage:
         model=session.model,
         token_budget=current_value(lead.environment, "case_token_budget"),
         time_budget_seconds=60 * current_value(lead.environment, "case_time_budget_minutes"),
-        api_key=api_key_for(lead.environment),
+        api_key=api_key,
     )
-    return StartedTriage(session, request)
+    return StartedTriage(session, request, refusal)
 
 
 def point_grouped_cases_at_lead(covered: list[Case], identity: AgentSessionIdentity) -> None:

@@ -15,16 +15,23 @@ its own Anthropic account and a leaked key affects one environment.
 
 ## Decision
 
-- **One environment variable per environment: `ANTHROPIC_API_KEY_<SLUG>`.** The slug is
-  upper-cased, and every character that is not a letter or a digit becomes `_`.
+- **One environment variable per environment:
+  `ANTHROPIC_API_KEY_<ORGANIZATION>__<ENVIRONMENT>`** (amended 2026-11-22, see below). Each
+  of the organization slug and the environment slug is upper-cased, and every character that
+  is not a letter or a digit becomes `_`. A double underscore joins the two.
   `ops_desk.agents.api_keys.api_key_for(environment)` reads it when a session starts, so a
   key change needs a worker restart and nothing else.
 
-  | Environment slug | Variable |
-  |---|---|
-  | `staging` | `ANTHROPIC_API_KEY_STAGING` |
-  | `production` | `ANTHROPIC_API_KEY_PRODUCTION` |
-  | `floor-watch` | `ANTHROPIC_API_KEY_FLOOR_WATCH` |
+  | Organization | Environment | Variable |
+  |---|---|---|
+  | `floor-watch` | `staging` | `ANTHROPIC_API_KEY_FLOOR_WATCH__STAGING` |
+  | `floor-watch` | `production` | `ANTHROPIC_API_KEY_FLOOR_WATCH__PRODUCTION` |
+  | `acme` | `production` | `ANTHROPIC_API_KEY_ACME__PRODUCTION` |
+
+- **A shared variable belongs to no one.** If another environment in the deployment maps to
+  the same variable, `api_key_for` raises `AmbiguousApiKeyError`. The triage records a
+  `failed` session whose problem names the variable and the other environment, never the
+  key, and the case moves to `awaiting-human`. Neither environment runs on the shared key.
 
 - **The key travels in the session request.** `SessionRequest.api_key` carries the lead
   case's environment's key to the agent runtime. The Claude Code adapter puts only that key
@@ -39,8 +46,9 @@ its own Anthropic account and a leaked key affects one environment.
 ## Consequences
 
 - Adding an environment that runs triage means adding one variable to the worker.
-- Two slugs that differ only in `-` versus `_` map to the same variable. Pick slugs that do
-  not collide.
+- Two slugs that differ only in `-` versus `_`, or in letter case, map to the same
+  variable. Both environments' triages then fail until someone renames one slug.
+- The same environment slug in two organizations maps to two variables.
 - Rotating a key means changing the variable and restarting the worker.
 
 ## Alternatives considered
@@ -52,3 +60,21 @@ its own Anthropic account and a leaked key affects one environment.
   variables already carry every other secret in this deployment, and SOPS and Compose feed
   them without a new file format.
 - **Keep one deployment key.** Rejected by the operator on 2026-11-22.
+- **An injective encoding of the slugs**, such as escaping `-`, `_`, and upper case.
+  Rejected: the names get hard to read and to type, and a clash check is simpler to trust.
+
+## Amendments
+
+### 2026-11-22: the organization joins the name, and a clash refuses the key
+
+The first version used `ANTHROPIC_API_KEY_<SLUG>`. A follow-up review found that distinct
+slugs can share a variable: `floor-watch`, `floor_watch`, and `Floor-Watch` all mapped to
+`ANTHROPIC_API_KEY_FLOOR_WATCH`, and the same slug in two organizations mapped to one name.
+An unconfigured environment then ran on another environment's key, which breaks this ADR's
+invariant.
+
+- The organization slug joins the name, so the same slug in two organizations gets two keys.
+- `api_key_for` compares the variable with every environment in the deployment and refuses a
+  shared one. This check, not the naming scheme, is what keeps each key to one environment.
+- Existing deployments rename `ANTHROPIC_API_KEY_<SLUG>` to
+  `ANTHROPIC_API_KEY_<ORGANIZATION>__<ENVIRONMENT>` in `agent-keys.env`.

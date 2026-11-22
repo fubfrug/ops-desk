@@ -99,13 +99,16 @@ Triage runs headless Claude Code with the case's environment's own API key. See
 > **Critical invariant:** never store an API key in the database, a tracked file, or a log.
 
 1. Create the file `agent-keys.env` in the repository root. Git ignores this file.
-2. Add one line for each environment: `ANTHROPIC_API_KEY_<SLUG>=<key>`. Write the slug in
-   upper case, and change each character that is not a letter or a digit to `_`. For the
-   `staging` environment, the name is `ANTHROPIC_API_KEY_STAGING`.
+2. Add one line for each environment: `ANTHROPIC_API_KEY_<ORGANIZATION>__<ENVIRONMENT>=<key>`.
+   Write the organization slug and the environment slug in upper case. Change each character
+   that is not a letter or a digit to `_`. Join the two with `__`. For the `staging`
+   environment in the `floor-watch` organization, the name is
+   `ANTHROPIC_API_KEY_FLOOR_WATCH__STAGING`.
 3. Restart the worker: `docker compose up -d worker`.
 
 If an environment has no key, its triage records a failed session and moves the case to
-`awaiting-human`.
+`awaiting-human`. If two environments map to the same name, such as `floor-watch` and
+`floor_watch`, neither gets a key: each triage fails and names the clash. Rename one slug.
 
 ### Change the agent session limit
 

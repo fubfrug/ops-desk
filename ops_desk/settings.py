@@ -104,8 +104,9 @@ TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 
 # Agent sessions (ops_desk/agents/). The worker starts headless Claude Code, which reaches the
 # core's MCP endpoint at CORE_URL. Each environment's Anthropic API key comes from its own
-# `ANTHROPIC_API_KEY_<SLUG>` variable, read when a session starts (ops_desk/agents/api_keys.py,
-# ADR 0022). The keys are secrets: the deployment sets them, and nothing logs them.
+# `ANTHROPIC_API_KEY_<ORGANIZATION>__<ENVIRONMENT>` variable, read when a session starts
+# (ops_desk/agents/api_keys.py, ADR 0022). The keys are secrets: the deployment sets them,
+# and nothing logs them.
 CORE_URL = os.environ.get("OPS_DESK_CORE_URL", "http://localhost:8000").rstrip("/")
 CLAUDE_CODE_BINARY = os.environ.get("CLAUDE_CODE_BINARY", "claude")
 

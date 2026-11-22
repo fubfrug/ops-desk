@@ -75,8 +75,9 @@ services:
       context: .
       dockerfile: docker/core.Dockerfile
     command: ["python", "manage.py", "procrastinate", "worker"]
-    # Each environment's Anthropic API key, one `ANTHROPIC_API_KEY_<SLUG>=...` line each
-    # (ADR 0022). Git ignores this file. With no key for an environment, its triage records a
+    # Each environment's Anthropic API key, one
+    # `ANTHROPIC_API_KEY_<ORGANIZATION>__<ENVIRONMENT>=...` line each (ADR 0022).
+    # Git ignores this file. With no key for an environment, its triage records a
     # failed session and hands the case on.
     env_file:
       - path: agent-keys.env
