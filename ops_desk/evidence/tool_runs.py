@@ -7,7 +7,7 @@ append-only audit log, because the record row can be updated and the audit log c
 
 If the runner's link drops, the call keeps waiting until its timeout, and the record shows
 `timed_out` after that. A reply the runner held across the drop and delivers later still
-lands on the record, audited with the runner as the actor (ADR 0015).
+lands on the record, audited with the runner as the actor (ADR 0017).
 """
 
 from __future__ import annotations

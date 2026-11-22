@@ -7,10 +7,30 @@ from datetime import UTC, datetime
 
 import pytest
 from django.contrib.auth.models import User
+from django.db import connection
 from fake_clock import FakeClock
+from metrics_scrape import TEST_METRICS_TOKEN
+from pytest_django.fixtures import Settings
 
 from ops_desk.clock import time_source
 from ops_desk.tenancy.models import Environment, EnvironmentRole, Organization, Role
+
+QUEUE_TABLES = (
+    "procrastinate_events",
+    "procrastinate_periodic_defers",
+    "procrastinate_jobs",
+    "procrastinate_workers",
+)
+
+
+@pytest.fixture
+def empty_job_queue(transactional_db: None) -> None:
+    """Empty Procrastinate's tables, and let the test commit for real.
+
+    Django's test flush skips these tables because Procrastinate's models are unmanaged.
+    """
+    with connection.cursor() as cursor:
+        cursor.execute(f"TRUNCATE {', '.join(QUEUE_TABLES)} RESTART IDENTITY CASCADE")
 
 
 @pytest.fixture
@@ -52,3 +72,10 @@ def production_user(production: Environment) -> User:
     user = User.objects.create_user(username="pat", password="production-pass")
     EnvironmentRole.objects.create(user=user, environment=production, role=Role.OPERATOR)
     return user
+
+
+@pytest.fixture
+def metrics_token(settings: Settings) -> str:
+    """Turn the metrics endpoint on with a known bearer token."""
+    settings.METRICS_TOKEN = TEST_METRICS_TOKEN
+    return TEST_METRICS_TOKEN

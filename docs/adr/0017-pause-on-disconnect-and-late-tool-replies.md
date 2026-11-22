@@ -1,4 +1,4 @@
-# ADR 0015: The runner holds replies across a dropped link, and late replies land on their record
+# ADR 0017: The runner holds replies across a dropped link, and late replies land on their record
 
 > **Critical invariant:** a dropped link never cancels a step half way, and a reply never
 > leaves the runner unredacted. The runner redacts before it holds. See

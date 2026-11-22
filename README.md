@@ -38,7 +38,7 @@ docker compose run --rm runner python -m runner enroll \
 
 The runner refuses every tool call until it has a policy file. See
 [ADR 0014](docs/adr/0014-evidence-tool-calls-and-the-runner-policy-file.md) for the format and
-[ADR 0016](docs/adr/0016-read-only-ssh-and-forgejo-tools.md) for the SSH and Forgejo entries.
+[ADR 0018](docs/adr/0018-read-only-ssh-and-forgejo-tools.md) for the SSH and Forgejo entries.
 
 1. Write `policy.toml` in the runner home (`/var/lib/ops-desk-runner`):
 
@@ -77,6 +77,34 @@ token = "<token>"
 
 3. Restart the runner: `docker compose restart runner`.
 
+### Turn on Telegram topics
+
+Messaging stays off until you set a bot token and a chat ID. See
+[ADR 0015](docs/adr/0015-messaging-seam-and-telegram-topics.md).
+
+1. Create a bot with BotFather and copy its token.
+2. Create a private supergroup and turn on topics.
+3. Add the bot to the supergroup as an admin with the "manage topics" right.
+4. Export `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in your shell. Do not write the token in
+   a file that git tracks.
+5. Start the stack with the bot: `docker compose --profile telegram up --build`.
+6. Open `http://127.0.0.1:8080/chat-links/` and click **Get a link code**.
+7. Send `/link <code>` to the bot. The bot replies "Linked."
+
+### Turn on the email fallback and metrics
+
+If Telegram cannot be reached, a `page` case opening goes to email instead. `/metrics/`
+exports health for Prometheus. Both stay off until you set them. See
+[ADR 0016](docs/adr/0016-email-fallback-and-health-metrics.md).
+
+1. Export `FALLBACK_EMAIL_TO` with one or more addresses, separated by commas.
+2. Export `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, and
+   `DEFAULT_FROM_EMAIL` for your SMTP provider. Do not write the password in a tracked file.
+3. Export `METRICS_TOKEN`. Prometheus sends this token as a bearer token.
+4. Restart the stack: `docker compose up -d --build`.
+5. Check the endpoint: `curl -H "Authorization: Bearer $METRICS_TOKEN" http://127.0.0.1:8080/metrics/`.
+   The output contains `ops_desk_up 1`.
+
 ## Run the checks
 
 1. Start Postgres: `docker compose up -d --wait db`.
@@ -113,5 +141,7 @@ CI runs the same four checks on every push and pull request.
 | [0007](docs/adr/0007-repo-layout-and-runner-language.md) | One repo, two top-level packages, runner in Python |
 | [0011](docs/adr/0011-runner-websocket-in-the-core-asgi-app.md) | The runner WebSocket lives in the core's ASGI app, without Django Channels |
 | [0014](docs/adr/0014-evidence-tool-calls-and-the-runner-policy-file.md) | Evidence tool calls go through a case-scoped MCP endpoint to the runner's policy file |
-| [0015](docs/adr/0015-pause-on-disconnect-and-late-tool-replies.md) | The runner holds replies across a dropped link, and late replies land on their record |
-| [0016](docs/adr/0016-read-only-ssh-and-forgejo-tools.md) | Read-only SSH through a ForceCommand key, and Forgejo read through the contents API |
+| [0015](docs/adr/0015-messaging-seam-and-telegram-topics.md) | Telegram topics fed from the audit log, a long-poll bot, and chat account links |
+| [0016](docs/adr/0016-email-fallback-and-health-metrics.md) | Email fallback as its own job, and health metrics read from the database |
+| [0017](docs/adr/0017-pause-on-disconnect-and-late-tool-replies.md) | The runner holds replies across a dropped link, and late replies land on their record |
+| [0018](docs/adr/0018-read-only-ssh-and-forgejo-tools.md) | Read-only SSH through a ForceCommand key, and Forgejo read through the contents API |

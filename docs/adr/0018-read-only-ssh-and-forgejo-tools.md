@@ -1,4 +1,4 @@
-# ADR 0016: Read-only SSH through a ForceCommand key, and Forgejo read through the contents API
+# ADR 0018: Read-only SSH through a ForceCommand key, and Forgejo read through the contents API
 
 > **Critical invariant:** the core never holds environment credentials, and the runner's local
 > policy has the final say on which hosts and endpoints a credential reaches. See

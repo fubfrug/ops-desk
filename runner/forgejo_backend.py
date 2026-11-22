@@ -49,7 +49,8 @@ class HttpForgejo:
             with urllib.request.urlopen(http_request, timeout=FORGEJO_TIMEOUT_SECONDS) as reply:
                 return reply.read().decode("utf-8", errors="replace")
         except urllib.error.HTTPError as error:
-            body = error.read().decode("utf-8", errors="replace")
+            with error:
+                body = error.read().decode("utf-8", errors="replace")
             raise EvidenceBackendError(f"Forgejo answered HTTP {error.code}: {body}") from error
         except (urllib.error.URLError, TimeoutError, OSError) as error:
             raise EvidenceBackendError(f"Forgejo request failed: {error}") from error

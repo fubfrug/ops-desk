@@ -10,10 +10,14 @@ from __future__ import annotations
 import logging
 import time
 
+from procrastinate import RetryStrategy
 from procrastinate.contrib.django import app
 from procrastinate.jobs import Status
 
 from ops_desk.cases.autoclose import close_expired_cases
+from ops_desk.messaging.delivery import deliver_case_event, notifies_operator
+from ops_desk.messaging.email_fallback import email_case_event
+from ops_desk.messaging.seam import MessengerUnavailableError
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +55,31 @@ async def recover_stalled_jobs(
 @app.task(name="retry_stalled_jobs", queueing_lock="retry_stalled_jobs")
 async def retry_stalled_jobs(timestamp: int) -> None:
     await recover_stalled_jobs()
+
+
+@app.task(name="post_case_event")
+def post_case_event(audit_entry_id: int) -> None:
+    """Post one case event to the case's topic. Queued with a per-case lock, so posts keep order.
+
+    If the messenger cannot be reached, the job fails and Procrastinate keeps it. An event
+    that would ring the operator goes to email instead, through `send_fallback_email`.
+    """
+    try:
+        deliver_case_event(audit_entry_id)
+    except MessengerUnavailableError:
+        if notifies_operator(audit_entry_id):
+            send_fallback_email.defer(audit_entry_id=audit_entry_id)
+        raise
+
+
+# SMTP failures raise OSError (smtplib.SMTPException is one). Retry them for about 10 minutes.
+@app.task(
+    name="send_fallback_email",
+    retry=RetryStrategy(max_attempts=5, linear_wait=60, retry_exceptions=[OSError]),
+)
+def send_fallback_email(audit_entry_id: int) -> None:
+    """Email one case event to the operator because the chat app could not be reached."""
+    email_case_event(audit_entry_id)
 
 
 @app.periodic(cron="*/5 * * * *")

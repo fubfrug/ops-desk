@@ -51,7 +51,8 @@ class HttpPrometheus:
                 return reply.read().decode("utf-8", errors="replace")
         except urllib.error.HTTPError as error:
             # Prometheus explains a bad query in the error body. The agent needs that text.
-            body = error.read().decode("utf-8", errors="replace")
+            with error:
+                body = error.read().decode("utf-8", errors="replace")
             raise EvidenceBackendError(f"Prometheus answered HTTP {error.code}: {body}") from error
         except (urllib.error.URLError, TimeoutError, OSError) as error:
             raise EvidenceBackendError(f"Prometheus request failed: {error}") from error

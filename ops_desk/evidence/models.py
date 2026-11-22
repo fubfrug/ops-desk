@@ -16,7 +16,7 @@ class ToolCallStatus(models.TextChoices):
     """`pending` until the runner answers. `refused` means the runner's policy said no.
 
     `timed_out` means the core stopped waiting. The runner may still deliver the reply after
-    a dropped link, and then the record takes the reply's status (ADR 0015).
+    a dropped link, and then the record takes the reply's status (ADR 0017).
     """
 
     PENDING = "pending"
