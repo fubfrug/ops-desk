@@ -7,6 +7,7 @@ from django.http import HttpRequest, JsonResponse
 from ops_desk.api_view import api_view
 from ops_desk.cases.models import Case
 from ops_desk.cases.scoped_reads import case_in_scope, cases_in_scope
+from ops_desk.cases.timeline import timeline_for
 from ops_desk.tenancy.identity import UserIdentity
 
 
@@ -32,5 +33,7 @@ def case_list(request: HttpRequest) -> JsonResponse:
 
 @api_view
 def case_detail(request: HttpRequest, case_id: int) -> JsonResponse:
-    case = case_in_scope(UserIdentity(request.user), case_id)
-    return JsonResponse(case_as_json(case))
+    """One case, with its timeline of comments and state changes."""
+    identity = UserIdentity(request.user)
+    case = case_in_scope(identity, case_id)
+    return JsonResponse(case_as_json(case) | {"timeline": timeline_for(case, identity)})

@@ -31,6 +31,7 @@ INSTALLED_APPS = [
     "ops_desk.audit",
     "ops_desk.settings_store",
     "ops_desk.cases",
+    "ops_desk.tickets",
     "ops_desk.alerts",
 ]
 
