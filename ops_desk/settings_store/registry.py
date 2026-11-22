@@ -87,7 +87,8 @@ SETTING_DEFINITIONS = [
         "max_concurrent_agent_sessions",
         SettingType.INT,
         2,
-        "Agent sessions that may run at once in this environment.",
+        "Agent sessions that may run at once in the whole deployment. A triage in this "
+        "environment starts only while fewer sessions than this run in all environments.",
         minimum=1,
     ),
     SettingDefinition(

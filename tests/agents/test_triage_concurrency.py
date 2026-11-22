@@ -16,6 +16,9 @@ from django.contrib.auth.models import User
 from django.test import Client
 from scripted_agent import AgentContext, ScriptedAgentRuntime, gather_evidence_and_report
 
+from ops_desk.alerts.models import AlertSource
+from ops_desk.tenancy.models import Environment
+
 pytestmark = pytest.mark.usefixtures("empty_job_queue")
 
 
@@ -51,6 +54,37 @@ def test_a_third_triage_waits_for_a_free_slot_then_runs(
     assert len(agent_runtime.requests) == 3
     for case_id in (first, second, third):
         assert case_as_operator(client, staging_user, case_id)["state"] == "awaiting-human"
+
+
+def test_the_limit_counts_sessions_in_every_environment(
+    client: Client,
+    staging_source_token: str,
+    production: Environment,
+    staging_user: User,
+    agent_runtime: ScriptedAgentRuntime,
+    run_jobs: Callable[[], None],
+) -> None:
+    """Issue #12: at most 2 agent sessions run at once in the whole deployment."""
+    _source, production_token = AlertSource.issue(environment=production, name="prod am")
+    open_case(client, staging_source_token, host="web-1")
+    open_case(client, production_token, host="db-1")
+    waiting = open_case(client, staging_source_token, host="web-2")
+    waiting_case_while_two_ran: list[dict[str, object]] = []
+
+    def run_other_jobs_while_running(agent: AgentContext) -> dict[str, object]:
+        if len(agent_runtime.sessions) < 2:
+            run_jobs()  # The production session starts while the first staging one runs.
+        elif not waiting_case_while_two_ran:
+            run_jobs()  # The second staging triage finds both deployment slots taken.
+            waiting_case_while_two_ran.append(case_as_operator(Client(), staging_user, waiting))
+        return gather_evidence_and_report(agent)
+
+    agent_runtime.script = run_other_jobs_while_running
+
+    run_jobs()
+
+    assert waiting_case_while_two_ran[0]["state"] == "open"
+    assert len(agent_runtime.requests) == 3
 
 
 def test_the_limit_is_a_setting(

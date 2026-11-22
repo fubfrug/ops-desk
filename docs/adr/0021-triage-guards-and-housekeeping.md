@@ -17,15 +17,15 @@ where each guard sits, what "wait" means, and what a storm group is.
 
 ### Concurrency limit
 
-- The limit is the `max_concurrent_agent_sessions` setting, per environment. A running
-  session counts until its `expires_at`. After that its token no longer works, so it holds
-  no slot.
-- `start_triage` takes a transaction advisory lock on the environment's slots, counts the
-  running sessions, and starts a session only if a slot is free. Two triages never both
-  take the last slot.
+- The limit caps running sessions in the whole deployment, not per environment (amended
+  2026-11-22, see below). A running session counts until its `expires_at`. After that its
+  token no longer works, so it holds no slot.
+- `start_triage` takes one transaction advisory lock on the deployment's slots, counts the
+  running sessions in every environment, and starts a session only if a slot is free. Two
+  triages never both take the last slot.
 - A triage with no free slot leaves its case `open` and ends its job. It does not block a
   worker slot or retry on a timer.
-- When a session ends, `triage_case` queues triage again for every `open` case in the
+- When a session ends, `triage_case` queues triage again for every `open` case in every
   environment, with a queueing lock per case so a case is queued once. The `sweep_triage`
   job does the same every minute, in case a crashed job never reached that hand-off.
 
@@ -102,5 +102,24 @@ final image. The core and the worker share the image, so the core carries the bi
 - **Hold the job until a slot frees.** Rejected: it blocks a worker slot for nothing.
 - **A storm group of only the cases inside the window.** Rejected: a case that waited out a
   long group session would then get its own session after the window passed.
-- **A global concurrency limit.** Not now: settings are per environment, and slice 1 has one
-  environment. Revisit with the spend cap.
+- **A per-environment concurrency limit.** The first version of this ADR counted sessions
+  per environment. Issue #12 says at most 2 sessions run at once, so the amendment below
+  replaced it.
+
+## Amendments
+
+### 2026-11-22: the concurrency limit is deployment-wide
+
+Issue #12: "At most 2 agent sessions run at once." The first version counted sessions per
+environment, so two environments could run four.
+
+- `free_session_slots` counts running sessions in every environment.
+- The limit stays the `max_concurrent_agent_sessions` setting, read from the environment of
+  the case being triaged, because settings are per environment and organization-level
+  settings are out of slice 1. With the default of 2 everywhere, the deployment runs at most
+  2 sessions. A smaller value in one environment holds that environment's triages back
+  sooner; it never lets another environment run more.
+- One advisory lock (`agent-session-slots`) guards the count for the whole deployment.
+- A freed slot queues waiting cases in every environment.
+- A deployment-level setting was the alternative. It was not taken because the settings
+  store has no deployment scope, and adding one is a larger change than this fix.

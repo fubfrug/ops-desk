@@ -22,26 +22,28 @@ from ops_desk.tenancy.scoping import scoped
 TRIAGE_JOB = SystemTimer(job="triage")
 
 
-def lock_session_slots(environment: Environment) -> None:
-    """Hold this environment's session slots until the transaction ends.
+def lock_session_slots() -> None:
+    """Hold the deployment's session slots until the transaction ends.
 
     Two triages that count free slots at the same moment would both see one left. The lock
-    makes them count, and start their sessions, one after the other.
+    makes them count, and start their sessions, one after the other, in every environment.
     """
-    hold_transaction_lock(f"agent-session-slots:{environment.pk}")
+    hold_transaction_lock("agent-session-slots")
 
 
 def free_session_slots(environment: Environment) -> int:
-    """Sessions that may still start in this environment under the concurrency limit.
+    """Sessions that may still start under the concurrency limit, for a case in `environment`.
+
+    The limit caps running sessions in the whole deployment (issue #12), so every
+    environment's sessions count. The limit itself is `environment`'s setting, so a smaller
+    value in one environment holds that environment's triages back sooner (ADR 0021).
 
     A running session past its `expires_at` does not count: its worker died, and its token
     no longer works, so it holds no slot.
     """
     limit = current_value(environment, "max_concurrent_agent_sessions")
     running = scoped(
-        AgentSession.objects.filter(
-            environment=environment, state=SessionState.RUNNING, expires_at__gt=clock.now()
-        ),
+        AgentSession.objects.filter(state=SessionState.RUNNING, expires_at__gt=clock.now()),
         TRIAGE_JOB,
     )
     return max(limit - running.count(), 0)

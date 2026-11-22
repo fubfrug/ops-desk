@@ -22,7 +22,7 @@ from ops_desk.agents.triage import run_triage
 from ops_desk.agents.triage_guards import TRIAGE_JOB, cases_waiting_for_triage
 from ops_desk.cases.autoclose import close_expired_cases
 from ops_desk.cases.models import Case, CaseState
-from ops_desk.cases.scoped_reads import case_in_scope, cases_in_scope
+from ops_desk.cases.scoped_reads import cases_in_scope
 from ops_desk.messaging.delivery import deliver_case_event, notifies_operator
 from ops_desk.messaging.email_fallback import email_case_event
 from ops_desk.messaging.seam import MessengerUnavailableError
@@ -130,10 +130,19 @@ def send_fallback_email(audit_entry_id: int) -> None:
 def triage_case(case_id: int) -> None:
     """Triage one case with an agent session. Queue it with `queue_triage`, never directly.
 
-    When the session ends, its slot is free, so the job queues every case still waiting.
+    When the session ends, its slot is free, so the job queues every case still waiting, in
+    every environment, because the slots are shared by the whole deployment.
     """
     if run_triage(case_id):
-        queue_waiting_triages(case_in_scope(TRIAGE_JOB, case_id).environment_id)
+        queue_every_waiting_triage(TRIAGE_JOB)
+
+
+def queue_every_waiting_triage(identity: SystemTimer) -> None:
+    """Queue triage for every case still waiting for one, environment by environment."""
+    open_cases = cases_in_scope(identity).filter(state=CaseState.OPEN)
+    environment_ids = open_cases.values_list("environment_id", flat=True)
+    for environment_id in set(environment_ids):
+        queue_waiting_triages(environment_id)
 
 
 def queue_waiting_triages(environment_id: int) -> None:
@@ -183,10 +192,7 @@ def sweep_triage(timestamp: int) -> None:
     This backs up the hand-off in `triage_case`, which a crashed job never reaches.
     """
     end_lost_sessions()
-    open_cases = cases_in_scope(TRIAGE_SWEEP).filter(state=CaseState.OPEN)
-    environment_ids = open_cases.values_list("environment_id", flat=True)
-    for environment_id in set(environment_ids):
-        queue_waiting_triages(environment_id)
+    queue_every_waiting_triage(TRIAGE_SWEEP)
 
 
 @app.periodic(cron="17 3 * * *")
