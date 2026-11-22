@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from django.urls import include, path
 
-from ops_desk import health
+from ops_desk import health, metrics
 from ops_desk.audit import api as audit_api
 from ops_desk.audit import web as audit_web
 from ops_desk.settings_store import api as settings_api
@@ -12,6 +12,7 @@ from ops_desk.settings_store import web as settings_web
 
 urlpatterns = [
     path("health/", health.health, name="health"),
+    path("metrics/", metrics.metrics, name="metrics"),
     path("accounts/", include("django.contrib.auth.urls")),
     path("audit/", audit_web.audit_page, name="audit"),
     path("settings/", settings_web.settings_page, name="settings"),

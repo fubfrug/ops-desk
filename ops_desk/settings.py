@@ -99,6 +99,26 @@ SETTINGS_PIN_FILE = os.environ.get("OPS_DESK_PIN_FILE") or None
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
 
+# The email fallback (ops_desk/messaging/email_fallback.py): when the chat app cannot be
+# reached, notifications that would ring the operator go to FALLBACK_EMAIL_TO through SMTP.
+# Leave FALLBACK_EMAIL_TO empty to turn the fallback off. The SMTP password is a secret.
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "localhost")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "true").lower() == "true"
+EMAIL_TIMEOUT = 30
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "ops-desk@localhost")
+FALLBACK_EMAIL_TO = [
+    address.strip()
+    for address in os.environ.get("FALLBACK_EMAIL_TO", "").split(",")
+    if address.strip()
+]
+
+# The bearer token Prometheus sends to scrape `/metrics/` (ops_desk/metrics.py). A secret.
+# Leave it unset to turn the endpoint off.
+METRICS_TOKEN = os.environ.get("METRICS_TOKEN", "")
+
 # Procrastinate finds jobs in a module with this name in each installed app.
 # Every job lives in ops_desk/jobs.py (ADR 0006).
 PROCRASTINATE_AUTODISCOVER_MODULE_NAME = "jobs"

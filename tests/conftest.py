@@ -9,6 +9,8 @@ import pytest
 from django.contrib.auth.models import User
 from django.db import connection
 from fake_clock import FakeClock
+from metrics_scrape import TEST_METRICS_TOKEN
+from pytest_django.fixtures import Settings
 
 from ops_desk.clock import time_source
 from ops_desk.tenancy.models import Environment, EnvironmentRole, Organization, Role
@@ -70,3 +72,10 @@ def production_user(production: Environment) -> User:
     user = User.objects.create_user(username="pat", password="production-pass")
     EnvironmentRole.objects.create(user=user, environment=production, role=Role.OPERATOR)
     return user
+
+
+@pytest.fixture
+def metrics_token(settings: Settings) -> str:
+    """Turn the metrics endpoint on with a known bearer token."""
+    settings.METRICS_TOKEN = TEST_METRICS_TOKEN
+    return TEST_METRICS_TOKEN
