@@ -7,8 +7,19 @@ says why the agent gave no usable answer, so the operator sees that instead of a
 
 from __future__ import annotations
 
-RESULT_FIELDS = ("evidence", "findings", "confidence", "runbook_used", "recommendation")
 CONFIDENCE_LEVELS = ("low", "medium", "high")
+
+# Each result field and what the prompt tells the agent to put in it. The prompt's key list and
+# the parser both come from this one table, so they cannot drift apart.
+RESULT_FIELD_DESCRIPTIONS = {
+    "evidence": "a list of strings, each one fact you observed and the tool that showed it",
+    "findings": "a string with what you think is happening",
+    "confidence": ", ".join(f'"{level}"' for level in CONFIDENCE_LEVELS[:-1])
+    + f', or "{CONFIDENCE_LEVELS[-1]}"',
+    "runbook_used": "the runbook URL you followed, or null",
+    "recommendation": "a string with what the operator should do next",
+}
+RESULT_FIELDS = tuple(RESULT_FIELD_DESCRIPTIONS)
 # A triage may honestly follow no runbook, so a missing `runbook_used` is not a problem.
 OPTIONAL_FIELDS = frozenset({"runbook_used"})
 

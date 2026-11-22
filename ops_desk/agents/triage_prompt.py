@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 
+from ops_desk.agents.triage_result import RESULT_FIELD_DESCRIPTIONS
 from ops_desk.cases.models import Case
 from ops_desk.cases.timeline import timeline_for
 from ops_desk.runbooks.drafts import runbook_link
@@ -31,12 +32,9 @@ RESULT_INSTRUCTIONS = """\
    `open_runbook_pr` tool, then go on. If a draft is named above, open no other PR.
 2. Gather evidence with the read-only evidence tools. Change nothing.
 3. End with one JSON object as your final message, and no text after it. It has these keys:
-   - "evidence": a list of strings, each one fact you observed and the tool that showed it
-   - "findings": a string with what you think is happening
-   - "confidence": "low", "medium", or "high"
-   - "runbook_used": the runbook URL you followed, or null
-   - "recommendation": a string with what the operator should do next
-"""
+""" + "".join(
+    f'   - "{name}": {description}\n' for name, description in RESULT_FIELD_DESCRIPTIONS.items()
+)
 
 
 def triage_prompt(case: Case, identity: Identity) -> str:
