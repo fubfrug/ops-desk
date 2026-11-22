@@ -21,4 +21,37 @@
     <dt>Fingerprint</dt>
     <dd><code>{{ case.fingerprint|default:"none" }}</code></dd>
   </dl>
+  {% if error %}
+    <p role="alert"><strong>Not saved:</strong> {{ error }}</p>
+  {% endif %}
+  {% if can_resolve %}
+    <form method="post" action="{% url 'case-resolve' case.pk %}">
+      {% csrf_token %}
+      <button type="submit">Resolve</button>
+    </form>
+  {% endif %}
+  <h2>Timeline</h2>
+  <ol>
+    {% for item in timeline %}
+      <li>
+        <time>{{ item.at }}</time>
+        {% if item.kind == "comment" %}
+          <strong>{{ item.author.name }}</strong> ({{ item.author.type }}):
+          <span style="white-space: pre-wrap">{{ item.body }}</span>
+        {% elif item.from %}
+          {{ item.actor.type }}:{{ item.actor.id }} moved the case {{ item.from }} → {{ item.to }}
+        {% else %}
+          {{ item.actor.type }}:{{ item.actor.id }} opened the case
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ol>
+  {% if can_comment %}
+    <form method="post" action="{% url 'case-comment' case.pk %}">
+      {% csrf_token %}
+      <label for="comment-body">Comment</label>
+      <textarea id="comment-body" name="body" rows="3" required></textarea>
+      <button type="submit">Add comment</button>
+    </form>
+  {% endif %}
 {% endblock %}
