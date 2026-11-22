@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import logging
+from functools import cache
 from importlib.metadata import PackageNotFoundError, version
 
 from asgiref.sync import sync_to_async
@@ -174,6 +175,8 @@ def initialize_result(params: dict[str, object]) -> dict[str, object]:
     }
 
 
+# The installed version cannot change while the process runs, so read the metadata once.
+@cache
 def core_version() -> str:
     try:
         return version("ops-desk")
