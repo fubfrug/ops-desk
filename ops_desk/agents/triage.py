@@ -31,7 +31,7 @@ from ops_desk.agents.triage_guards import TRIAGE_JOB, free_session_slots, lock_s
 from ops_desk.agents.triage_prompt import triage_prompt
 from ops_desk.agents.triage_result import normalized_result
 from ops_desk.audit.log import CaseAction, record_on_case
-from ops_desk.cases.lifecycle import transition
+from ops_desk.cases.lifecycle import add_comment, transition
 from ops_desk.cases.models import Case, CaseState
 from ops_desk.cases.scoped_reads import lock_case
 from ops_desk.settings_store.store import current_value
@@ -84,6 +84,7 @@ def begin_session(covered: list[Case]) -> StartedTriage:
     identity = AgentSessionIdentity(session)
     for case in covered:
         transition(case, CaseState.TRIAGING, identity)
+    point_grouped_cases_at_lead(covered, identity)
     request = SessionRequest(
         prompt="\n\n".join(
             filter(None, [triage_prompt(lead, identity), storm_prompt_section(covered)])
@@ -95,6 +96,21 @@ def begin_session(covered: list[Case]) -> StartedTriage:
         time_budget_seconds=60 * current_value(lead.environment, "case_time_budget_minutes"),
     )
     return StartedTriage(session, request)
+
+
+def point_grouped_cases_at_lead(covered: list[Case], identity: AgentSessionIdentity) -> None:
+    """Comment on each grouped case where this triage's tool calls will appear.
+
+    The session's MCP endpoint is the lead case's, so every tool call lands there (ADR 0021).
+    """
+    lead = covered[0]
+    lead_url = settings.CORE_URL + reverse("case", args=[lead.pk])
+    for case in covered[1:]:
+        body = (
+            f"Storm: one triage covers this case and {len(covered) - 1} others. Its tool calls "
+            f"and evidence are on case #{lead.pk}: {lead_url}"
+        )
+        add_comment(case, identity, body)
 
 
 def open_session(covered: list[Case]) -> tuple[AgentSession, str]:

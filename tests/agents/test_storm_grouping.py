@@ -60,6 +60,26 @@ def test_six_cases_inside_two_minutes_get_one_triage_that_covers_them_all(
     assert len(session_ids) == 1
 
 
+def test_each_grouped_case_points_at_the_lead_case_for_its_tool_calls(
+    client: Client,
+    staging_source_token: str,
+    staging_user: User,
+    run_jobs: Callable[[], None],
+) -> None:
+    lead_id, *other_ids = open_cases(client, staging_source_token, hosts(6))
+
+    run_jobs()
+
+    lead = case_as_operator(client, staging_user, lead_id)
+    assert items_of_kind(lead, "tool_call") != []
+    for case_id in other_ids:
+        case = case_as_operator(client, staging_user, case_id)
+        assert items_of_kind(case, "tool_call") == []
+        [pointer] = items_of_kind(case, "comment")
+        assert f"case #{lead_id}" in pointer["body"]
+        assert f"/cases/{lead_id}/" in pointer["body"]
+
+
 def test_five_cases_inside_two_minutes_are_triaged_one_by_one(
     client: Client,
     clock: FakeClock,

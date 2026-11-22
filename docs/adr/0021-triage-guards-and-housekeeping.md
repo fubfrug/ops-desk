@@ -123,3 +123,11 @@ environment, so two environments could run four.
 - A freed slot queues waiting cases in every environment.
 - A deployment-level setting was the alternative. It was not taken because the settings
   store has no deployment scope, and adding one is a larger change than this fix.
+
+### 2026-11-22: grouped cases point at the lead case's evidence
+
+A storm session's MCP endpoint is the lead case's, so its tool calls show only there. When
+the session starts, the agent session now comments on every other covered case with the
+lead case's number and page link. The comment reaches each case's topic like any comment.
+Copying the tool call records onto every case was rejected: it duplicates evidence rows
+for no new information.
