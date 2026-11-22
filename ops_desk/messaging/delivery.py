@@ -33,8 +33,7 @@ def deliver_case_event(audit_entry_id: int) -> None:
     if messenger is None:
         logger.warning(f"Messaging is off; audit entry {audit_entry_id} not posted")
         return
-    entry = AuditEntry.objects.get(pk=audit_entry_id)
-    case = Case.objects.select_related("environment").get(pk=int(entry.target_id))
+    entry, case = entry_and_case(audit_entry_id)
     try:
         conversation = topic_for(case, messenger)
         messenger.post(conversation, event_text(entry, case), notify=rings_operator(entry, case))
@@ -42,6 +41,13 @@ def deliver_case_event(audit_entry_id: int) -> None:
         record_disconnected(messenger.provider)
         raise
     record_connected(messenger.provider)
+
+
+def entry_and_case(audit_entry_id: int) -> tuple[AuditEntry, Case]:
+    """A case event's audit entry and the case it is about, with the case's environment."""
+    entry = AuditEntry.objects.get(pk=audit_entry_id)
+    case = Case.objects.select_related("environment").get(pk=int(entry.target_id))
+    return entry, case
 
 
 def topic_for(case: Case, messenger: Messenger) -> str:
@@ -61,8 +67,7 @@ def topic_for(case: Case, messenger: Messenger) -> str:
 
 def notifies_operator(audit_entry_id: int) -> bool:
     """Whether the event would ring the operator's phone. Such events need the email fallback."""
-    entry = AuditEntry.objects.get(pk=audit_entry_id)
-    case = Case.objects.get(pk=int(entry.target_id))
+    entry, case = entry_and_case(audit_entry_id)
     return rings_operator(entry, case)
 
 

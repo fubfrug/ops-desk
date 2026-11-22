@@ -12,9 +12,8 @@ import logging
 from django.conf import settings
 from django.core.mail import send_mail
 
-from ops_desk.audit.models import AuditEntry
-from ops_desk.cases.models import Case
 from ops_desk.messaging.case_event_text import event_text, topic_title
+from ops_desk.messaging.delivery import entry_and_case
 
 logger = logging.getLogger(__name__)
 
@@ -31,8 +30,7 @@ def email_case_event(audit_entry_id: int) -> None:
     if not recipients:
         logger.warning(f"No FALLBACK_EMAIL_TO set; audit entry {audit_entry_id} not emailed")
         return
-    entry = AuditEntry.objects.get(pk=audit_entry_id)
-    case = Case.objects.select_related("environment").get(pk=int(entry.target_id))
+    entry, case = entry_and_case(audit_entry_id)
     send_mail(
         subject=f"[ops-desk] {topic_title(case)}",
         message=f"{event_text(entry, case)}\n\n{FALLBACK_FOOTER}",
