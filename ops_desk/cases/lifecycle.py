@@ -2,7 +2,7 @@
 
 Every state change and every comment goes through this module, so each one writes its
 audit entry and reaches the ticket store (ADR 0003). The table follows `docs/spec.md`,
-plus the person-driven resolve from `open` that ADR 0011 records.
+plus the person-driven resolve from `open` that ADR 0012 records.
 """
 
 from __future__ import annotations

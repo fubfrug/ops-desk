@@ -1,4 +1,4 @@
-# ADR 0011: Case lifecycle table, dedup identity, and the ticket store shape
+# ADR 0012: Case lifecycle table, dedup identity, and the ticket store shape
 
 Status: accepted, 2026-11-22
 
