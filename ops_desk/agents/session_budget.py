@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from ops_desk import clock
+from ops_desk.agents.models import SessionState
 from ops_desk.agents.runtime import RunningSession, SessionOutcome, SessionRequest
 
 logger = logging.getLogger(__name__)
@@ -23,22 +24,29 @@ BUDGET_EXCEEDED = "budget exceeded"
 
 
 @dataclass(frozen=True)
-class BudgetedRun:
-    """A session's outcome, and why the core stopped it (empty if it ended on its own)."""
+class SessionEnd:
+    """How a session ended. `failure` says why it could not run; `overrun` why it was stopped."""
 
     outcome: SessionOutcome
-    overrun: str
+    failure: str = ""
+    overrun: str = ""
+
+    @property
+    def state(self) -> SessionState:
+        if self.failure:
+            return SessionState.FAILED
+        return SessionState.STOPPED if self.overrun else SessionState.FINISHED
 
 
-def run_within_budget(running: RunningSession, request: SessionRequest) -> BudgetedRun:
+def run_within_budget(running: RunningSession, request: SessionRequest) -> SessionEnd:
     """Wait for the session to end, and stop it first if it goes over its budget."""
     deadline = clock.now() + timedelta(seconds=request.time_budget_seconds)
     while not running.wait_for_end(CHECK_INTERVAL_SECONDS):
         overrun = budget_overrun(running, request, deadline)
         if overrun:
             logger.warning(f"Stopping the agent session for {request.mcp_url}: {overrun}")
-            return BudgetedRun(running.stop(), overrun)
-    return BudgetedRun(running.wait(), "")
+            return SessionEnd(running.stop(), overrun=overrun)
+    return SessionEnd(running.wait())
 
 
 def budget_overrun(running: RunningSession, request: SessionRequest, deadline: datetime) -> str:

@@ -14,7 +14,8 @@ from django.db import transaction
 from ops_desk import clock
 from ops_desk.agents.models import AgentSession, SessionState
 from ops_desk.agents.runtime import SessionOutcome
-from ops_desk.agents.triage import SessionEnd, finish_triage
+from ops_desk.agents.session_budget import SessionEnd
+from ops_desk.agents.triage import finish_triage
 from ops_desk.audit.log import record
 from ops_desk.settings_store.store import current_value
 from ops_desk.tenancy.identity import SystemTimer
@@ -71,9 +72,8 @@ def end_lost_sessions() -> int:
     lost = AgentSession.objects.filter(
         state=SessionState.RUNNING, expires_at__lt=clock.now() - LOST_SESSION_GRACE
     )
-    empty = SessionOutcome(result=None, transcript="", tokens_used=0)
     ended = 0
     for session in lost.select_related("environment"):
         logger.warning(f"Ending lost agent session {session.pk} on case {session.case_id}")
-        ended += finish_triage(session, SessionEnd(empty, failure=LOST_SESSION_FAILURE))
+        ended += finish_triage(session, SessionEnd(SessionOutcome(), failure=LOST_SESSION_FAILURE))
     return ended

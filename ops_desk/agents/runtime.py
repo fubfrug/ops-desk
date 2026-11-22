@@ -41,11 +41,12 @@ class SessionOutcome:
 
     `result` is the agent's structured result, or None if it gave none (for example, when
     it was stopped). `transcript` is the runtime's full record of the session as text.
+    `SessionOutcome()` is the empty outcome of a session that left nothing.
     """
 
-    result: dict[str, object] | None
-    transcript: str
-    tokens_used: int
+    result: dict[str, object] | None = None
+    transcript: str = ""
+    tokens_used: int = 0
 
 
 class RunningSession(Protocol):

@@ -25,7 +25,7 @@ from ops_desk.agents import configured
 from ops_desk.agents.identity import AgentSessionIdentity
 from ops_desk.agents.models import TRIAGE_SCOPES, AgentSession, SessionState
 from ops_desk.agents.runtime import AgentRuntimeError, SessionOutcome, SessionRequest
-from ops_desk.agents.session_budget import run_within_budget
+from ops_desk.agents.session_budget import SessionEnd, run_within_budget
 from ops_desk.agents.storm import cases_to_cover, storm_prompt_section
 from ops_desk.agents.triage_guards import free_session_slots, lock_session_slots
 from ops_desk.agents.triage_prompt import triage_prompt
@@ -117,29 +117,13 @@ def open_session(covered: list[Case]) -> tuple[AgentSession, str]:
     return session, token
 
 
-@dataclass(frozen=True)
-class SessionEnd:
-    """How a session ended. `failure` says why it could not run; `overrun` why it was stopped."""
-
-    outcome: SessionOutcome
-    failure: str = ""
-    overrun: str = ""
-
-    @property
-    def state(self) -> SessionState:
-        if self.failure:
-            return SessionState.FAILED
-        return SessionState.STOPPED if self.overrun else SessionState.FINISHED
-
-
 def run_session(request: SessionRequest) -> SessionEnd:
     """Run the session to its end, or until it goes over its budget."""
     try:
-        budgeted = run_within_budget(configured.agent_runtime().start(request), request)
+        return run_within_budget(configured.agent_runtime().start(request), request)
     except AgentRuntimeError as error:
         logger.error(f"Agent session for {request.mcp_url} failed to run: {error}")
-        return SessionEnd(SessionOutcome(result=None, transcript="", tokens_used=0), str(error))
-    return SessionEnd(budgeted.outcome, overrun=budgeted.overrun)
+        return SessionEnd(SessionOutcome(), failure=str(error))
 
 
 def finish_triage(session: AgentSession, end: SessionEnd) -> bool:
