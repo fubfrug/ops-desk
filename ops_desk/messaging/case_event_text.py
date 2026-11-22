@@ -13,18 +13,19 @@ import json
 from django.contrib.auth import get_user_model
 
 from ops_desk.alerts.models import AlertSource
+from ops_desk.audit.log import CaseAction
 from ops_desk.audit.models import AuditEntry
 from ops_desk.cases.models import Case
 from ops_desk.tenancy.identity import ActorType
 
 RUNBOOK_DRAFT_TEXTS = {
-    "case.runbook_draft_opened": "Draft runbook (draft, unreviewed)",
-    "case.runbook_draft_merged": "Runbook PR merged; the runbook is now",
-    "case.runbook_draft_closed": "Runbook PR closed without merging; the draft was",
+    CaseAction.RUNBOOK_DRAFT_OPENED: "Draft runbook (draft, unreviewed)",
+    CaseAction.RUNBOOK_DRAFT_MERGED: "Runbook PR merged; the runbook is now",
+    CaseAction.RUNBOOK_DRAFT_CLOSED: "Runbook PR closed without merging; the draft was",
 }
 
 # Case actions that never post. The tool call's result posts instead.
-UNPOSTED_ACTIONS = frozenset({"case.tool_call"})
+UNPOSTED_ACTIONS = frozenset({CaseAction.TOOL_CALL})
 
 
 def topic_title(case: Case) -> str:
@@ -33,17 +34,17 @@ def topic_title(case: Case) -> str:
 
 
 def event_text(entry: AuditEntry, case: Case) -> str:
-    if entry.action == "case.open":
+    if entry.action == CaseAction.OPEN:
         return opening_text(case)
-    if entry.action == "case.transition":
+    if entry.action == CaseAction.TRANSITION:
         return f"State: {entry.payload['from']} -> {entry.payload['to']} ({actor_label(entry)})"
-    if entry.action == "case.comment":
+    if entry.action == CaseAction.COMMENT:
         return f"{actor_label(entry)}: {entry.payload['body']}"
-    if entry.action == "case.tool_result":
+    if entry.action == CaseAction.TOOL_RESULT:
         return f"Tool {entry.payload['tool']}: {entry.payload['status']} ({actor_label(entry)})"
-    if entry.action == "agent_session.start":
+    if entry.action == CaseAction.AGENT_SESSION_START:
         return f"Triage started ({actor_label(entry)}, model {entry.payload['model']})"
-    if entry.action == "case.triage_result":
+    if entry.action == CaseAction.TRIAGE_RESULT:
         return triage_result_text(entry)
     return other_event_text(entry)
 

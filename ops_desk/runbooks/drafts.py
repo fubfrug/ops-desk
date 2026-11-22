@@ -13,7 +13,7 @@ from django.db import transaction
 from django.db.models import Q
 
 from ops_desk import clock
-from ops_desk.audit.log import record_on_case
+from ops_desk.audit.log import CaseAction, record_on_case
 from ops_desk.cases.models import Case
 from ops_desk.runbooks.models import DraftState, RunbookDraft
 from ops_desk.tenancy.identity import Actor
@@ -59,7 +59,7 @@ def record_opened_draft(actor: Actor, case: Case, output: str) -> RunbookDraft |
         draft_url=opened["draft_url"],
         main_url=opened["main_url"],
     )
-    audit_draft(actor, draft, "case.runbook_draft_opened")
+    audit_draft(actor, draft, CaseAction.RUNBOOK_DRAFT_OPENED)
     return draft
 
 
@@ -129,7 +129,7 @@ def settle_draft(actor: Actor, draft_id: int, state: str, merged: bool) -> None:
         draft.state = DraftState.MERGED if merged else DraftState.CLOSED
         draft.settled_at = clock.now()
         draft.save(update_fields=["state", "settled_at"])
-        action = "case.runbook_draft_merged" if merged else "case.runbook_draft_closed"
+        action = CaseAction.RUNBOOK_DRAFT_MERGED if merged else CaseAction.RUNBOOK_DRAFT_CLOSED
         audit_draft(actor, draft, action)
 
 

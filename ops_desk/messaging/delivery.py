@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 
+from ops_desk.audit.log import CaseAction
 from ops_desk.audit.models import AuditEntry
 from ops_desk.cases.models import Case
 from ops_desk.messaging import configured
@@ -72,4 +73,4 @@ def notifies_operator(audit_entry_id: int) -> bool:
 
 
 def rings_operator(entry: AuditEntry, case: Case) -> bool:
-    return entry.action == "case.open" and case.severity in NOTIFYING_SEVERITIES
+    return entry.action == CaseAction.OPEN and case.severity in NOTIFYING_SEVERITIES

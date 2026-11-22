@@ -11,7 +11,7 @@ from __future__ import annotations
 from django.db import transaction
 
 from ops_desk import clock
-from ops_desk.audit.log import record_on_case
+from ops_desk.audit.log import CaseAction, record_on_case
 from ops_desk.cases.models import Case, CaseState
 from ops_desk.tenancy.identity import Actor, UserIdentity
 from ops_desk.tickets.configured import ticket_store
@@ -57,7 +57,7 @@ def transition(case: Case, to_state: CaseState, actor: Actor) -> Case:
             locked.resolved_at = clock.now()
         locked.save(update_fields=["state", "resolved_at"])
         payload = {"from": from_state.value, "to": to_state.value}
-        record_on_case(actor, locked, "case.transition", payload)
+        record_on_case(actor, locked, CaseAction.TRANSITION, payload)
         ticket_store().mirror(locked)
     return locked
 
@@ -72,7 +72,7 @@ def add_comment(case: Case, author: Actor, body: str) -> None:
     )
     with transaction.atomic():
         ticket_store().add_comment(case, comment)
-        record_on_case(author, case, "case.comment", {"body": body})
+        record_on_case(author, case, CaseAction.COMMENT, {"body": body})
 
 
 def author_name(author: Actor) -> str:

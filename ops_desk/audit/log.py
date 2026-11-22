@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from django.db.models import QuerySet
@@ -21,6 +22,21 @@ logger = logging.getLogger(__name__)
 # Case events are audit entries with this target type and the case's primary key as the target
 # ID. The timeline and the chat topic find case events by this pair.
 CASE_TARGET = "case"
+
+
+class CaseAction(StrEnum):
+    """The actions of case events. Writers record them, and the timeline and chat read them."""
+
+    OPEN = "case.open"
+    TRANSITION = "case.transition"
+    COMMENT = "case.comment"
+    TOOL_CALL = "case.tool_call"
+    TOOL_RESULT = "case.tool_result"
+    TRIAGE_RESULT = "case.triage_result"
+    RUNBOOK_DRAFT_OPENED = "case.runbook_draft_opened"
+    RUNBOOK_DRAFT_MERGED = "case.runbook_draft_merged"
+    RUNBOOK_DRAFT_CLOSED = "case.runbook_draft_closed"
+    AGENT_SESSION_START = "agent_session.start"
 
 
 class MissingActorError(ValueError):

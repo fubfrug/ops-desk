@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from ops_desk.audit.log import CASE_TARGET, entries_in_scope
+from ops_desk.audit.log import CASE_TARGET, CaseAction, entries_in_scope
 from ops_desk.audit.models import AuditEntry
 from ops_desk.cases.models import Case, CaseState
 from ops_desk.evidence.models import ToolCallRecord
@@ -18,8 +18,8 @@ from ops_desk.tenancy.identity import Identity
 from ops_desk.tickets.configured import ticket_store
 from ops_desk.tickets.seam import TicketComment
 
-STATE_ACTIONS = ("case.open", "case.transition")
-TRIAGE_RESULT_ACTION = "case.triage_result"
+STATE_ACTIONS = (CaseAction.OPEN, CaseAction.TRANSITION)
+TRIAGE_RESULT_ACTION = CaseAction.TRIAGE_RESULT
 
 
 def timeline_for(case: Case, identity: Identity) -> list[dict[str, object]]:
@@ -73,7 +73,7 @@ def triage_result_item(entry: AuditEntry) -> dict[str, object]:
 
 
 def state_change_item(entry: AuditEntry) -> dict[str, object]:
-    opened = entry.action == "case.open"
+    opened = entry.action == CaseAction.OPEN
     return {
         "kind": "state_change",
         "at": entry.at.isoformat(),

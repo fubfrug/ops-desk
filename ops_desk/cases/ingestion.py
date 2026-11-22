@@ -14,7 +14,7 @@ from django.db import transaction
 from django.db.models import F
 
 from ops_desk import jobs
-from ops_desk.audit.log import record_on_case
+from ops_desk.audit.log import CaseAction, record_on_case
 from ops_desk.cases.autoclose import close_if_expired
 from ops_desk.cases.lifecycle import add_comment, transition
 from ops_desk.cases.models import Case, CaseState, ReceivedAlert, fingerprint_of
@@ -150,7 +150,7 @@ def open_case(alert: NormalizedAlert, environment: Environment, actor: Actor) ->
     record_on_case(
         actor,
         case,
-        "case.open",
+        CaseAction.OPEN,
         {
             "fingerprint": case.fingerprint,
             "severity": case.severity,
