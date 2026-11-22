@@ -29,6 +29,7 @@ INSTALLED_APPS = [
     "ops_desk",
     "ops_desk.tenancy",
     "ops_desk.audit",
+    "ops_desk.settings_store",
 ]
 
 MIDDLEWARE = [
@@ -83,6 +84,9 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# The pin file fixes settings by key (ops_desk/settings_store/pins.py). Unset means no pins.
+SETTINGS_PIN_FILE = os.environ.get("OPS_DESK_PIN_FILE") or None
 
 # Procrastinate finds jobs in a module with this name in each installed app.
 # Every job lives in ops_desk/jobs.py (ADR 0006).
