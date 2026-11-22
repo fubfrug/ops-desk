@@ -26,7 +26,7 @@ from django.views.decorators.http import require_POST
 
 from ops_desk.agents.identity import AgentSessionIdentity
 from ops_desk.agents.models import AgentSession, SessionScope
-from ops_desk.audit.log import record_refused_request
+from ops_desk.audit.log import audit_refused_request
 from ops_desk.bearer_auth import bearer_token
 from ops_desk.cases.models import Case
 from ops_desk.cases.scoped_reads import case_in_scope
@@ -100,13 +100,7 @@ async def caller_identity(request: HttpRequest, case_id: int) -> Identity:
 
 def refuse_token(request: HttpRequest) -> None:
     """Log and audit a refused session token, without the token."""
-    client_address = request.META.get("REMOTE_ADDR", "")
-    logger.warning(f"Refused MCP call to {request.path} from {client_address}: bad session token")
-    record_refused_request(
-        client_address=client_address,
-        action="agent_session.auth_refused",
-        payload={"reason": "invalid or expired session token", "path": request.path},
-    )
+    audit_refused_request(request, "agent_session.auth_refused", "invalid or expired session token")
 
 
 def csrf_refusal(request: HttpRequest) -> HttpResponse | None:

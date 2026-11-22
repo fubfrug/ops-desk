@@ -15,7 +15,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from ops_desk import clock
 from ops_desk.api_view import api_view
-from ops_desk.audit.log import record_refused_request
+from ops_desk.audit.log import audit_refused_request
 from ops_desk.runners.access import managed_environment, managed_runner
 from ops_desk.runners.enrollment import (
     EnrollmentRefusedError,
@@ -115,13 +115,7 @@ def enroll(request: HttpRequest) -> JsonResponse:
 
 def refuse_enrollment(request: HttpRequest, reason: str) -> JsonResponse:
     """Answer 403, and log and audit the refusal without the offered token (ADR 0010)."""
-    client_address = request.META.get("REMOTE_ADDR", "")
-    logger.warning(f"Refused runner enrollment from {client_address}: {reason}")
-    record_refused_request(
-        client_address=client_address,
-        action="runner.enroll_refused",
-        payload={"reason": reason, "path": request.path},
-    )
+    audit_refused_request(request, "runner.enroll_refused", reason)
     return JsonResponse({"error": reason}, status=403)
 
 

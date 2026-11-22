@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING
 
 from django.db.models import QuerySet
+from django.http import HttpRequest
 
 from ops_desk.audit.models import AuditEntry
 from ops_desk.tenancy.identity import Actor, ActorType, Identity
@@ -13,6 +15,8 @@ from ops_desk.tenancy.scoping import environment_in_scope, scoped
 
 if TYPE_CHECKING:
     from ops_desk.cases.models import Case
+
+logger = logging.getLogger(__name__)
 
 # Case events are audit entries with this target type and the case's primary key as the target
 # ID. The timeline and the chat topic find case events by this pair.
@@ -84,6 +88,22 @@ def record_refused_request(
         target_id="",
         payload=payload,
     )
+
+
+def client_address(request: HttpRequest) -> str:
+    return request.META.get("REMOTE_ADDR", "")
+
+
+def audit_refused_request(request: HttpRequest, action: str, reason: str) -> AuditEntry:
+    """Log a refused unauthenticated request and audit it, as ADR 0010 requires.
+
+    The payload is the reason and the path. Neither the log line nor the entry holds the
+    offered credential, so never pass it in `reason`.
+    """
+    address = client_address(request)
+    logger.warning(f"Refused {action} for {request.path} from {address}: {reason}")
+    payload: dict[str, object] = {"reason": reason, "path": request.path}
+    return record_refused_request(client_address=address, action=action, payload=payload)
 
 
 def entries_in_scope(

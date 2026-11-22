@@ -12,7 +12,7 @@ from django.views.decorators.http import require_POST
 
 from ops_desk.alerts.alertmanager import FingerprintLabels, MalformedPayloadError, parse_webhook
 from ops_desk.alerts.models import AlertSource
-from ops_desk.audit.log import record_refused_request
+from ops_desk.audit.log import audit_refused_request
 from ops_desk.bearer_auth import bearer_token
 from ops_desk.cases.ingestion import ingest
 from ops_desk.settings_store.store import current_value
@@ -31,13 +31,7 @@ def fingerprint_labels(environment: Environment) -> FingerprintLabels:
 def refuse(request: HttpRequest, token: str) -> JsonResponse:
     """Answer 401, and record the refusal in the log and the audit log without the token."""
     reason = "unknown token" if token else "missing token"
-    client_address = request.META.get("REMOTE_ADDR", "")
-    logger.warning(f"Refused webhook call to {request.path} from {client_address}: {reason}")
-    record_refused_request(
-        client_address=client_address,
-        action="alert_source.auth_refused",
-        payload={"reason": reason, "path": request.path},
-    )
+    audit_refused_request(request, "alert_source.auth_refused", reason)
     return JsonResponse({"error": "invalid token"}, status=401)
 
 
