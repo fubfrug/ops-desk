@@ -1,11 +1,16 @@
-"""Shared fixtures: one organization with `staging` and `production`, and users with roles."""
+"""Shared fixtures: an organization with `staging` and `production`, users, and a fake clock."""
 
 from __future__ import annotations
+
+from collections.abc import Iterator
+from datetime import UTC, datetime
 
 import pytest
 from django.contrib.auth.models import User
 from django.db import connection
+from fake_clock import FakeClock
 
+from ops_desk.clock import time_source
 from ops_desk.tenancy.models import Environment, EnvironmentRole, Organization, Role
 
 QUEUE_TABLES = (
@@ -24,6 +29,14 @@ def empty_job_queue(transactional_db: None) -> None:
     """
     with connection.cursor() as cursor:
         cursor.execute(f"TRUNCATE {', '.join(QUEUE_TABLES)} RESTART IDENTITY CASCADE")
+
+
+@pytest.fixture
+def clock() -> Iterator[FakeClock]:
+    """Stop the core's clock at 2026-11-22 12:00 UTC. Move it with `clock.advance(...)`."""
+    fake = FakeClock(datetime(2026, 11, 22, 12, 0, tzinfo=UTC))
+    with time_source(fake.now):
+        yield fake
 
 
 @pytest.fixture

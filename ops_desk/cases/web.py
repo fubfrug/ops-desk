@@ -15,7 +15,7 @@ from ops_desk.cases.operator_actions import (
     may_work_case,
     resolve_as,
 )
-from ops_desk.cases.scoped_reads import case_in_scope, cases_in_scope
+from ops_desk.cases.scoped_reads import case_in_scope, cases_in_scope, later_cases
 from ops_desk.cases.timeline import timeline_for
 from ops_desk.tenancy.identity import UserIdentity
 
@@ -69,6 +69,7 @@ def render_case(
     context = {
         "case": case,
         "timeline": timeline_for(case, identity),
+        "later_cases": later_cases(case),
         "can_comment": can_change,
         "can_resolve": can_change and CaseState.RESOLVED in TRANSITIONS[CaseState(case.state)],
         "error": error,

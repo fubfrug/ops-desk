@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from django.contrib.auth.models import AbstractBaseUser
 from django.db import transaction
-from django.utils import timezone
 
+from ops_desk import clock
 from ops_desk.audit.log import record
 from ops_desk.runners.connections import open_connections
 from ops_desk.runners.identity import RunnerIdentity
@@ -37,7 +37,7 @@ def record_connect(
 ) -> None:
     with transaction.atomic():
         runner.connected = True
-        runner.last_seen_at = timezone.now()
+        runner.last_seen_at = clock.now()
         runner.protocol_version = protocol_version
         runner.runner_version = runner_version
         runner.save(
@@ -49,7 +49,7 @@ def record_connect(
 
 def record_heartbeat(runner: Runner) -> None:
     """Heartbeats change no visible fact except freshness, so they are not audited."""
-    Runner.objects.filter(pk=runner.pk).update(last_seen_at=timezone.now())
+    Runner.objects.filter(pk=runner.pk).update(last_seen_at=clock.now())
 
 
 def record_disconnect(runner: Runner, reason: str) -> None:
@@ -73,7 +73,7 @@ def revoke_runner(user: AbstractBaseUser, runner: Runner) -> None:
     if runner.revoked_at is not None:
         return
     with transaction.atomic():
-        runner.revoked_at = timezone.now()
+        runner.revoked_at = clock.now()
         runner.save(update_fields=["revoked_at"])
         audit_runner_event(runner, "runner.revoke", {}, actor=UserIdentity(user))
     open_connections.drop(runner.pk, REVOKED_CLOSE_REASON)

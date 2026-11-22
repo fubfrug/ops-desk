@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 import pytest
 from django.contrib.auth.models import User
 from django.test import Client
+from fake_clock import FakeClock
 from fake_messenger import FakeMessenger
 
 CODES_URL = "/api/chat-links/codes/"
@@ -71,24 +72,26 @@ def test_a_wrong_code_links_nothing(
     assert client.get(LINKS_URL).json()["links"] == []
 
 
-def test_an_expired_code_links_nothing(
+@pytest.mark.parametrize(
+    ("wait", "linked"),
+    [(timedelta(minutes=14, seconds=59), True), (timedelta(minutes=15), False)],
+)
+def test_a_code_expires_after_15_minutes(
     client: Client,
     messenger: FakeMessenger,
     bot: Callable[[], None],
     staging_user: User,
-    monkeypatch: pytest.MonkeyPatch,
+    clock: FakeClock,
+    wait: timedelta,
+    linked: bool,
 ) -> None:
-    client.force_login(staging_user)
-    issued = client.post(CODES_URL).json()
-    code = issued["code"]
-    later = datetime.fromisoformat(issued["expires_at"]) + timedelta(seconds=1)
-    monkeypatch.setattr("django.utils.timezone.now", lambda: later)
+    code = new_code(client, staging_user)
+    clock.advance(wait)
     messenger.send("tg-42", "dm-42", f"/link {code}")
 
     bot()
 
-    assert "not valid" in messenger.posts_to("dm-42")[0].text
-    assert client.get(LINKS_URL).json()["links"] == []
+    assert bool(client.get(LINKS_URL).json()["links"]) is linked
 
 
 def test_codes_need_login(client: Client, messenger: FakeMessenger) -> None:

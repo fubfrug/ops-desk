@@ -56,7 +56,8 @@ services:
       timeout: 3s
       retries: 10
 
-  # Runs every background job, including the topic posts.
+  # Runs Procrastinate jobs: periodic ones such as autoclose, and topic posts (ADR 0006).
+  # It waits for the core, because the core runs the migrations on start.
   worker:
     build:
       context: .

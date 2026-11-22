@@ -14,8 +14,8 @@ from datetime import datetime, timedelta
 
 from django.contrib.auth.models import AbstractBaseUser
 from django.db import transaction
-from django.utils import timezone
 
+from ops_desk import clock
 from ops_desk.audit.log import record
 from ops_desk.messaging.models import ChatAccountLink, LinkCode
 from ops_desk.tenancy.identity import UserIdentity
@@ -41,7 +41,7 @@ class IssuedCode:
 def issue_code(user: AbstractBaseUser) -> IssuedCode:
     """Create a code for `user`. Only its hash is stored, so the code is shown once."""
     code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
-    expires_at = timezone.now() + CODE_LIFETIME
+    expires_at = clock.now() + CODE_LIFETIME
     LinkCode.objects.create(user=user, code_hash=hash_code(code), expires_at=expires_at)
     return IssuedCode(code=code, expires_at=expires_at)
 
@@ -57,7 +57,7 @@ def redeem(code: str, provider: str, external_id: str) -> AbstractBaseUser | Non
     Returns the user, or None if the code is unknown, used, or expired. An account that
     was linked to someone else before now speaks for the code's user instead.
     """
-    now = timezone.now()
+    now = clock.now()
     with transaction.atomic():
         link_code = (
             LinkCode.objects.select_for_update()

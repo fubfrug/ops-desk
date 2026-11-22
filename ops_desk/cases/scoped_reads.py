@@ -14,6 +14,15 @@ def cases_in_scope(identity: Identity) -> QuerySet[Case]:
     return scoped(Case.objects.select_related("environment"), identity)
 
 
+def later_cases(case: Case) -> QuerySet[Case]:
+    """The cases that link back to `case`, oldest first.
+
+    A linked case always shares its earlier case's environment, so anyone who may read
+    `case` may read these.
+    """
+    return case.later_cases.order_by("opened_at", "id")
+
+
 def case_in_scope(identity: Identity, case_id: int) -> Case:
     """Return the case, or raise `Http404` if it is missing or out of scope."""
     return get_in_scope(Case.objects.select_related("environment"), identity, pk=case_id)

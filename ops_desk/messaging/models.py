@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from django.conf import settings
 from django.db import models
-from django.utils import timezone
 
+from ops_desk import clock
 from ops_desk.cases.models import Case
 from ops_desk.tenancy.models import Environment
 
@@ -20,7 +20,7 @@ class CaseTopic(models.Model):
     case = models.OneToOneField(Case, on_delete=models.PROTECT, related_name="topic")
     provider = models.CharField(max_length=50)
     conversation = models.CharField(max_length=200)
-    created_at = models.DateTimeField(default=timezone.now)
+    created_at = models.DateTimeField(default=clock.now)
 
     class Meta:
         constraints = [
@@ -45,7 +45,7 @@ class ChatAccountLink(models.Model):
     )
     provider = models.CharField(max_length=50)
     external_id = models.CharField(max_length=200)
-    linked_at = models.DateTimeField(default=timezone.now)
+    linked_at = models.DateTimeField(default=clock.now)
 
     class Meta:
         constraints = [

@@ -13,6 +13,7 @@ import time
 from procrastinate.contrib.django import app
 from procrastinate.jobs import Status
 
+from ops_desk.cases.autoclose import close_expired_cases
 from ops_desk.messaging.delivery import deliver_case_event
 
 logger = logging.getLogger(__name__)
@@ -60,6 +61,14 @@ def post_case_event(audit_entry_id: int) -> None:
     If the messenger cannot be reached, the job fails and Procrastinate keeps it.
     """
     deliver_case_event(audit_entry_id)
+
+
+@app.periodic(cron="*/5 * * * *")
+@app.task(name="autoclose_resolved_cases", queueing_lock="autoclose_resolved_cases")
+def autoclose_resolved_cases(timestamp: int) -> None:
+    """Close resolved cases whose autoclose window has ended. The time comes from the clock."""
+    closed = close_expired_cases()
+    logger.info(f"Autoclose closed {closed} resolved cases")
 
 
 @app.task(name="sleep_for_spike")
