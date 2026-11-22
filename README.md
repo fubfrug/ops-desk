@@ -72,6 +72,20 @@ Messaging stays off until you set a bot token and a chat ID. See
 6. Open `http://127.0.0.1:8080/chat-links/` and click **Get a link code**.
 7. Send `/link <code>` to the bot. The bot replies "Linked."
 
+### Turn on the email fallback and metrics
+
+If Telegram cannot be reached, a `page` case opening goes to email instead. `/metrics/`
+exports health for Prometheus. Both stay off until you set them. See
+[ADR 0016](docs/adr/0016-email-fallback-and-health-metrics.md).
+
+1. Export `FALLBACK_EMAIL_TO` with one or more addresses, separated by commas.
+2. Export `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, and
+   `DEFAULT_FROM_EMAIL` for your SMTP provider. Do not write the password in a tracked file.
+3. Export `METRICS_TOKEN`. Prometheus sends this token as a bearer token.
+4. Restart the stack: `docker compose up -d --build`.
+5. Check the endpoint: `curl -H "Authorization: Bearer $METRICS_TOKEN" http://127.0.0.1:8080/metrics/`.
+   The output contains `ops_desk_up 1`.
+
 ## Run the checks
 
 1. Start Postgres: `docker compose up -d --wait db`.
@@ -109,3 +123,4 @@ CI runs the same four checks on every push and pull request.
 | [0011](docs/adr/0011-runner-websocket-in-the-core-asgi-app.md) | The runner WebSocket lives in the core's ASGI app, without Django Channels |
 | [0014](docs/adr/0014-evidence-tool-calls-and-the-runner-policy-file.md) | Evidence tool calls go through a case-scoped MCP endpoint to the runner's policy file |
 | [0015](docs/adr/0015-messaging-seam-and-telegram-topics.md) | Telegram topics fed from the audit log, a long-poll bot, and chat account links |
+| [0016](docs/adr/0016-email-fallback-and-health-metrics.md) | Email fallback as its own job, and health metrics read from the database |
