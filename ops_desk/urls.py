@@ -14,4 +14,5 @@ urlpatterns = [
     path("audit/", audit_web.audit_page, name="audit"),
     path("api/audit/", audit_api.audit_list, name="api-audit-list"),
     path("api/audit/<int:entry_id>/", audit_api.audit_detail, name="api-audit-detail"),
+    path("", include("ops_desk.runners.urls")),
 ]
