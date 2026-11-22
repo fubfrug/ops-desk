@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from ops_desk.audit.log import entries_in_scope
+from ops_desk.audit.log import CASE_TARGET, entries_in_scope
 from ops_desk.audit.models import AuditEntry
 from ops_desk.cases.models import Case, CaseState
 from ops_desk.evidence.models import ToolCallRecord
@@ -37,7 +37,7 @@ def timeline_for(case: Case, identity: Identity) -> list[dict[str, object]]:
     """
     comments = [comment_item(comment) for comment in ticket_store().comments(case)]
     entries = entries_in_scope(identity).filter(
-        target_type="case",
+        target_type=CASE_TARGET,
         target_id=str(case.pk),
         action__in=(*STATE_ACTIONS, TRIAGE_RESULT_ACTION),
     )

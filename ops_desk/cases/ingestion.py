@@ -14,7 +14,7 @@ from django.db import connection, transaction
 from django.db.models import F
 
 from ops_desk import jobs
-from ops_desk.audit.log import record
+from ops_desk.audit.log import record_on_case
 from ops_desk.cases.autoclose import close_if_expired
 from ops_desk.cases.lifecycle import add_comment, transition
 from ops_desk.cases.models import Case, CaseState, ReceivedAlert, fingerprint_of
@@ -148,13 +148,11 @@ def open_case(alert: NormalizedAlert, environment: Environment, actor: Actor) ->
         earlier_case=latest_closed_case(environment, alert.fingerprint),
         runbook_url=alert.runbook_url,
     )
-    record(
-        actor=actor,
-        environment=environment,
-        action="case.open",
-        target_type="case",
-        target_id=str(case.pk),
-        payload={
+    record_on_case(
+        actor,
+        case,
+        "case.open",
+        {
             "fingerprint": case.fingerprint,
             "severity": case.severity,
             "earlier_case": case.earlier_case_id,

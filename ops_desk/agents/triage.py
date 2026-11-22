@@ -30,7 +30,7 @@ from ops_desk.agents.storm import cases_to_cover, storm_prompt_section
 from ops_desk.agents.triage_guards import free_session_slots, lock_session_slots
 from ops_desk.agents.triage_prompt import triage_prompt
 from ops_desk.agents.triage_result import normalized_result
-from ops_desk.audit.log import record
+from ops_desk.audit.log import record_on_case
 from ops_desk.cases.lifecycle import transition
 from ops_desk.cases.models import Case, CaseState
 from ops_desk.settings_store.store import current_value
@@ -113,7 +113,7 @@ def open_session(covered: list[Case]) -> tuple[AgentSession, str]:
         "covered_cases": [case.pk for case in covered],
     }
     for case in covered:
-        audit_on_case(session, case, "agent_session.start", payload)
+        record_on_case(AgentSessionIdentity(session), case, "agent_session.start", payload)
     return session, token
 
 
@@ -162,20 +162,7 @@ def finish_triage(session: AgentSession, end: SessionEnd) -> bool:
         session.tokens_used = outcome.tokens_used
         session.save(update_fields=["state", "ended_at", "result", "transcript", "tokens_used"])
         payload = {"agent_session_id": session.pk, "result": result}
-        for case in session.covered_cases.order_by("pk"):
-            audit_on_case(session, case, "case.triage_result", payload)
+        for case in session.covered_cases.select_related("environment").order_by("pk"):
+            record_on_case(AgentSessionIdentity(session), case, "case.triage_result", payload)
             transition(case, CaseState.AWAITING_HUMAN, AgentSessionIdentity(session))
     return True
-
-
-def audit_on_case(
-    session: AgentSession, case: Case, action: str, payload: dict[str, object]
-) -> None:
-    record(
-        actor=AgentSessionIdentity(session),
-        environment=session.environment,
-        action=action,
-        target_type="case",
-        target_id=str(case.pk),
-        payload=payload,
-    )

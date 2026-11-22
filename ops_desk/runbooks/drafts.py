@@ -13,7 +13,7 @@ from django.db import transaction
 from django.db.models import Q
 
 from ops_desk import clock
-from ops_desk.audit.log import record
+from ops_desk.audit.log import record_on_case
 from ops_desk.cases.models import Case
 from ops_desk.runbooks.models import DraftState, RunbookDraft
 from ops_desk.tenancy.identity import Actor
@@ -61,7 +61,7 @@ def record_opened_draft(actor: Actor, case: Case, output: str) -> RunbookDraft |
         draft_url=opened["draft_url"],
         main_url=opened["main_url"],
     )
-    audit_draft(actor, draft, "case.runbook_draft_opened", case.pk)
+    audit_draft(actor, draft, "case.runbook_draft_opened")
     return draft
 
 
@@ -123,7 +123,8 @@ def settle_draft(actor: Actor, draft_id: int, state: str, merged: bool) -> None:
     if state != "closed":
         return
     with transaction.atomic():
-        still_open = RunbookDraft.objects.select_for_update().filter(state=DraftState.OPEN)
+        locked = RunbookDraft.objects.select_for_update().select_related("case__environment")
+        still_open = locked.filter(state=DraftState.OPEN)
         draft = still_open.filter(pk=draft_id).first()
         if draft is None:
             return
@@ -131,10 +132,10 @@ def settle_draft(actor: Actor, draft_id: int, state: str, merged: bool) -> None:
         draft.settled_at = clock.now()
         draft.save(update_fields=["state", "settled_at"])
         action = "case.runbook_draft_merged" if merged else "case.runbook_draft_closed"
-        audit_draft(actor, draft, action, draft.case_id)
+        audit_draft(actor, draft, action)
 
 
-def audit_draft(actor: Actor, draft: RunbookDraft, action: str, case_id: int) -> None:
+def audit_draft(actor: Actor, draft: RunbookDraft, action: str) -> None:
     payload = {
         "runbook_draft_id": draft.pk,
         "repository": draft.repository,
@@ -142,11 +143,4 @@ def audit_draft(actor: Actor, draft: RunbookDraft, action: str, case_id: int) ->
         "pull_request_url": draft.pull_request_url,
         "url": draft.main_url if draft.state == DraftState.MERGED else draft.draft_url,
     }
-    record(
-        actor=actor,
-        environment=draft.environment,
-        action=action,
-        target_type="case",
-        target_id=str(case_id),
-        payload=payload,
-    )
+    record_on_case(actor, draft.case, action, payload)

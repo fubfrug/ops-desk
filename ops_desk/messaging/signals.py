@@ -12,6 +12,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 
 from ops_desk import jobs
+from ops_desk.audit.log import CASE_TARGET
 from ops_desk.audit.models import AuditEntry
 from ops_desk.messaging import configured
 from ops_desk.messaging.case_event_text import UNPOSTED_ACTIONS
@@ -33,7 +34,7 @@ def written_from_chat() -> Iterator[None]:
 
 def queue_case_event(sender: type, instance: AuditEntry, created: bool, **kwargs: object) -> None:
     """The `post_save` receiver for audit entries. The job runs only if the entry commits."""
-    if not created or instance.target_type != "case" or _from_chat.get():
+    if not created or instance.target_type != CASE_TARGET or _from_chat.get():
         return
     if instance.action in UNPOSTED_ACTIONS:
         return

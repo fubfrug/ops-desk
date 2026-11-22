@@ -19,7 +19,7 @@ from asgiref.sync import sync_to_async
 from django.db import transaction
 
 from ops_desk import clock
-from ops_desk.audit.log import record
+from ops_desk.audit.log import record_on_case
 from ops_desk.cases.models import Case
 from ops_desk.evidence.models import AWAITING_REPLY, ToolCallRecord, ToolCallStatus
 from ops_desk.runbooks.drafts import OPEN_RUNBOOK_PR_TOOL, record_opened_draft
@@ -61,7 +61,7 @@ def start_tool_call(
             actor_id=identity.actor_id,
         )
         payload = {"tool_call_id": tool_call.pk, "tool": tool, "arguments": arguments}
-        audit_on_case(identity, case, "case.tool_call", payload)
+        record_on_case(identity, case, "case.tool_call", payload)
     return tool_call
 
 
@@ -110,7 +110,7 @@ def finish_tool_call(
             "output": output,
             "late": late,
         }
-        audit_on_case(identity, tool_call.case, "case.tool_result", payload)
+        record_on_case(identity, tool_call.case, "case.tool_result", payload)
         if tool_call.tool == OPEN_RUNBOOK_PR_TOOL and status == ToolCallStatus.COMPLETED:
             record_opened_draft(identity, tool_call.case, output)
     return tool_call
@@ -131,14 +131,3 @@ def record_late_reply(runner: Runner, reply: ToolReply) -> bool:
     status, output = status_and_text(reply)
     finish_tool_call(tool_call, RunnerIdentity(runner), status, output, late=True)
     return True
-
-
-def audit_on_case(identity: Identity, case: Case, action: str, payload: dict[str, object]) -> None:
-    record(
-        actor=identity,
-        environment=case.environment,
-        action=action,
-        target_type="case",
-        target_id=str(case.pk),
-        payload=payload,
-    )

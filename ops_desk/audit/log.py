@@ -2,12 +2,21 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from django.db.models import QuerySet
 
 from ops_desk.audit.models import AuditEntry
 from ops_desk.tenancy.identity import Actor, ActorType, Identity
 from ops_desk.tenancy.models import Environment
 from ops_desk.tenancy.scoping import environment_in_scope, scoped
+
+if TYPE_CHECKING:
+    from ops_desk.cases.models import Case
+
+# Case events are audit entries with this target type and the case's primary key as the target
+# ID. The timeline and the chat topic find case events by this pair.
+CASE_TARGET = "case"
 
 
 class MissingActorError(ValueError):
@@ -40,6 +49,18 @@ def record(
         action=action,
         target_type=target_type,
         target_id=target_id,
+        payload=payload,
+    )
+
+
+def record_on_case(actor: Actor, case: Case, action: str, payload: dict[str, object]) -> AuditEntry:
+    """Append one audit entry about `case`, in the case's environment. See `record`."""
+    return record(
+        actor=actor,
+        environment=case.environment,
+        action=action,
+        target_type=CASE_TARGET,
+        target_id=str(case.pk),
         payload=payload,
     )
 
