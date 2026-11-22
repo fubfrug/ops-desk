@@ -42,11 +42,15 @@ class ApproveScopeRefusedError(ValueError):
 
 
 class SessionState(models.TextChoices):
-    """`running` until the session ends. Only a running session's token works."""
+    """`running` until the session ends. Only a running session's token works.
+
+    `stopped` means the core stopped the session because it went over its budget.
+    """
 
     RUNNING = "running"
     FINISHED = "finished"
     FAILED = "failed"
+    STOPPED = "stopped"
 
 
 def token_hash(token: str) -> str:
@@ -64,6 +68,8 @@ class AgentSession(models.Model):
         "tenancy.Environment", on_delete=models.PROTECT, related_name="agent_sessions"
     )
     case = models.ForeignKey("cases.Case", on_delete=models.PROTECT, related_name="agent_sessions")
+    # Every case the session triages: its own `case`, plus the rest of a storm group.
+    covered_cases = models.ManyToManyField("cases.Case", related_name="covering_sessions")
     token_hash = models.CharField(max_length=64, unique=True)
     scopes = models.JSONField()
     model = models.CharField(max_length=100)

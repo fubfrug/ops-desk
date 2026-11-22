@@ -67,7 +67,7 @@ def render_case(
 ) -> HttpResponse:
     identity = UserIdentity(request.user)
     can_change = may_work_case(identity, case)
-    sessions = list(case.agent_sessions.all())
+    sessions = list(case.covering_sessions.all())
     context = {
         "case": case,
         "timeline": timeline_for(case, identity),

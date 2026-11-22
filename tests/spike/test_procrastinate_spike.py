@@ -91,7 +91,7 @@ def test_stalled_job_unsafe_to_retry_is_marked_failed(start_worker: StartWorker)
 
     async_to_sync(jobs.recover_stalled_jobs)(
         seconds_since_heartbeat=STALL_THRESHOLD_SECONDS,
-        never_retry=frozenset({jobs.sleep_for_spike.name}),
+        policy={jobs.sleep_for_spike.name: jobs.StalledJobPolicy.NEVER_RETRY},
     )
 
     assert job_status(job_id) == Status.FAILED

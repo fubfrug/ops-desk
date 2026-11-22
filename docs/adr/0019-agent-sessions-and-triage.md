@@ -85,7 +85,7 @@ The agent reads the runbook through the evidence tools.
   and the worker needs `OPS_DESK_CORE_URL` and `ANTHROPIC_API_KEY`. Without the binary,
   every triage records a failed session.
 - The job blocks a worker slot for the whole session. Ticket #12 adds the concurrency limit,
-  the budget overrun that calls `stop()`, and storm grouping around `run_session`.
+  the budget overrun that calls `stop()`, and storm grouping ([ADR 0021](0021-triage-guards-and-housekeeping.md)).
 - A model that ignores the output format still produces a triage result, with a `problem`.
 
 ## Alternatives considered

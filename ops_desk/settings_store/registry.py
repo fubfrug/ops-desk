@@ -128,7 +128,7 @@ SETTING_DEFINITIONS = [
         "transcript_retention_days",
         SettingType.INT,
         365,
-        "Days to keep agent transcripts before the purge job deletes them.",
+        "Days to keep agent transcripts before the purge job empties them.",
         minimum=1,
     ),
 ]

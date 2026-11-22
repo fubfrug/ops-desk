@@ -68,7 +68,9 @@ def case_detail(request: HttpRequest, case_id: int) -> JsonResponse:
         "earlier_case": case.earlier_case_id,
         "later_cases": [later.pk for later in later_cases(case)],
         "timeline": timeline_for(case, identity),
-        "agent_sessions": [agent_session_as_json(session) for session in case.agent_sessions.all()],
+        "agent_sessions": [
+            agent_session_as_json(session) for session in case.covering_sessions.all()
+        ],
     }
     return JsonResponse(case_as_json(case) | details)
 
