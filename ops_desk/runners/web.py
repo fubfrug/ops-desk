@@ -14,15 +14,17 @@ from ops_desk.runners.access import managed_environment, managed_runner
 from ops_desk.runners.api import runners_in_scope
 from ops_desk.runners.enrollment import IssuedToken, create_enrollment_token
 from ops_desk.runners.lifecycle import revoke_runner
-from ops_desk.tenancy.models import WRITING_ROLES, Environment
+from ops_desk.tenancy.identity import UserIdentity
+from ops_desk.tenancy.models import WRITING_ROLES
+from ops_desk.tenancy.scoping import readable_environments
 
 
 def page_context(request: HttpRequest, issued: IssuedToken | None = None) -> dict[str, object]:
     now = clock.now()
     runners = [(runner, runner.state(now)) for runner in runners_in_scope(request.user)]
-    managed = Environment.objects.filter(
-        roles__user=request.user, roles__role__in=WRITING_ROLES
-    ).order_by("slug")
+    readable = readable_environments(UserIdentity(request.user))
+    managed = readable.filter(roles__user=request.user, roles__role__in=WRITING_ROLES)
+    managed = managed.distinct().order_by("slug")
     return {
         "runners": runners,
         "managed_environments": managed,

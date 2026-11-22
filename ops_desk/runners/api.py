@@ -68,8 +68,8 @@ def runner_as_json(runner: Runner, now: datetime) -> dict[str, object]:
 
 
 def runners_in_scope(user: AbstractBaseUser) -> QuerySet[Runner]:
-    runners = Runner.objects.select_related("environment").order_by("environment__slug", "name")
-    return scoped(runners, UserIdentity(user))
+    runners = scoped(Runner.objects.select_related("environment"), UserIdentity(user))
+    return runners.order_by("environment__slug", "name")
 
 
 @require_GET

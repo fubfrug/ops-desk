@@ -19,12 +19,14 @@ from procrastinate.jobs import Status
 
 from ops_desk.agents.housekeeping import end_lost_sessions, purge_old_transcripts
 from ops_desk.agents.triage import run_triage
-from ops_desk.agents.triage_guards import cases_waiting_for_triage
+from ops_desk.agents.triage_guards import TRIAGE_JOB, cases_waiting_for_triage
 from ops_desk.cases.autoclose import close_expired_cases
 from ops_desk.cases.models import Case, CaseState
+from ops_desk.cases.scoped_reads import case_in_scope, cases_in_scope
 from ops_desk.messaging.delivery import deliver_case_event, notifies_operator
 from ops_desk.messaging.email_fallback import email_case_event
 from ops_desk.messaging.seam import MessengerUnavailableError
+from ops_desk.tenancy.identity import SystemTimer
 
 logger = logging.getLogger(__name__)
 
@@ -120,7 +122,7 @@ def triage_case(case_id: int) -> None:
     When the session ends, its slot is free, so the job queues every case still waiting.
     """
     if run_triage(case_id):
-        queue_waiting_triages(Case.objects.get(pk=case_id).environment_id)
+        queue_waiting_triages(case_in_scope(TRIAGE_JOB, case_id).environment_id)
 
 
 def queue_waiting_triages(environment_id: int) -> None:
@@ -159,6 +161,9 @@ def autoclose_resolved_cases(timestamp: int) -> None:
     logger.info(f"Autoclose closed {closed} resolved cases")
 
 
+TRIAGE_SWEEP = SystemTimer(job="sweep_triage")
+
+
 @app.periodic(cron="* * * * *")
 @app.task(name="sweep_triage", queueing_lock="sweep_triage")
 def sweep_triage(timestamp: int) -> None:
@@ -167,9 +172,8 @@ def sweep_triage(timestamp: int) -> None:
     This backs up the hand-off in `triage_case`, which a crashed job never reaches.
     """
     end_lost_sessions()
-    environment_ids = Case.objects.filter(state=CaseState.OPEN).values_list(
-        "environment_id", flat=True
-    )
+    open_cases = cases_in_scope(TRIAGE_SWEEP).filter(state=CaseState.OPEN)
+    environment_ids = open_cases.values_list("environment_id", flat=True)
     for environment_id in set(environment_ids):
         queue_waiting_triages(environment_id)
 

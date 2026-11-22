@@ -27,13 +27,15 @@ from ops_desk.agents.models import TRIAGE_SCOPES, AgentSession, SessionState
 from ops_desk.agents.runtime import AgentRuntimeError, SessionOutcome, SessionRequest
 from ops_desk.agents.session_budget import SessionEnd, run_within_budget
 from ops_desk.agents.storm import cases_to_cover, storm_prompt_section
-from ops_desk.agents.triage_guards import free_session_slots, lock_session_slots
+from ops_desk.agents.triage_guards import TRIAGE_JOB, free_session_slots, lock_session_slots
 from ops_desk.agents.triage_prompt import triage_prompt
 from ops_desk.agents.triage_result import normalized_result
 from ops_desk.audit.log import CaseAction, record_on_case
 from ops_desk.cases.lifecycle import transition
 from ops_desk.cases.models import Case, CaseState
+from ops_desk.cases.scoped_reads import lock_case
 from ops_desk.settings_store.store import current_value
+from ops_desk.tenancy.scoping import get_in_scope
 
 logger = logging.getLogger(__name__)
 
@@ -61,7 +63,7 @@ def run_triage(case_id: int) -> bool:
 def start_triage(case_id: int) -> StartedTriage | None:
     """Start the session if the case is `open` and a slot is free; otherwise return None."""
     with transaction.atomic():
-        case = Case.objects.select_for_update().select_related("environment").get(pk=case_id)
+        case = lock_case(TRIAGE_JOB, case_id)
         if case.state != CaseState.OPEN:
             logger.info(f"Skipped triage of case {case_id}: it is not open")
             return None
@@ -135,7 +137,7 @@ def finish_triage(session: AgentSession, end: SessionEnd) -> bool:
     outcome = end.outcome
     result = normalized_result(outcome.result, end.failure, end.overrun)
     with transaction.atomic():
-        session = AgentSession.objects.select_for_update().get(pk=session.pk)
+        session = get_in_scope(AgentSession.objects.select_for_update(), TRIAGE_JOB, pk=session.pk)
         if session.state != SessionState.RUNNING:
             logger.info(f"Agent session {session.pk} already ended; leaving it as it is")
             return False

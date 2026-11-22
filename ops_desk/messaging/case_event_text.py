@@ -17,6 +17,7 @@ from ops_desk.audit.log import CaseAction
 from ops_desk.audit.models import AuditEntry
 from ops_desk.cases.models import Case
 from ops_desk.tenancy.identity import ActorType
+from ops_desk.tenancy.scoping import within
 
 RUNBOOK_DRAFT_TEXTS = {
     CaseAction.RUNBOOK_DRAFT_OPENED: "Draft runbook (draft, unreviewed)",
@@ -91,7 +92,7 @@ def actor_label(entry: AuditEntry) -> str:
         if user is not None:
             return user.get_username()
     if entry.actor_type == ActorType.ALERT_SOURCE:
-        source = AlertSource.objects.filter(pk=entry.actor_id).first()
+        source = within(AlertSource.objects.filter(pk=entry.actor_id), entry).first()
         if source is not None:
             return source.name
     return f"{entry.actor_type} {entry.actor_id}"

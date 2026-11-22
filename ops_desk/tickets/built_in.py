@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from ops_desk.tenancy.scoping import within
 from ops_desk.tickets.models import Comment, Ticket
 from ops_desk.tickets.seam import TicketComment, TicketView
 
@@ -12,7 +13,10 @@ if TYPE_CHECKING:
 
 
 class BuiltInTicketStore:
-    """Keeps each case's ticket in the `tickets` tables. Callers own the transaction."""
+    """Keeps each case's ticket in the `tickets` tables. Callers own the transaction.
+
+    Callers pass a case they read through the scoping layer, and reads stay in its environment.
+    """
 
     def mirror(self, case: Case) -> None:
         Ticket.objects.update_or_create(
@@ -36,7 +40,7 @@ class BuiltInTicketStore:
         )
 
     def comments(self, case: Case) -> list[TicketComment]:
-        rows = Comment.objects.filter(case=case)
+        rows = within(Comment.objects.filter(case=case), case)
         return [
             TicketComment(
                 author_type=row.author_type, author_name=row.author_name, body=row.body, at=row.at
@@ -45,7 +49,7 @@ class BuiltInTicketStore:
         ]
 
     def ticket(self, case: Case) -> TicketView | None:
-        row = Ticket.objects.filter(case=case).first()
+        row = within(Ticket.objects.filter(case=case), case).first()
         if row is None:
             return None
         return TicketView(title=row.title, status=row.status, severity=row.severity)

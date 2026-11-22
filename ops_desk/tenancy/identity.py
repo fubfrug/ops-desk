@@ -72,9 +72,11 @@ class UserIdentity:
 
 @dataclass(frozen=True)
 class SystemTimer:
-    """A periodic job acting on its own. `job` names it in audit entries, such as `autoclose`.
+    """A background job acting on its own. `job` names it in audit entries, such as `autoclose`.
 
-    A system timer may read every environment, because its jobs sweep all of them.
+    Periodic jobs and queued jobs (triage, topic posts) both read as a system timer. It may
+    read every environment, because its jobs sweep all of them or act on a record named in
+    the job's arguments.
     """
 
     job: str

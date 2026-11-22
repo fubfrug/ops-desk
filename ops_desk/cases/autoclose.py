@@ -15,7 +15,7 @@ from django.db import transaction
 from ops_desk import clock
 from ops_desk.cases.lifecycle import transition
 from ops_desk.cases.models import Case, CaseState
-from ops_desk.cases.scoped_reads import cases_in_scope
+from ops_desk.cases.scoped_reads import cases_in_scope, lock_case
 from ops_desk.settings_store.store import current_value
 from ops_desk.tenancy.identity import SystemTimer
 
@@ -48,7 +48,7 @@ def close_if_expired(case: Case) -> bool:
     at the same moment either lands first (and the case stays open) or after the close.
     """
     with transaction.atomic():
-        locked = Case.objects.select_for_update().select_related("environment").get(pk=case.pk)
+        locked = lock_case(AUTOCLOSE_TIMER, case.pk)
         if locked.state != CaseState.RESOLVED or inside_window(locked):
             return False
         transition(locked, CaseState.CLOSED, AUTOCLOSE_TIMER)

@@ -61,3 +61,32 @@ leaves the code shape open.
   a plain function keeps the one scoping layer in one file, which is easier to review.
 - **Row-level security in Postgres.** Rejected for v1: it needs the identity passed into each
   database session, and the scoping layer already gives "not found" at one choke point.
+
+## Amendments
+
+### 2026-11-22: background reads and the scoping check
+
+Review found jobs, guards, the ticket store, and the settings store reading
+environment-owned records with `Model.objects` directly. Every such read now goes through
+`ops_desk/tenancy/scoping.py`:
+
+| Reader | Identity it reads as |
+|---|---|
+| A view or API call | The logged-in user (`UserIdentity`) |
+| An agent's MCP call | The agent session |
+| A runner's late reply or merge watch | The runner (`RunnerIdentity`) |
+| A queued or periodic job | A `SystemTimer` named after the job, such as `triage` or `post_case_event` |
+| Code handed an in-scope record, such as the settings store and the ticket store | `within(queryset, record)`, which keeps the read in that record's environment |
+
+- `SystemTimer` now names any background job, not only periodic ones.
+- `ops_desk.cases.scoped_reads.lock_case(identity, case_id)` is the one way to lock a case
+  row. A move by an alert source locks the case as the `alert_ingestion` system timer,
+  because an alert source is an actor, not an identity.
+- The alert source exemption stays: authenticating an alert source and case ingestion read
+  without an identity.
+- `tests/core/test_scoping_layer_use.py` reads the core's source and fails on a new
+  `Model.objects` read of an environment-owned model outside `scoped`, `get_in_scope`, or
+  `within`. Writes, identity code, authentication by token, and the alert source path are
+  on its short exemption list, each with a reason.
+- A read that follows a relation from an in-scope record (`case.later_cases`) is not checked.
+  It cannot leave the record's environment.

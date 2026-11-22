@@ -15,6 +15,7 @@ from ops_desk.runners.connections import open_connections
 from ops_desk.runners.identity import RunnerIdentity
 from ops_desk.runners.models import Runner
 from ops_desk.tenancy.identity import Actor, UserIdentity
+from ops_desk.tenancy.scoping import within
 
 REVOKED_CLOSE_REASON = "runner revoked"
 
@@ -80,4 +81,4 @@ def revoke_runner(user: AbstractBaseUser, runner: Runner) -> None:
 
 
 def is_revoked(runner: Runner) -> bool:
-    return Runner.objects.filter(pk=runner.pk, revoked_at__isnull=False).exists()
+    return within(Runner.objects.filter(pk=runner.pk, revoked_at__isnull=False), runner).exists()

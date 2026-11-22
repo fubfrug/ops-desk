@@ -14,19 +14,23 @@ from ops_desk.runners.connections import (
     open_connections,
 )
 from ops_desk.runners.models import Runner
+from ops_desk.tenancy.identity import Identity
+from ops_desk.tenancy.scoping import scoped
 from runner_protocol.messages import ToolCall, ToolReply
 
 # How long the core waits for a runner's reply. The runner's own backend timeouts are shorter.
 TOOL_CALL_TIMEOUT_SECONDS = 60.0
 
 
-def connected_runner_id(environment_id: int) -> int | None:
+def connected_runner_id(identity: Identity, environment_id: int) -> int | None:
     """A non-revoked runner of the environment with an open connection in this process.
 
     A runner belongs to exactly one environment, so a runner of another environment can never
     be chosen.
     """
-    candidates = Runner.objects.filter(environment_id=environment_id, revoked_at__isnull=True)
+    candidates = scoped(
+        Runner.objects.filter(environment_id=environment_id, revoked_at__isnull=True), identity
+    )
     for runner_id in candidates.order_by("-last_seen_at").values_list("pk", flat=True):
         if open_connections.get(runner_id) is not None:
             return runner_id

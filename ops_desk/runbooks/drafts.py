@@ -16,7 +16,8 @@ from ops_desk import clock
 from ops_desk.audit.log import CaseAction, record_on_case
 from ops_desk.cases.models import Case
 from ops_desk.runbooks.models import DraftState, RunbookDraft
-from ops_desk.tenancy.identity import Actor
+from ops_desk.tenancy.identity import Actor, Identity
+from ops_desk.tenancy.scoping import scoped, within
 
 logger = logging.getLogger(__name__)
 
@@ -92,8 +93,8 @@ def drafts_for(case: Case) -> Q:
 
 def live_draft(case: Case) -> RunbookDraft | None:
     """The newest draft for the case's alert that is open or merged, if any."""
-    live = RunbookDraft.objects.filter(drafts_for(case)).exclude(state=DraftState.CLOSED)
-    return live.first()
+    live = within(RunbookDraft.objects.filter(drafts_for(case)), case)
+    return live.exclude(state=DraftState.CLOSED).first()
 
 
 def runbook_link(case: Case) -> dict[str, object] | None:
@@ -105,7 +106,7 @@ def runbook_link(case: Case) -> dict[str, object] | None:
     """
     if case.runbook_url and not runbook_url_replaced(case):
         return {"url": case.runbook_url, "label": "", "pull_request_url": None}
-    draft = RunbookDraft.objects.filter(drafts_for(case)).first()
+    draft = within(RunbookDraft.objects.filter(drafts_for(case)), case).first()
     if draft is None:
         return None
     url, label = {
@@ -118,21 +119,26 @@ def runbook_link(case: Case) -> dict[str, object] | None:
 
 def runbook_url_replaced(case: Case) -> bool:
     """True if a live draft for the case's alert replaced its `runbook_url` as dead."""
-    live = RunbookDraft.objects.filter(drafts_for(case)).exclude(state=DraftState.CLOSED)
-    return live.filter(replaces_url=case.runbook_url).exists()
+    live = within(RunbookDraft.objects.filter(drafts_for(case)), case)
+    return live.exclude(state=DraftState.CLOSED).filter(replaces_url=case.runbook_url).exists()
 
 
-def open_drafts(environment_id: int) -> list[RunbookDraft]:
-    return list(RunbookDraft.objects.filter(environment=environment_id, state=DraftState.OPEN))
+def open_drafts(identity: Identity) -> list[RunbookDraft]:
+    """The open drafts in the environments `identity` may read, such as a runner's own."""
+    return list(scoped(RunbookDraft.objects.filter(state=DraftState.OPEN), identity))
 
 
-def settle_draft(actor: Actor, draft_id: int, state: str, merged: bool) -> None:
+def settle_draft(identity: Identity, draft_id: int, state: str, merged: bool) -> None:
     """Apply a PR state the runner reported. An open PR, or a draft already settled, is a no-op."""
     if state != "closed":
         return
     with transaction.atomic():
-        locked = RunbookDraft.objects.select_for_update().select_related("case__environment")
-        still_open = locked.filter(state=DraftState.OPEN)
+        still_open = scoped(
+            RunbookDraft.objects.select_for_update()
+            .select_related("case__environment")
+            .filter(state=DraftState.OPEN),
+            identity,
+        )
         draft = still_open.filter(pk=draft_id).first()
         if draft is None:
             return
@@ -140,7 +146,7 @@ def settle_draft(actor: Actor, draft_id: int, state: str, merged: bool) -> None:
         draft.settled_at = clock.now()
         draft.save(update_fields=["state", "settled_at"])
         action = CaseAction.RUNBOOK_DRAFT_MERGED if merged else CaseAction.RUNBOOK_DRAFT_CLOSED
-        audit_draft(actor, draft, action)
+        audit_draft(identity, draft, action)
 
 
 def audit_draft(actor: Actor, draft: RunbookDraft, action: str) -> None:

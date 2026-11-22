@@ -46,7 +46,7 @@ async def watch_runbook_drafts(runner: Runner) -> None:
 
 
 async def poll_runbook_drafts(runner: Runner) -> None:
-    for draft in await database_call(open_drafts)(runner.environment_id):
+    for draft in await database_call(open_drafts)(RunnerIdentity(runner)):
         await check_draft(runner, draft)
 
 

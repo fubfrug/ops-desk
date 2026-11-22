@@ -13,7 +13,8 @@ from django.db import transaction
 from ops_desk import clock
 from ops_desk.audit.log import CaseAction, record_on_case
 from ops_desk.cases.models import Case, CaseState
-from ops_desk.tenancy.identity import Actor, UserIdentity
+from ops_desk.cases.scoped_reads import lock_case
+from ops_desk.tenancy.identity import Actor, Identity, SystemTimer, UserIdentity
 from ops_desk.tickets.configured import ticket_store
 from ops_desk.tickets.seam import TicketComment
 
@@ -48,7 +49,7 @@ def transition(case: Case, to_state: CaseState, actor: Actor) -> Case:
         TransitionRefusedError: the table does not allow the move.
     """
     with transaction.atomic():
-        locked = Case.objects.select_for_update().select_related("environment").get(pk=case.pk)
+        locked = lock_case(identity_for_lock(actor), case.pk)
         from_state = CaseState(locked.state)
         if to_state not in TRANSITIONS[from_state]:
             raise TransitionRefusedError(from_state, to_state)
@@ -60,6 +61,18 @@ def transition(case: Case, to_state: CaseState, actor: Actor) -> Case:
         record_on_case(actor, locked, CaseAction.TRANSITION, payload)
         ticket_store().mirror(locked)
     return locked
+
+
+# An alert source is an actor but not a scoping identity (ADR 0008). It moves only the case
+# that ingestion found in its own environment, so its moves lock that case as this job.
+ALERT_INGESTION = SystemTimer(job="alert_ingestion")
+
+
+def identity_for_lock(actor: Actor) -> Identity:
+    """The identity that locks the case for `actor`'s move through the scoping layer."""
+    if hasattr(actor, "readable_environments"):
+        return actor
+    return ALERT_INGESTION
 
 
 def add_comment(case: Case, author: Actor, body: str) -> None:

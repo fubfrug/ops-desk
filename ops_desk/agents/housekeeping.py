@@ -20,10 +20,12 @@ from ops_desk.audit.log import record
 from ops_desk.settings_store.store import current_value
 from ops_desk.tenancy.identity import SystemTimer
 from ops_desk.tenancy.models import Environment
+from ops_desk.tenancy.scoping import readable_environments, scoped
 
 logger = logging.getLogger(__name__)
 
 TRANSCRIPT_PURGE_TIMER = SystemTimer(job="transcript_purge")
+LOST_SESSION_SWEEP = SystemTimer(job="lost_session_sweep")
 
 # How long past `expires_at` a running session may stay before the sweep calls it lost. The
 # budget check stops a live session at its time budget, which is when `expires_at` falls, so
@@ -39,14 +41,18 @@ def purge_old_transcripts() -> int:
     Only the transcript goes. The session row, its result, the case, and the audit log stay
     (spec, Retention). Returns how many transcripts it emptied.
     """
-    return sum(purge_environment_transcripts(env) for env in Environment.objects.all())
+    environments = readable_environments(TRANSCRIPT_PURGE_TIMER)
+    return sum(purge_environment_transcripts(environment) for environment in environments)
 
 
 def purge_environment_transcripts(environment: Environment) -> int:
     days = current_value(environment, "transcript_retention_days")
-    expired = AgentSession.objects.filter(
-        environment=environment, ended_at__lt=clock.now() - timedelta(days=days)
-    ).exclude(transcript="")
+    expired = scoped(
+        AgentSession.objects.filter(
+            environment=environment, ended_at__lt=clock.now() - timedelta(days=days)
+        ).exclude(transcript=""),
+        TRANSCRIPT_PURGE_TIMER,
+    )
     with transaction.atomic():
         session_ids = list(expired.values_list("pk", flat=True))
         if not session_ids:
@@ -69,8 +75,11 @@ def end_lost_sessions() -> int:
 
     Returns how many sessions it ended.
     """
-    lost = AgentSession.objects.filter(
-        state=SessionState.RUNNING, expires_at__lt=clock.now() - LOST_SESSION_GRACE
+    lost = scoped(
+        AgentSession.objects.filter(
+            state=SessionState.RUNNING, expires_at__lt=clock.now() - LOST_SESSION_GRACE
+        ),
+        LOST_SESSION_SWEEP,
     )
     ended = 0
     for session in lost.select_related("environment"):

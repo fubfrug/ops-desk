@@ -14,7 +14,12 @@ from ops_desk.agents.models import AgentSession, SessionState
 from ops_desk.cases.models import Case, CaseState
 from ops_desk.database_locks import hold_transaction_lock
 from ops_desk.settings_store.store import current_value
+from ops_desk.tenancy.identity import SystemTimer
 from ops_desk.tenancy.models import Environment
+from ops_desk.tenancy.scoping import scoped
+
+# Triage runs as a queued job, so it reads cases and sessions as this system identity.
+TRIAGE_JOB = SystemTimer(job="triage")
 
 
 def lock_session_slots(environment: Environment) -> None:
@@ -33,12 +38,17 @@ def free_session_slots(environment: Environment) -> int:
     no longer works, so it holds no slot.
     """
     limit = current_value(environment, "max_concurrent_agent_sessions")
-    running = AgentSession.objects.filter(
-        environment=environment, state=SessionState.RUNNING, expires_at__gt=clock.now()
+    running = scoped(
+        AgentSession.objects.filter(
+            environment=environment, state=SessionState.RUNNING, expires_at__gt=clock.now()
+        ),
+        TRIAGE_JOB,
     )
     return max(limit - running.count(), 0)
 
 
 def cases_waiting_for_triage(environment_id: int) -> QuerySet[Case]:
     """Cases still `open` in the environment: each needs a triage that has not started."""
-    return Case.objects.filter(environment_id=environment_id, state=CaseState.OPEN)
+    return scoped(
+        Case.objects.filter(environment_id=environment_id, state=CaseState.OPEN), TRIAGE_JOB
+    )

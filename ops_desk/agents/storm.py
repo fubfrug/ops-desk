@@ -12,16 +12,19 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 from ops_desk import clock
+from ops_desk.agents.triage_guards import TRIAGE_JOB
 from ops_desk.cases.models import Case, CaseState
 from ops_desk.settings_store.store import current_value
 from ops_desk.tenancy.models import Environment
+from ops_desk.tenancy.scoping import scoped
 
 
 def storm_under_way(environment: Environment, at: datetime) -> bool:
     """True if more than the threshold of cases opened in the window that ends at `at`."""
     window = timedelta(seconds=current_value(environment, "storm_window_seconds"))
-    opened = Case.objects.filter(
-        environment=environment, opened_at__gt=at - window, opened_at__lte=at
+    opened = scoped(
+        Case.objects.filter(environment=environment, opened_at__gt=at - window, opened_at__lte=at),
+        TRIAGE_JOB,
     )
     return opened.count() > current_value(environment, "storm_case_threshold")
 
@@ -34,8 +37,9 @@ def cases_to_cover(case: Case) -> list[Case]:
     """
     if not in_storm(case):
         return [case]
-    waiting = Case.objects.select_for_update().filter(
-        environment=case.environment, state=CaseState.OPEN
+    waiting = scoped(
+        Case.objects.select_for_update().filter(environment=case.environment, state=CaseState.OPEN),
+        TRIAGE_JOB,
     )
     return [case, *waiting.exclude(pk=case.pk).order_by("opened_at", "pk")]
 

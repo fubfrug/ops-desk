@@ -28,6 +28,7 @@ from ops_desk.runners.identity import RunnerIdentity
 from ops_desk.runners.models import Runner
 from ops_desk.runners.tool_calls import connected_runner_id, forward_tool_call
 from ops_desk.tenancy.identity import Identity
+from ops_desk.tenancy.scoping import get_in_scope, scoped
 from runner_protocol.messages import (
     Refusal,
     ToolCall,
@@ -58,7 +59,7 @@ def start_tool_call(
             tool=tool,
             arguments=arguments,
             correlation_id=new_correlation_id(),
-            runner_id=connected_runner_id(case.environment_id),
+            runner_id=connected_runner_id(identity, case.environment_id),
             actor_type=identity.actor_type,
             actor_id=identity.actor_id,
         )
@@ -106,10 +107,10 @@ def finish_tool_call(
     replace a `timed_out` record, but a timeout never replaces a reply.
     """
     with transaction.atomic():
-        tool_call = (
-            ToolCallRecord.objects.select_for_update()
-            .select_related("case__environment")
-            .get(pk=tool_call.pk)
+        tool_call = get_in_scope(
+            ToolCallRecord.objects.select_for_update().select_related("case__environment"),
+            identity,
+            pk=tool_call.pk,
         )
         if tool_call.status not in AWAITING_REPLY:
             return tool_call
@@ -137,8 +138,11 @@ def record_late_reply(runner: Runner, reply: ToolReply) -> bool:
     Only a record that this runner was asked for and that still awaits a reply (`pending`, or
     `timed_out`) takes it, so a runner cannot overwrite a finished call or another runner's.
     """
-    awaiting = ToolCallRecord.objects.select_related("case__environment").filter(
-        runner=runner, correlation_id=reply.correlation_id, status__in=AWAITING_REPLY
+    awaiting = scoped(
+        ToolCallRecord.objects.select_related("case__environment").filter(
+            runner=runner, correlation_id=reply.correlation_id, status__in=AWAITING_REPLY
+        ),
+        RunnerIdentity(runner),
     )
     tool_call = awaiting.first()
     if tool_call is None:

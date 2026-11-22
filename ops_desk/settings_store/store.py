@@ -15,6 +15,7 @@ from ops_desk.settings_store.pins import active_pins
 from ops_desk.settings_store.registry import REGISTRY, SETTING_DEFINITIONS, SettingDefinition
 from ops_desk.tenancy.identity import UserIdentity
 from ops_desk.tenancy.models import Environment, may_write
+from ops_desk.tenancy.scoping import within
 
 
 class UnknownSettingError(LookupError):
@@ -47,8 +48,11 @@ class EffectiveSetting:
 
 
 def settings_for(environment: Environment) -> list[EffectiveSetting]:
-    """Every known setting for `environment`, in registry order."""
-    stored = dict(SettingValue.objects.filter(environment=environment).values_list("key", "value"))
+    """Every known setting for `environment`, in registry order.
+
+    The caller read `environment` through the scoping layer, so `within` keeps the read there.
+    """
+    stored = dict(within(SettingValue.objects.all(), environment).values_list("key", "value"))
     return [effective(environment, definition, stored) for definition in SETTING_DEFINITIONS]
 
 
@@ -60,7 +64,7 @@ def setting_for(environment: Environment, key: str) -> EffectiveSetting:
     """
     definition = definition_for(key)
     stored = dict(
-        SettingValue.objects.filter(environment=environment, key=key).values_list("key", "value")
+        within(SettingValue.objects.filter(key=key), environment).values_list("key", "value")
     )
     return effective(environment, definition, stored)
 

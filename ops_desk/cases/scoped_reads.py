@@ -23,6 +23,16 @@ def later_cases(case: Case) -> QuerySet[Case]:
     return case.later_cases.order_by("opened_at", "id")
 
 
+def lock_case(identity: Identity, case_id: int) -> Case:
+    """Return the case with its row locked for update, or raise `Http404`.
+
+    Call inside a transaction. The lock lasts until the transaction ends.
+    """
+    return get_in_scope(
+        Case.objects.select_for_update().select_related("environment"), identity, pk=case_id
+    )
+
+
 def case_in_scope(identity: Identity, case_id: int) -> Case:
     """Return the case, or raise `Http404` if it is missing or out of scope."""
     return get_in_scope(Case.objects.select_related("environment"), identity, pk=case_id)
