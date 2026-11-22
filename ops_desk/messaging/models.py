@@ -71,3 +71,21 @@ class LinkCode(models.Model):
 
     def __str__(self) -> str:
         return f"link code for user {self.user_id}, expires {self.expires_at:%Y-%m-%d %H:%M}"
+
+
+class ChatConnection(models.Model):
+    """Whether the core last reached a chat app. One row per provider; not environment-owned.
+
+    The bot process and the job worker update it on every poll and every post, so the core
+    process can export it as a metric (ADR 0016). `last_connected_at` is empty until the
+    first success.
+    """
+
+    provider = models.CharField(max_length=50, unique=True)
+    connected = models.BooleanField()
+    checked_at = models.DateTimeField()
+    last_connected_at = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self) -> str:
+        state = "connected" if self.connected else "disconnected"
+        return f"{self.provider} {state} at {self.checked_at:%Y-%m-%d %H:%M}"

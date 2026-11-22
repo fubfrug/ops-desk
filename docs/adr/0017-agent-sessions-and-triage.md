@@ -1,4 +1,4 @@
-# ADR 0016: Agent sessions, session tokens, and the triage job
+# ADR 0017: Agent sessions, session tokens, and the triage job
 
 > **Critical invariant:** an agent session token never carries approve scope. The scope set
 > has no approve member, `AgentSession.start` refuses it, and a database check constraint

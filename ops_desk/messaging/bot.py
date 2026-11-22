@@ -11,6 +11,7 @@ import time
 
 from django.db import close_old_connections
 
+from ops_desk.messaging.connection_state import record_connected, record_disconnected
 from ops_desk.messaging.inbound import handle
 from ops_desk.messaging.seam import Messenger, MessengerUnavailableError
 
@@ -27,7 +28,12 @@ def poll_once(messenger: Messenger) -> int:
     Raises:
         MessengerUnavailableError: the chat app could not be reached.
     """
-    messages = messenger.receive()
+    try:
+        messages = messenger.receive()
+    except MessengerUnavailableError:
+        record_disconnected(messenger.provider)
+        raise
+    record_connected(messenger.provider)
     for message in messages:
         # One message must not stop the bot for everyone, so any error is logged with its
         # traceback and the loop moves on to the next message.

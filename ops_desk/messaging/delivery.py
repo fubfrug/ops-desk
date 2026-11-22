@@ -13,8 +13,9 @@ from ops_desk.audit.models import AuditEntry
 from ops_desk.cases.models import Case
 from ops_desk.messaging import configured
 from ops_desk.messaging.case_event_text import event_text, topic_title
+from ops_desk.messaging.connection_state import record_connected, record_disconnected
 from ops_desk.messaging.models import CaseTopic
-from ops_desk.messaging.seam import Messenger
+from ops_desk.messaging.seam import Messenger, MessengerUnavailableError
 
 logger = logging.getLogger(__name__)
 
@@ -34,8 +35,13 @@ def deliver_case_event(audit_entry_id: int) -> None:
         return
     entry = AuditEntry.objects.get(pk=audit_entry_id)
     case = Case.objects.select_related("environment").get(pk=int(entry.target_id))
-    conversation = topic_for(case, messenger)
-    messenger.post(conversation, event_text(entry, case), notify=rings_operator(entry, case))
+    try:
+        conversation = topic_for(case, messenger)
+        messenger.post(conversation, event_text(entry, case), notify=rings_operator(entry, case))
+    except MessengerUnavailableError:
+        record_disconnected(messenger.provider)
+        raise
+    record_connected(messenger.provider)
 
 
 def topic_for(case: Case, messenger: Messenger) -> str:
@@ -51,6 +57,13 @@ def topic_for(case: Case, messenger: Messenger) -> str:
         conversation=conversation,
     )
     return conversation
+
+
+def notifies_operator(audit_entry_id: int) -> bool:
+    """Whether the event would ring the operator's phone. Such events need the email fallback."""
+    entry = AuditEntry.objects.get(pk=audit_entry_id)
+    case = Case.objects.get(pk=int(entry.target_id))
+    return rings_operator(entry, case)
 
 
 def rings_operator(entry: AuditEntry, case: Case) -> bool:

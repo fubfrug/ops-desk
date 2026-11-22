@@ -10,7 +10,9 @@ from asgiref.sync import async_to_sync
 from django.contrib.auth.models import User
 from django.db import connection
 from fake_clock import FakeClock
+from metrics_scrape import TEST_METRICS_TOKEN
 from procrastinate.contrib.django import app
+from pytest_django.fixtures import Settings
 from scripted_agent import ScriptedAgentRuntime
 
 from ops_desk.agents import configured as configured_agents
@@ -111,3 +113,10 @@ def staging_source_token(staging: Environment) -> str:
     """The bearer token of an alert source that belongs to `staging`."""
     _source, token = AlertSource.issue(environment=staging, name="staging alertmanager")
     return token
+
+
+@pytest.fixture
+def metrics_token(settings: Settings) -> str:
+    """Turn the metrics endpoint on with a known bearer token."""
+    settings.METRICS_TOKEN = TEST_METRICS_TOKEN
+    return TEST_METRICS_TOKEN

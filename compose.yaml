@@ -15,6 +15,16 @@ x-telegram-env: &telegram-env
   TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
   TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
 
+# The email fallback stays off unless FALLBACK_EMAIL_TO is set. Never write the password here.
+x-email-env: &email-env
+  EMAIL_HOST: ${EMAIL_HOST:-localhost}
+  EMAIL_PORT: ${EMAIL_PORT:-587}
+  EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+  EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+  EMAIL_USE_TLS: ${EMAIL_USE_TLS:-true}
+  DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-ops-desk@localhost}
+  FALLBACK_EMAIL_TO: ${FALLBACK_EMAIL_TO:-}
+
 services:
   db:
     image: postgres:18
@@ -41,6 +51,8 @@ services:
       <<: [*database-env, *telegram-env]
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-development-only-not-a-secret}
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,core}
+      # `/metrics/` stays off unless this is set.
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
     ports:
       - "127.0.0.1:${OPS_DESK_HTTP_PORT:-8080}:8000"
     depends_on:
@@ -64,9 +76,9 @@ services:
       dockerfile: docker/core.Dockerfile
     command: ["python", "manage.py", "procrastinate", "worker"]
     environment:
-      <<: [*database-env, *telegram-env]
+      <<: [*database-env, *telegram-env, *email-env]
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-development-only-not-a-secret}
-      # Triage sessions (ADR 0016) reach the core's MCP endpoint here. The API key comes from
+      # Triage sessions (ADR 0017) reach the core's MCP endpoint here. The API key comes from
       # your shell. With none set, triage records a failed session and hands the case on.
       OPS_DESK_CORE_URL: http://core:8000
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
