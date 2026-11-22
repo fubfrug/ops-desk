@@ -1,6 +1,7 @@
 """The systems the runner's evidence tools read from, behind small interfaces tests can fake.
 
-Only Prometheus exists so far. `HttpPrometheus` talks to a real server with the standard
+Prometheus lives here. SSH and Forgejo live in `runner.ssh_backend` and
+`runner.forgejo_backend`. `HttpPrometheus` talks to a real server with the standard
 library, so the runner image needs no extra dependency.
 """
 

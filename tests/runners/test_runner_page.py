@@ -42,6 +42,22 @@ def test_page_shows_a_connected_runner_online_with_its_versions(
     assert "runner 0.1.0" in page
 
 
+def test_page_shows_a_disconnected_runner_offline(
+    staging_runner: RunnerCredentials, core_link: Callable, client: Client, staging_user: User
+) -> None:
+    client.force_login(staging_user)
+
+    async def scenario() -> str:
+        async with core_link() as link:
+            await handshake(link.runner_end, staging_runner)
+        response = await sync_to_async(client.get)("/runners/")
+        return response.content.decode()
+
+    page = async_to_sync(scenario)()
+
+    assert "<td>offline</td>" in page
+
+
 def test_page_hides_runners_from_other_environments(
     client: Client,
     staging: Environment,

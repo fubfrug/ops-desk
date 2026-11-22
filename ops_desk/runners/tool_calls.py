@@ -8,7 +8,12 @@ from __future__ import annotations
 
 import asyncio
 
-from ops_desk.runners.connections import RunnerUnavailableError, ToolReply, open_connections
+from ops_desk.runners.connections import (
+    RunnerTimeoutError,
+    RunnerUnavailableError,
+    ToolReply,
+    open_connections,
+)
 from ops_desk.runners.models import Runner
 from runner_protocol.messages import ToolCall
 
@@ -30,7 +35,7 @@ def connected_runner_id(environment_id: int) -> int | None:
 
 
 async def forward_tool_call(
-    runner_id: int, call: ToolCall, timeout: float = TOOL_CALL_TIMEOUT_SECONDS
+    runner_id: int, call: ToolCall, timeout: float | None = None
 ) -> ToolReply:
     """Send `call` to the runner and return its reply: a result, an error, or a refusal.
 
@@ -38,8 +43,10 @@ async def forward_tool_call(
     they differ, the call runs on the connection's loop.
 
     Raises:
-        RunnerUnavailableError: the runner is not connected, closed, or did not answer in time.
+        RunnerUnavailableError: the runner is not connected, or the call could not be sent.
+        RunnerTimeoutError: no reply in time. The runner may still deliver it later.
     """
+    timeout = timeout or TOOL_CALL_TIMEOUT_SECONDS
     connection = open_connections.get(runner_id)
     if connection is None:
         raise RunnerUnavailableError(f"runner {runner_id} is not connected")
@@ -50,4 +57,4 @@ async def forward_tool_call(
         return await asyncio.wrap_future(running)
     except TimeoutError as error:
         message = f"runner {runner_id} did not answer within {timeout:.0f} seconds"
-        raise RunnerUnavailableError(message) from error
+        raise RunnerTimeoutError(message) from error

@@ -37,15 +37,23 @@ docker compose run --rm runner python -m runner enroll \
 ### Give the runner a policy and credentials
 
 The runner refuses every tool call until it has a policy file. See
-[ADR 0014](docs/adr/0014-evidence-tool-calls-and-the-runner-policy-file.md) for the format.
+[ADR 0014](docs/adr/0014-evidence-tool-calls-and-the-runner-policy-file.md) for the format and
+[ADR 0016](docs/adr/0016-read-only-ssh-and-forgejo-tools.md) for the SSH and Forgejo entries.
 
 1. Write `policy.toml` in the runner home (`/var/lib/ops-desk-runner`):
 
 ```toml
-allowed_tools = ["promql"]
+allowed_tools = ["promql", "ssh", "forgejo_read"]
 
 [credentials.prometheus]
 endpoints = ["http://prometheus:9090"]
+
+# SSH is limited by host name, not endpoint.
+[credentials.ssh]
+hosts = ["web-1.floorwatch.internal"]
+
+[credentials.forgejo]
+endpoints = ["https://git.floorwatch.internal"]
 ```
 
 2. Write `held_credentials.toml` in the runner home, readable only by the runner:
@@ -54,6 +62,17 @@ endpoints = ["http://prometheus:9090"]
 [prometheus]
 endpoint = "http://prometheus:9090"
 bearer_token = "<token>"
+
+# For SSH, `endpoint` is the login user. The key's public half sits behind a ForceCommand.
+[ssh]
+endpoint = "ops-desk-ro"
+private_key = """<OpenSSH private key>"""
+known_hosts = """<known_hosts lines for each allowed host>"""
+
+# A Forgejo token with only the read:repository scope.
+[forgejo]
+endpoint = "https://git.floorwatch.internal"
+token = "<token>"
 ```
 
 3. Restart the runner: `docker compose restart runner`.
@@ -94,3 +113,5 @@ CI runs the same four checks on every push and pull request.
 | [0007](docs/adr/0007-repo-layout-and-runner-language.md) | One repo, two top-level packages, runner in Python |
 | [0011](docs/adr/0011-runner-websocket-in-the-core-asgi-app.md) | The runner WebSocket lives in the core's ASGI app, without Django Channels |
 | [0014](docs/adr/0014-evidence-tool-calls-and-the-runner-policy-file.md) | Evidence tool calls go through a case-scoped MCP endpoint to the runner's policy file |
+| [0015](docs/adr/0015-pause-on-disconnect-and-late-tool-replies.md) | The runner holds replies across a dropped link, and late replies land on their record |
+| [0016](docs/adr/0016-read-only-ssh-and-forgejo-tools.md) | Read-only SSH through a ForceCommand key, and Forgejo read through the contents API |

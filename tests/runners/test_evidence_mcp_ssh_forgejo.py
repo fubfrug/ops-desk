@@ -98,7 +98,9 @@ def test_real_runner_refuses_a_host_outside_its_policy_and_the_case_shows_it(
     (tmp_path / "policy.toml").write_text(
         'allowed_tools = ["ssh"]\n[credentials.ssh]\nhosts = ["web-1"]\n'
     )
-    (tmp_path / "held.toml").write_text('[ssh]\nendpoint = "ops-desk-ro"\nprivate_key = "k"\n')
+    (tmp_path / "held.toml").write_text(
+        '[ssh]\nendpoint = "ops-desk-ro"\nprivate_key = "test-key-9c1e"\n'
+    )
     toolbox = load_toolbox(tmp_path / "policy.toml", tmp_path / "held.toml", ssh=RefusingSsh())
     body = tool_call_request("ssh", host="db-1", command="uptime")
 

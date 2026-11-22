@@ -16,7 +16,8 @@ from functools import wraps
 from asgiref.sync import sync_to_async
 from django.db import close_old_connections, connection
 
-from ops_desk.runners.connections import RunnerConnection, open_connections
+from ops_desk.evidence.tool_runs import record_late_reply
+from ops_desk.runners.connections import RunnerConnection, ToolReply, open_connections
 from ops_desk.runners.lifecycle import (
     is_revoked,
     record_connect,
@@ -142,8 +143,8 @@ async def serve_admitted(
         await transport.send(encode(welcome))
         close_reason = await answer_until_closed(connection, runner)
     finally:
+        # Calls in flight keep waiting: the runner delivers held replies when it reconnects.
         open_connections.remove(runner.pk, connection)
-        connection.fail_pending(close_reason)
         await database_call(record_disconnect)(runner, close_reason)
 
 
@@ -173,11 +174,20 @@ async def answer(connection: RunnerConnection, runner: Runner, text: str) -> Non
         await database_call(record_heartbeat)(runner)
         await send_quietly(transport, Heartbeat(correlation_id=message.correlation_id))
         return
-    if isinstance(message, ToolResult | ToolError | Refusal) and connection.settle(message):
+    if isinstance(message, ToolResult | ToolError | Refusal) and await settle(
+        connection, runner, message
+    ):
         return
     logger.info(f"Runner {runner.pk} sent unexpected {message.TYPE}; refusing it")
     reason = f"unexpected {message.TYPE}"
     await send_quietly(transport, Refusal(reason, correlation_id=message.correlation_id))
+
+
+async def settle(connection: RunnerConnection, runner: Runner, reply: ToolReply) -> bool:
+    """Hand the reply to the call waiting for it, or record it late. False if neither fits."""
+    if connection.settle(reply):
+        return True
+    return await database_call(record_late_reply)(runner, reply)
 
 
 async def refuse(transport: Transport, correlation_id: str, reason: str) -> None:

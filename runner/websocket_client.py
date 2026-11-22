@@ -2,7 +2,8 @@
 
 The runner always dials out to the core; the core never connects in (ADR 0004). A dropped
 link is retried with backoff. A refused hello (revoked, or an unsupported protocol version)
-is final: retrying cannot help, so `run_forever` raises it.
+is final: retrying cannot help, so `run_forever` raises it. While the link is down the runner
+pauses: steps in flight finish and hold their replies, and no new step starts.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from websockets.asyncio.client import ClientConnection
 from websockets.exceptions import ConnectionClosed, InvalidHandshake
 
 from runner.credentials import RunnerCredentials
+from runner.outbox import Outbox
 from runner.session import run_session
 from runner.toolbox import Toolbox
 from runner_protocol.endpoints import CONNECT_PATH
@@ -64,23 +66,30 @@ def websocket_url(core_url: str) -> str:
     return f"{websocket_scheme}://{rest}{CONNECT_PATH}"
 
 
-async def connect_once(credentials: RunnerCredentials, toolbox: Toolbox | None) -> None:
+async def connect_once(
+    credentials: RunnerCredentials, toolbox: Toolbox | None, outbox: Outbox
+) -> None:
     """Connect and run one session until the link drops."""
     async with websockets.connect(websocket_url(credentials.core_url)) as connection:
-        await run_session(WebSocketTransport(connection), credentials, toolbox=toolbox)
+        transport = WebSocketTransport(connection)
+        await run_session(transport, credentials, toolbox=toolbox, outbox=outbox)
 
 
 async def run_forever(credentials: RunnerCredentials, toolbox: Toolbox | None = None) -> None:
     """Stay connected, reconnecting with backoff.
 
+    One outbox serves every connection, so a step that outlives its link delivers its reply
+    on the next one (pause on disconnect, ADR 0004).
+
     Raises:
         HandshakeRefusedError: the core refused this runner. Stop and tell the operator.
     """
     delay = FIRST_RETRY_SECONDS
+    outbox = Outbox()
     while True:
         started = time.monotonic()
         try:
-            await connect_once(credentials, toolbox)
+            await connect_once(credentials, toolbox, outbox)
         except (OSError, TransportClosedError, InvalidHandshake, ProtocolError) as error:
             logger.warning(f"Link to the core at {credentials.core_url} lost: {error}")
         if time.monotonic() - started > LONGEST_RETRY_SECONDS:
