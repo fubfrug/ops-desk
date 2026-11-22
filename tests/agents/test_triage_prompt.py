@@ -66,6 +66,21 @@ def test_a_case_without_a_runbook_says_so_in_the_prompt(
     assert "open_runbook_pr" in request.prompt
 
 
+def test_the_prompt_asks_for_a_draft_when_the_runbook_link_is_dead(
+    client: Client,
+    staging_source_token: str,
+    agent_runtime: ScriptedAgentRuntime,
+    run_jobs: Callable[[], None],
+) -> None:
+    body = webhook_body(alert(runbook_url=RUNBOOK))
+    post_webhook(client, body, staging_source_token)
+
+    run_jobs()
+
+    [request] = agent_runtime.requests
+    assert "If you cannot read the runbook" in request.prompt
+
+
 def test_a_later_case_of_the_same_alert_is_told_about_the_open_draft(
     client: Client,
     staging_source_token: str,

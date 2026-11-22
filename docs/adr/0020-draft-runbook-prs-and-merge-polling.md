@@ -93,3 +93,20 @@ polling, or a Forgejo webhook through the runner.
   own key, not the deployment's agent signing key.
 - **Read PR state with the `[forgejo_pr]` token.** Rejected: reads use the read token, so the
   write token is used for one thing only.
+
+## Amendments
+
+### 2026-11-22: a draft can replace a dead runbook link
+
+Issue #13 covers a dead `runbook_url` link as well as a missing one. The triage prompt now
+tells the agent to open a draft when it cannot read the annotated runbook. Opening the draft
+is the agent's report that the link is dead: the agent opens a draft only when the runbook
+is missing or dead, so no separate "dead link" tool exists.
+
+- `RunbookDraft.replaces_url` stores the case's `runbook_url` when the draft opens, and the
+  `case.runbook_draft_opened` audit entry carries it as `replaces_url`.
+- `runbook_link` shows the annotation unless an open or merged draft for the same alert
+  replaced that exact URL. Then the draft shows, and its main branch link once it merges.
+- A draft closed without merging stops replacing the annotation, so the dead link shows
+  again and the next triage can draft again.
+- A draft that replaced one URL does not hide a different, working annotation.

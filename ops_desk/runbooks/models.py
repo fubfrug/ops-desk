@@ -1,4 +1,4 @@
-"""Draft runbooks: one row per pull request the agent opened for an alert with no runbook."""
+"""Draft runbooks: one row per pull request the agent opened for an alert with no usable runbook."""
 
 from __future__ import annotations
 
@@ -21,7 +21,8 @@ class RunbookDraft(models.Model):
     `alert_name` lets later cases of the same alert find the draft, so the agent opens one PR
     per alert, not one per case. `draft_url` is the runbook on the PR branch, and `main_url`
     is where it will be on the base branch once the PR merges. `settled_at` is when the
-    state left `open`.
+    state left `open`. `replaces_url` is the alert's `runbook_url` annotation the agent found
+    dead when it opened the draft, or empty when the alert had no annotation.
     """
 
     environment = models.ForeignKey(
@@ -37,6 +38,7 @@ class RunbookDraft(models.Model):
     base_branch = models.CharField(max_length=300)
     draft_url = models.URLField(max_length=1000)
     main_url = models.URLField(max_length=1000)
+    replaces_url = models.URLField(max_length=1000, blank=True)
     state = models.CharField(max_length=20, choices=DraftState, default=DraftState.OPEN)
     opened_at = models.DateTimeField(default=clock.now)
     settled_at = models.DateTimeField(null=True, blank=True)

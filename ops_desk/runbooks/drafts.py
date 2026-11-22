@@ -38,6 +38,10 @@ OPENED_FIELDS = {
 def record_opened_draft(actor: Actor, case: Case, output: str) -> RunbookDraft | None:
     """Store the PR the runner reports in `output` and audit it. None if `output` is not one.
 
+    The agent opens a draft only when the case has no runbook or its runbook link is dead
+    (ADR 0020). So a draft opened on a case with a `runbook_url` records that annotation as
+    dead, and later cases with the same annotation show the draft instead.
+
     Call inside the transaction that stores the tool call's result.
     """
     opened = parsed_opened_pull_request(output)
@@ -56,6 +60,7 @@ def record_opened_draft(actor: Actor, case: Case, output: str) -> RunbookDraft |
         base_branch=opened["base"],
         draft_url=opened["draft_url"],
         main_url=opened["main_url"],
+        replaces_url=case.runbook_url,
     )
     audit_draft(actor, draft, CaseAction.RUNBOOK_DRAFT_OPENED)
     return draft
@@ -94,10 +99,11 @@ def live_draft(case: Case) -> RunbookDraft | None:
 def runbook_link(case: Case) -> dict[str, object] | None:
     """The runbook to show on the case: `{"url", "label", "pull_request_url"}`, or None.
 
-    The alert's own `runbook_url` wins. Otherwise the newest draft shows: on its PR branch
-    labeled "draft, unreviewed" while the PR is open, and on the base branch once it merged.
+    The alert's own `runbook_url` wins, unless an open or merged draft replaced it as dead.
+    Otherwise the newest draft shows: on its PR branch labeled "draft, unreviewed" while the
+    PR is open, and on the base branch once it merged.
     """
-    if case.runbook_url:
+    if case.runbook_url and not runbook_url_replaced(case):
         return {"url": case.runbook_url, "label": "", "pull_request_url": None}
     draft = RunbookDraft.objects.filter(drafts_for(case)).first()
     if draft is None:
@@ -108,6 +114,12 @@ def runbook_link(case: Case) -> dict[str, object] | None:
         DraftState.CLOSED: (draft.pull_request_url, CLOSED_LABEL),
     }[DraftState(draft.state)]
     return {"url": url, "label": label, "pull_request_url": draft.pull_request_url}
+
+
+def runbook_url_replaced(case: Case) -> bool:
+    """True if a live draft for the case's alert replaced its `runbook_url` as dead."""
+    live = RunbookDraft.objects.filter(drafts_for(case)).exclude(state=DraftState.CLOSED)
+    return live.filter(replaces_url=case.runbook_url).exists()
 
 
 def open_drafts(environment_id: int) -> list[RunbookDraft]:
@@ -138,5 +150,6 @@ def audit_draft(actor: Actor, draft: RunbookDraft, action: str) -> None:
         "path": draft.path,
         "pull_request_url": draft.pull_request_url,
         "url": draft.main_url if draft.state == DraftState.MERGED else draft.draft_url,
+        "replaces_url": draft.replaces_url,
     }
     record_on_case(actor, draft.case, action, payload)

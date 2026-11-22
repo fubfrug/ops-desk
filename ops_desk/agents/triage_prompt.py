@@ -3,8 +3,8 @@
 The core never fetches the runbook itself. Reading it may need repository credentials, and
 those live only in the runner (ADR 0004). The prompt names the runbook from the alert's
 `runbook_url` annotation, and the agent reads it through the evidence tools. When the alert
-has no runbook, the prompt names the newest draft runbook PR for the alert instead, so the
-agent does not open a second one (ADR 0020).
+has no runbook, or a draft replaced its dead link, the prompt names the newest draft runbook
+PR for the alert instead, so the agent does not open a second one (ADR 0020).
 """
 
 from __future__ import annotations
@@ -29,7 +29,9 @@ RESULT_INSTRUCTIONS = """\
 
 1. Read the runbook named above, if there is one, with the evidence tools.
    If the runbook is "none", write one in Markdown for this alert and open it with the
-   `open_runbook_pr` tool, then go on. If a draft is named above, open no other PR.
+   `open_runbook_pr` tool, then go on. If you cannot read the runbook because the link is
+   dead, do the same: the new draft replaces the dead link on the case. If a draft is named
+   above, open no other PR.
 2. Gather evidence with the read-only evidence tools. Change nothing.
 3. End with one JSON object as your final message, and no text after it. It has these keys:
 """ + "".join(

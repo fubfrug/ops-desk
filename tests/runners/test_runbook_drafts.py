@@ -236,3 +236,71 @@ def test_a_logged_in_user_may_not_open_a_runbook_pr(staging_user: User, staging_
     answer = async_to_sync(post_as)(staging_user, f"/mcp/cases/{staging_case.pk}/", body).json()
 
     assert "may not call open_runbook_pr" in answer["error"]["message"]
+
+
+DEAD_RUNBOOK = f"{FORGEJO}/src/branch/main/runbooks/deleted.md"
+
+
+def annotate(case: Case, runbook_url: str) -> Case:
+    case.runbook_url = runbook_url
+    case.save(update_fields=["runbook_url"])
+    return case
+
+
+def test_a_draft_replaces_a_dead_runbook_link_on_the_case(
+    core_link: Callable,
+    staging_runner: RunnerCredentials,
+    staging_user: User,
+    staging_case: Case,
+    client: Client,
+) -> None:
+    annotate(staging_case, DEAD_RUNBOOK)
+    runner = FakeRunner(staging_runner, reply=runner_that_opens_prs)
+
+    answer = open_pr_as_agent(core_link, runner, staging_case)
+
+    assert answer["result"]["isError"] is False
+    assert runbook_on_case(client, staging_user, staging_case) == {
+        "url": DRAFT_URL,
+        "label": "draft, unreviewed",
+        "pull_request_url": PR_URL,
+    }
+    entries = client.get("/api/audit/").json()["entries"]
+    [opened] = [entry for entry in entries if entry["action"] == "case.runbook_draft_opened"]
+    assert opened["payload"]["replaces_url"] == DEAD_RUNBOOK
+
+
+def test_a_later_case_with_the_same_dead_link_shows_the_draft(
+    core_link: Callable,
+    staging_runner: RunnerCredentials,
+    staging_user: User,
+    staging_case: Case,
+    client: Client,
+) -> None:
+    annotate(staging_case, DEAD_RUNBOOK)
+    runner = FakeRunner(staging_runner, reply=runner_that_opens_prs)
+    open_pr_as_agent(core_link, runner, staging_case)
+    later_case = Case.objects.create(
+        environment=staging_case.environment, title="HighLoad on web-2", alert_name="HighLoad"
+    )
+    annotate(later_case, DEAD_RUNBOOK)
+
+    assert runbook_on_case(client, staging_user, later_case)["url"] == DRAFT_URL
+
+
+def test_a_working_runbook_link_still_wins_over_a_draft_that_replaced_another(
+    core_link: Callable,
+    staging_runner: RunnerCredentials,
+    staging_user: User,
+    staging_case: Case,
+    client: Client,
+) -> None:
+    annotate(staging_case, DEAD_RUNBOOK)
+    runner = FakeRunner(staging_runner, reply=runner_that_opens_prs)
+    open_pr_as_agent(core_link, runner, staging_case)
+    later_case = Case.objects.create(
+        environment=staging_case.environment, title="HighLoad on web-3", alert_name="HighLoad"
+    )
+    annotate(later_case, MAIN_URL)
+
+    assert runbook_on_case(client, staging_user, later_case)["url"] == MAIN_URL
