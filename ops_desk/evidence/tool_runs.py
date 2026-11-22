@@ -98,8 +98,21 @@ def finish_tool_call(
     output: str,
     late: bool = False,
 ) -> ToolCallRecord:
-    """Store the outcome and audit it. `late` marks a reply that came after a timeout."""
+    """Store the outcome and audit it. `late` marks a reply that came after a timeout.
+
+    The record is locked and read again first, because the request's timeout and a late
+    runner reply can finish the same call at once. Once a record holds a final outcome, a
+    later finish changes nothing and returns the stored record. A late reply may still
+    replace a `timed_out` record, but a timeout never replaces a reply.
+    """
     with transaction.atomic():
+        tool_call = (
+            ToolCallRecord.objects.select_for_update()
+            .select_related("case__environment")
+            .get(pk=tool_call.pk)
+        )
+        if tool_call.status not in AWAITING_REPLY:
+            return tool_call
         tool_call.status = status
         tool_call.output = output
         tool_call.finished_at = clock.now()

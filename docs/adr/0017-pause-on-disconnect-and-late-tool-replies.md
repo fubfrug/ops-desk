@@ -81,3 +81,12 @@ original correlation IDs. The protocol stays at version 2.
   runner for a rare case. Revisit if runner restarts during drops turn out to matter.
 - **A new protocol message for held replies.** Rejected: the original reply already carries
   everything the core needs.
+
+## Amendments
+
+### 2026-11-22: finishing a tool call locks its record
+
+The request's timeout and a late reply can finish the same call at once. Each finish now
+locks the record with `SELECT ... FOR UPDATE` and reads it again. A record that already
+holds a final outcome (`completed`, `refused`, or `failed`) takes no further write, so a
+stale timeout can never replace a delivered reply. A late reply still replaces `timed_out`.
