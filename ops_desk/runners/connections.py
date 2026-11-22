@@ -1,6 +1,6 @@
 """The open runner connections in this core process, so a revoke can drop one at once.
 
-The registry is per process. ADR 0009 runs the runner WebSocket in the same single ASGI
+The registry is per process. ADR 0011 runs the runner WebSocket in the same single ASGI
 process as the HTTP views, so a revoke request always reaches the registry that holds the
 connection. Running more than one core process needs a cross-process signal first; see the ADR.
 """

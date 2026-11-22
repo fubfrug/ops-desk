@@ -35,7 +35,7 @@ services:
     environment:
       <<: *database-env
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-development-only-not-a-secret}
-      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,core}
     ports:
       - "127.0.0.1:${OPS_DESK_HTTP_PORT:-8080}:8000"
     depends_on:
@@ -55,9 +55,16 @@ services:
     build:
       context: .
       dockerfile: docker/runner.Dockerfile
+    # Enroll once with a token from the runner page:
+    #   docker compose run --rm runner python -m runner enroll \
+    #     --core-url http://core:8000 --token <token> --name local
+    volumes:
+      - runner-home:/var/lib/ops-desk-runner
+    restart: unless-stopped
     depends_on:
       core:
         condition: service_healthy
 
 volumes:
   db-data:
+  runner-home:

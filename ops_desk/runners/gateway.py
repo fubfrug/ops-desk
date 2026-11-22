@@ -10,8 +10,11 @@ from __future__ import annotations
 import asyncio
 import logging
 import secrets
+from collections.abc import Awaitable, Callable
+from functools import wraps
 
 from asgiref.sync import sync_to_async
+from django.db import close_old_connections, connection
 
 from ops_desk.runners.connections import open_connections
 from ops_desk.runners.lifecycle import (
@@ -44,6 +47,27 @@ class AdmissionRefusedError(Exception):
     """The hello is refused. The message is the reason sent to the runner."""
 
 
+def database_call[**Params, Result](
+    function: Callable[Params, Result],
+) -> Callable[Params, Awaitable[Result]]:
+    """Run `function` off the event loop, then release the database connection.
+
+    Django closes connections at the end of each HTTP request. A WebSocket lives far longer,
+    so each database call here closes its connection the same way. Inside an open atomic
+    block (tests run inside one) the block's owner manages the connection instead.
+    """
+
+    @wraps(function)
+    def run_and_release(*args: Params.args, **kwargs: Params.kwargs) -> Result:
+        try:
+            return function(*args, **kwargs)
+        finally:
+            if not connection.in_atomic_block:
+                close_old_connections()
+
+    return sync_to_async(run_and_release)
+
+
 async def serve_runner(transport: Transport, current_version: int = PROTOCOL_VERSION) -> None:
     """Run one runner connection until it closes. Never raises for a misbehaving peer."""
     challenge = Challenge(nonce=secrets.token_urlsafe(32))
@@ -56,7 +80,7 @@ async def serve_runner(transport: Transport, current_version: int = PROTOCOL_VER
         await refuse(transport, challenge.correlation_id, f"protocol error: {error}")
         return
     try:
-        runner, warning = await sync_to_async(admit)(hello, challenge.nonce, current_version)
+        runner, warning = await database_call(admit)(hello, challenge.nonce, current_version)
     except AdmissionRefusedError as error:
         await refuse(transport, hello.correlation_id, str(error))
         return
@@ -108,7 +132,7 @@ async def serve_admitted(
     close_reason = "connection closed"
     try:
         # A revoke that landed between admission and registration found nothing to drop.
-        if await sync_to_async(is_revoked)(runner):
+        if await database_call(is_revoked)(runner):
             close_reason = "runner revoked"
             await transport.close(close_reason)
             return
@@ -117,7 +141,7 @@ async def serve_admitted(
         close_reason = await answer_until_closed(transport, runner)
     finally:
         open_connections.remove(runner.pk, transport)
-        await sync_to_async(record_disconnect)(runner, close_reason)
+        await database_call(record_disconnect)(runner, close_reason)
 
 
 async def answer_until_closed(transport: Transport, runner: Runner) -> str:
@@ -141,7 +165,7 @@ async def answer(transport: Transport, runner: Runner, text: str) -> None:
         await send_quietly(transport, Refusal(f"protocol error: {error}", correlation_id=""))
         return
     if isinstance(message, Heartbeat):
-        await sync_to_async(record_heartbeat)(runner)
+        await database_call(record_heartbeat)(runner)
         await send_quietly(transport, Heartbeat(correlation_id=message.correlation_id))
         return
     # Tool results and refusals arrive once the core sends tool calls (evidence tools ticket).

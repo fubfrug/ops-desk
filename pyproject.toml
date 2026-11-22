@@ -56,7 +56,7 @@ POSTGRES_PORT = { value = "5433", skip_if_set = true }
 POSTGRES_PASSWORD = { value = "ops_desk", skip_if_set = true }
 
 [tool.importlinter]
-root_packages = ["ops_desk", "runner"]
+root_packages = ["ops_desk", "runner", "runner_protocol"]
 include_external_packages = true
 
 # ADR 0004 and plan decision 4: the runner is a separate deployable. It must not depend on
@@ -66,3 +66,11 @@ name = "The runner does not import the core"
 type = "forbidden"
 source_modules = ["runner"]
 forbidden_modules = ["ops_desk", "django", "procrastinate"]
+
+# ADR 0007: the shared protocol package sits between the two ends and imports neither, nor any
+# web framework, so the runner image can ship it alone.
+[[tool.importlinter.contracts]]
+name = "The protocol package imports neither end"
+type = "forbidden"
+source_modules = ["runner_protocol"]
+forbidden_modules = ["ops_desk", "runner", "django", "procrastinate", "asgiref", "uvicorn"]

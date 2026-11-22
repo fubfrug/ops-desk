@@ -18,11 +18,12 @@ from runner.credentials import (
     create_private_key,
     save_identity,
 )
+from runner_protocol.endpoints import ENROLL_PATH
 from runner_protocol.signing import public_key_text
 
 logger = logging.getLogger(__name__)
 
-ENROLL_PATH = "/api/runners/enroll/"
+
 REQUEST_TIMEOUT_SECONDS = 30
 
 
