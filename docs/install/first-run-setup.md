@@ -25,11 +25,9 @@ Run every command from the core folder, such as `/opt/ops-desk-core`:
 docker compose exec core python manage.py COMMAND [ARGUMENTS]
 ```
 
-Each command ends with one `Next:` line that names the next step. Two things to know:
-
-- Each command also prints `procrastinate` log lines on standard error. Ignore them, or add
-  `-e DJANGO_LOG_LEVEL=WARNING` after `exec`.
-- Links in `Next:` lines start with `OPS_DESK_CORE_URL`, such as `https://ops.example.com`.
+Each command ends with one `Next:` line that names the next step. Links in `Next:` lines
+start with `OPS_DESK_CORE_URL`, such as `https://ops.example.com`. A setup command prints
+only its own output and any warnings or errors, not the core's routine log lines.
 
 ## Set up with one command
 

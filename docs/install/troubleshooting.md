@@ -107,11 +107,6 @@ printf '%s\n' "$OPS_DESK_PASSWORD" | docker compose exec -T core python manage.p
 Without `--password-stdin`, leave out `-T`, so the command can ask for the password at the
 terminal.
 
-## Setup commands print `procrastinate` log lines
-
-The lines are normal startup logs on standard error. To hide them, add
-`-e DJANGO_LOG_LEVEL=WARNING` after `docker compose exec`.
-
 ## Triage fails: `the environment has no Anthropic API key`
 
 The worker found no `ANTHROPIC_API_KEY_<ORGANIZATION>__<ENVIRONMENT>` line for the case's

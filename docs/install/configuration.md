@@ -38,7 +38,7 @@ These go in `.env` next to the core's `compose.yaml`. The file
 | `DEFAULT_FROM_EMAIL` | No | `ops-desk@localhost` | The sender address of fallback email |
 | `METRICS_TOKEN` | No | empty | Secret. The bearer token for `/metrics/`. Empty turns `/metrics/` off (404) |
 | `OPS_DESK_PIN_FILE` | No | empty | The pin file's path inside the containers. Empty means no pins |
-| `DJANGO_LOG_LEVEL` | No | `INFO` | The log level of the core, worker, and bot: `DEBUG`, `INFO`, `WARNING`, or `ERROR` |
+| `DJANGO_LOG_LEVEL` | No | `INFO` | The log level of the core, worker, and bot: `DEBUG`, `INFO`, `WARNING`, or `ERROR`. Setup commands log at `WARNING` or above |
 | `COMPOSE_PROFILES` | No | empty | Set it to `telegram` to start the `bot` service with every `docker compose up` |
 
 `agent-keys.env` holds one `ANTHROPIC_API_KEY_<ORGANIZATION>__<ENVIRONMENT>` line for each
