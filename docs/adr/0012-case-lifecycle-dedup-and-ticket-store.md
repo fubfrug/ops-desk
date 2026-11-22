@@ -23,8 +23,10 @@ same", or where comments live.
 | `triaging` | `awaiting-human`, `remediating` |
 | `awaiting-human` | `resolved` |
 | `remediating` | `resolved` |
-| `resolved` | `closed` |
+| `resolved` | `open`, `closed` |
 | `closed` | none |
+
+[ADR 0013](./0013-clock-reopen-and-autoclose.md#reopen-move) added `resolved` → `open`.
 
 `open` → `resolved` is the one move beyond the spec chain. It lets an operator resolve a false
 alarm, or any case in slice 1 before the agent ticket lands. A case in `triaging` cannot be
@@ -38,8 +40,9 @@ Only operators and approvers may comment or resolve. Viewers get 403. Every move
 ### Dedup and idempotency
 
 - A firing alert lands on the newest case in its environment with the same fingerprint that is
-  not `closed`. That includes a `resolved` case: it gets a repeat comment and keeps its state
-  until ticket #7 adds reopen.
+  not `closed`. That includes a `resolved` case: it gets a repeat comment, and
+  [ADR 0013](./0013-clock-reopen-and-autoclose.md#the-window) reopens it inside the autoclose
+  window.
 - A delivery's identity is the environment, Alertmanager's `fingerprint`, `startsAt`, and
   whether the alert is firing or resolved. `ReceivedAlert` stores each identity with a unique
   constraint. A second delivery with the same identity changes nothing.

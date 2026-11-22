@@ -1,8 +1,8 @@
 """Acting identities: who is asking, as the scoping layer and the audit log see it.
 
 The scoping layer knows four identity types: user, agent session, runner, and system timer.
-Only `UserIdentity` exists so far. Each later identity type is a small class with the same
-three members, so the scoping layer and the audit log need no change when it arrives.
+`UserIdentity` and `SystemTimer` exist so far. Each later identity type is a small class with
+the same three members, so the scoping layer and the audit log need no change when it arrives.
 """
 
 from __future__ import annotations
@@ -68,3 +68,24 @@ class UserIdentity:
 
     def readable_environments(self) -> QuerySet[Environment]:
         return Environment.objects.filter(roles__user=self.user)
+
+
+@dataclass(frozen=True)
+class SystemTimer:
+    """A periodic job acting on its own. `job` names it in audit entries, such as `autoclose`.
+
+    A system timer may read every environment, because its jobs sweep all of them.
+    """
+
+    job: str
+
+    @property
+    def actor_type(self) -> ActorType:
+        return ActorType.SYSTEM_TIMER
+
+    @property
+    def actor_id(self) -> str:
+        return self.job
+
+    def readable_environments(self) -> QuerySet[Environment]:
+        return Environment.objects.all()

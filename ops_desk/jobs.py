@@ -13,6 +13,8 @@ import time
 from procrastinate.contrib.django import app
 from procrastinate.jobs import Status
 
+from ops_desk.cases.autoclose import close_expired_cases
+
 logger = logging.getLogger(__name__)
 
 # A job counts as stalled when its worker has sent no heartbeat for this long. Procrastinate
@@ -49,6 +51,14 @@ async def recover_stalled_jobs(
 @app.task(name="retry_stalled_jobs", queueing_lock="retry_stalled_jobs")
 async def retry_stalled_jobs(timestamp: int) -> None:
     await recover_stalled_jobs()
+
+
+@app.periodic(cron="*/5 * * * *")
+@app.task(name="autoclose_resolved_cases", queueing_lock="autoclose_resolved_cases")
+def autoclose_resolved_cases(timestamp: int) -> None:
+    """Close resolved cases whose autoclose window has ended. The time comes from the clock."""
+    closed = close_expired_cases()
+    logger.info(f"Autoclose closed {closed} resolved cases")
 
 
 @app.task(name="sleep_for_spike")

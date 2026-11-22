@@ -2,14 +2,15 @@
 
 Every state change and every comment goes through this module, so each one writes its
 audit entry and reaches the ticket store (ADR 0003). The table follows `docs/spec.md`,
-plus the person-driven resolve from `open` that ADR 0012 records.
+plus the person-driven resolve from `open` that ADR 0012 records and the reopen from
+`resolved` that ADR 0013 records.
 """
 
 from __future__ import annotations
 
 from django.db import transaction
-from django.utils import timezone
 
+from ops_desk import clock
 from ops_desk.audit.log import record
 from ops_desk.cases.models import Case, CaseState
 from ops_desk.tenancy.identity import Actor, UserIdentity
@@ -23,7 +24,7 @@ TRANSITIONS: dict[CaseState, frozenset[CaseState]] = {
     CaseState.TRIAGING: frozenset({CaseState.AWAITING_HUMAN, CaseState.REMEDIATING}),
     CaseState.AWAITING_HUMAN: frozenset({CaseState.RESOLVED}),
     CaseState.REMEDIATING: frozenset({CaseState.RESOLVED}),
-    CaseState.RESOLVED: frozenset({CaseState.CLOSED}),
+    CaseState.RESOLVED: frozenset({CaseState.OPEN, CaseState.CLOSED}),
     CaseState.CLOSED: frozenset(),
 }
 
@@ -52,7 +53,9 @@ def transition(case: Case, to_state: CaseState, actor: Actor) -> Case:
         if to_state not in TRANSITIONS[from_state]:
             raise TransitionRefusedError(from_state, to_state)
         locked.state = to_state
-        locked.save(update_fields=["state"])
+        if to_state == CaseState.RESOLVED:
+            locked.resolved_at = clock.now()
+        locked.save(update_fields=["state", "resolved_at"])
         record(
             actor=actor,
             environment=locked.environment,
@@ -71,7 +74,7 @@ def add_comment(case: Case, author: Actor, body: str) -> None:
         author_type=str(author.actor_type),
         author_name=author_name(author),
         body=body,
-        at=timezone.now(),
+        at=clock.now(),
     )
     with transaction.atomic():
         ticket_store().add_comment(case, comment)

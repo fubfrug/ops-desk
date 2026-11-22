@@ -14,8 +14,8 @@ from datetime import datetime, timedelta
 
 from django.contrib.auth.models import AbstractBaseUser
 from django.db import transaction
-from django.utils import timezone
 
+from ops_desk import clock
 from ops_desk.audit.log import record
 from ops_desk.runners.identity import RunnerIdentity
 from ops_desk.runners.models import EnrollmentToken, Runner
@@ -46,7 +46,7 @@ def hash_token(token: str) -> str:
 def create_enrollment_token(user: AbstractBaseUser, environment: Environment) -> IssuedToken:
     """Create a token. The caller has already checked that the user may manage runners."""
     token = secrets.token_urlsafe(32)
-    now = timezone.now()
+    now = clock.now()
     with transaction.atomic():
         stored = EnrollmentToken.objects.create(
             environment=environment,
@@ -74,7 +74,7 @@ def enroll_runner(token: str, public_key: str, name: str) -> Runner:
         EnrollmentRefusedError: the token is unknown, used, or expired.
     """
     parse_public_key(public_key)
-    now = timezone.now()
+    now = clock.now()
     with transaction.atomic():
         stored = usable_token(token, now)
         runner = Runner.objects.create(

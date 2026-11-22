@@ -1,4 +1,4 @@
-# Local stack: the core, Postgres, and the runner.
+# Local stack: the core, its job worker, Postgres, and the runner.
 # The default secret values below are for local development only. Production values come from
 # the deployment (Ansible and SOPS), never from this file.
 name: ops-desk
@@ -50,6 +50,21 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # Runs Procrastinate jobs, including the periodic ones such as autoclose (ADR 0006).
+  # It waits for the core, because the core runs the migrations on start.
+  worker:
+    build:
+      context: .
+      dockerfile: docker/core.Dockerfile
+    command: ["python", "manage.py", "procrastinate", "worker"]
+    environment:
+      <<: *database-env
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-development-only-not-a-secret}
+    restart: unless-stopped
+    depends_on:
+      core:
+        condition: service_healthy
 
   runner:
     build:

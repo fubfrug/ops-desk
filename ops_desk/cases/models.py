@@ -10,8 +10,8 @@ import hashlib
 import json
 
 from django.db import models
-from django.utils import timezone
 
+from ops_desk import clock
 from ops_desk.tenancy.models import Environment
 
 
@@ -42,6 +42,10 @@ class Case(models.Model):
     `fingerprint` is empty for a manual case (slice 2), which dedup never matches.
     `alert_name`, `host`, and `service` are the parts the fingerprint was built from.
     `firing_count` counts distinct firings that landed on this case, the first included.
+    `resolved_at` is the last time the case moved to `resolved`; the autoclose window
+    starts there. It keeps its value after a reopen, so read it only on a resolved case.
+    `earlier_case` is the most recent closed case with the same fingerprint when this case
+    opened. Its reverse, `later_cases`, lists the cases that link back to this one.
     """
 
     environment = models.ForeignKey(Environment, on_delete=models.PROTECT, related_name="cases")
@@ -52,8 +56,12 @@ class Case(models.Model):
     alert_name = models.CharField(max_length=200, blank=True)
     host = models.CharField(max_length=200, blank=True)
     service = models.CharField(max_length=200, blank=True)
-    opened_at = models.DateTimeField(default=timezone.now)
+    opened_at = models.DateTimeField(default=clock.now)
     firing_count = models.PositiveIntegerField(default=1)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    earlier_case = models.ForeignKey(
+        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="later_cases"
+    )
 
     class Meta:
         ordering = ["-opened_at", "-id"]
@@ -83,7 +91,7 @@ class ReceivedAlert(models.Model):
     starts_at = models.DateTimeField()
     firing = models.BooleanField()
     case = models.ForeignKey(Case, on_delete=models.PROTECT, null=True, related_name="+")
-    received_at = models.DateTimeField(default=timezone.now)
+    received_at = models.DateTimeField(default=clock.now)
 
     class Meta:
         constraints = [

@@ -20,6 +20,22 @@
     <dd>{{ case.service|default:"none" }}</dd>
     <dt>Fingerprint</dt>
     <dd><code>{{ case.fingerprint|default:"none" }}</code></dd>
+    <dt>Earlier case</dt>
+    <dd>
+      {% if case.earlier_case_id %}
+        <a href="{% url 'case' case.earlier_case_id %}">#{{ case.earlier_case_id }}</a>
+      {% else %}
+        none
+      {% endif %}
+    </dd>
+    <dt>Later cases</dt>
+    <dd>
+      {% for later in later_cases %}
+        <a href="{% url 'case' later.pk %}">#{{ later.pk }}</a>
+      {% empty %}
+        none
+      {% endfor %}
+    </dd>
   </dl>
   {% if error %}
     <p role="alert"><strong>Not saved:</strong> {{ error }}</p>

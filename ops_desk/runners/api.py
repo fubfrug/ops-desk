@@ -10,10 +10,10 @@ from django.contrib.auth.decorators import login_not_required
 from django.contrib.auth.models import AbstractBaseUser
 from django.db.models import QuerySet
 from django.http import HttpRequest, JsonResponse
-from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
+from ops_desk import clock
 from ops_desk.api_view import api_view
 from ops_desk.audit.log import record_refused_request
 from ops_desk.runners.access import managed_environment, managed_runner
@@ -75,7 +75,7 @@ def runners_in_scope(user: AbstractBaseUser) -> QuerySet[Runner]:
 @require_GET
 @api_view
 def runner_list(request: HttpRequest) -> JsonResponse:
-    now = timezone.now()
+    now = clock.now()
     runners = runners_in_scope(request.user)
     return JsonResponse({"runners": [runner_as_json(runner, now) for runner in runners]})
 
@@ -131,4 +131,4 @@ def revoke(request: HttpRequest, runner_id: int) -> JsonResponse:
     """Revoke the runner and drop its connection. Revoking twice answers the same."""
     runner = managed_runner(request.user, runner_id)
     revoke_runner(request.user, runner)
-    return JsonResponse(runner_as_json(runner, timezone.now()))
+    return JsonResponse(runner_as_json(runner, clock.now()))
