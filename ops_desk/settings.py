@@ -27,6 +27,8 @@ INSTALLED_APPS = [
     # Must come before any app that defines jobs. See ops_desk/jobs.py.
     "procrastinate.contrib.django",
     "ops_desk",
+    "ops_desk.tenancy",
+    "ops_desk.audit",
 ]
 
 MIDDLEWARE = [
@@ -35,6 +37,8 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    # Every view needs login unless it opts out with `login_not_required`.
+    "django.contrib.auth.middleware.LoginRequiredMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
@@ -65,6 +69,10 @@ DATABASES = {
         "PASSWORD": os.environ.get("POSTGRES_PASSWORD", ""),
     }
 }
+
+LOGIN_URL = "login"
+LOGIN_REDIRECT_URL = "audit"
+LOGOUT_REDIRECT_URL = "login"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

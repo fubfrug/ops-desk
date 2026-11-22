@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Audit log | ops-desk{% endblock %}
+{% block content %}
+  <h1>Audit log</h1>
+  {% if entries %}
+    <table>
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>Environment</th>
+          <th>Actor</th>
+          <th>Action</th>
+          <th>Target</th>
+          <th>Payload</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in entries %}
+          <tr>
+            <td>{{ entry.at|date:"Y-m-d H:i:s" }}</td>
+            <td>{{ entry.environment.slug }}</td>
+            <td>{{ entry.actor_type }}:{{ entry.actor_id }}</td>
+            <td>{{ entry.action }}</td>
+            <td>{{ entry.target_type }} {{ entry.target_id }}</td>
+            <td><code>{{ entry.payload }}</code></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p>No audit entries in your environments.</p>
+  {% endif %}
+{% endblock %}

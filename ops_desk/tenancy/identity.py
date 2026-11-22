@@ -1,0 +1,65 @@
+"""Acting identities: who is asking, as the scoping layer and the audit log see it.
+
+The scoping layer knows four identity types: user, agent session, runner, and system timer.
+Only `UserIdentity` exists so far. Each later identity type is a small class with the same
+three members, so the scoping layer and the audit log need no change when it arrives.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Protocol
+
+from django.contrib.auth.models import AbstractBaseUser
+from django.db import models
+from django.db.models import QuerySet
+
+from ops_desk.tenancy.models import Environment
+
+
+class ActorType(models.TextChoices):
+    """Every kind of actor an audit entry can name.
+
+    `ALERT_SOURCE` is an audit actor only, not a scoping identity: an alert source writes
+    cases (ticket #4) but never reads through the scoping layer.
+    """
+
+    USER = "user"
+    AGENT_SESSION = "agent_session"
+    RUNNER = "runner"
+    SYSTEM_TIMER = "system_timer"
+    ALERT_SOURCE = "alert_source"
+
+
+class Actor(Protocol):
+    """Anything that can be named as the actor of an audit entry."""
+
+    @property
+    def actor_type(self) -> ActorType: ...
+
+    @property
+    def actor_id(self) -> str: ...
+
+
+class Identity(Actor, Protocol):
+    """An actor that reads through the scoping layer."""
+
+    def readable_environments(self) -> QuerySet[Environment]: ...
+
+
+@dataclass(frozen=True)
+class UserIdentity:
+    """A logged-in human. The user may read each environment they hold any role in."""
+
+    user: AbstractBaseUser
+
+    @property
+    def actor_type(self) -> ActorType:
+        return ActorType.USER
+
+    @property
+    def actor_id(self) -> str:
+        return str(self.user.pk)
+
+    def readable_environments(self) -> QuerySet[Environment]:
+        return Environment.objects.filter(roles__user=self.user)
