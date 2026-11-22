@@ -117,7 +117,7 @@ services:
       dockerfile: docker/runner.Dockerfile
     # Enroll once with a token from the runner page:
     #   docker compose run --rm runner python -m runner enroll \
-    #     --core-url http://core:8000 --token <token> --name local
+    #     --core-url http://core:8000 --token=TOKEN --name local
     volumes:
       - runner-home:/var/lib/ops-desk-runner
     restart: unless-stopped

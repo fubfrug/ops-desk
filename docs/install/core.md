@@ -1,0 +1,181 @@
+# Install the core
+
+> **Critical invariant:** never commit `.env` or `agent-keys.env`, and keep both readable only
+> by you. They hold the deployment's secrets. See [configuration](configuration.md).
+
+The core install is one Compose project with three services: `core` (web UI, API, webhook,
+and runner WebSocket), `worker` (the job queue), and `db` (Postgres 18). A fourth service,
+`bot`, runs Telegram and starts only when you ask for it. All of them run the published core
+image, pinned by `OPS_DESK_VERSION`.
+
+Before you start, do the checks in [requirements](requirements.md).
+
+## Get the deploy files
+
+1. Get the deploy files of the release you install. Replace `1.0.0` with that release:
+
+   ```bash
+   git clone --depth 1 --branch v1.0.0 https://github.com/fubfrug/ops-desk.git ops-desk-src
+   ```
+
+2. Copy the core folder to where it will live, such as `/opt/ops-desk-core`:
+
+   ```bash
+   sudo cp -r ops-desk-src/deploy/core /opt/ops-desk-core
+   sudo chown -R "$USER" /opt/ops-desk-core
+   cd /opt/ops-desk-core
+   ```
+
+The folder holds [`compose.yaml`](../../deploy/core/compose.yaml),
+[`.env.example`](../../deploy/core/.env.example), and
+[`agent-keys.env.example`](../../deploy/core/agent-keys.env.example). Run every
+`docker compose` command in this guide from this folder.
+
+## Write the settings file
+
+1. Copy the example settings file:
+
+   ```bash
+   cp .env.example .env
+   chmod 600 .env
+   ```
+
+2. Make two secrets. Run this command two times, and keep each output:
+
+   ```bash
+   openssl rand -hex 32
+   ```
+
+3. Open `.env` in an editor.
+4. Set `OPS_DESK_VERSION` to the release, such as `1.0.0`.
+5. Set `DJANGO_SECRET_KEY` to the first secret.
+6. Set `POSTGRES_PASSWORD` to the second secret.
+7. Set `DJANGO_ALLOWED_HOSTS` to the core's public host name, such as `ops.example.com`.
+   Separate more than one name with commas.
+
+The four values above are required. Compose refuses to start while one is empty, and names
+it. Every other setting is optional and is described in `.env.example` and the
+[configuration reference](configuration.md).
+
+Warning: set `POSTGRES_PASSWORD` before the first start. Postgres stores the first value in
+its volume, and a later change in `.env` locks the core out of the database.
+
+## Start the core
+
+1. Start the services:
+
+   ```bash
+   docker compose up -d --wait
+   ```
+
+   The core runs the database migrations each time it starts. The output shows
+   `Container ops-desk-core-1 Healthy`.
+
+2. Check the health endpoint:
+
+   ```bash
+   curl http://127.0.0.1:8000/health/
+   ```
+
+   The output is `{"status": "ok", "version": "1.0.0"}`, with your release.
+
+3. Check the services:
+
+   ```bash
+   docker compose ps
+   ```
+
+   The output lists `core`, `db`, and `worker`, each `Up`. `core` and `db` show `(healthy)`.
+
+The core listens on `127.0.0.1:8000` on the host. To change that, set `OPS_DESK_BIND_ADDRESS`
+and `OPS_DESK_HTTP_PORT` in `.env`.
+
+## Put a reverse proxy in front
+
+The core serves plain HTTP. Put a reverse proxy with TLS in front of it. The proxy must:
+
+- send `ops.example.com` to `127.0.0.1:8000`;
+- pass WebSocket upgrades, because the runner connects to `/runner/connect/` over a WebSocket;
+- send the `X-Forwarded-Proto` header, so the core knows the request came over HTTPS.
+
+### Let the core trust the proxy's headers
+
+The core reads `X-Forwarded-Proto` only from a proxy it trusts. By default it trusts only
+`127.0.0.1` inside its own container, which never matches a proxy on the host. Without this
+step, every sign-in through the proxy fails with `403 Forbidden` (a CSRF failure).
+
+1. Create the file `compose.override.yaml` in the core folder. Compose reads this file
+   together with `compose.yaml`, and an upgrade does not replace it. If the file already
+   exists, add the `core` lines to it:
+
+   ```yaml
+   # Trust X-Forwarded-Proto from any address. This is safe only while the core's port is
+   # bound to 127.0.0.1 (OPS_DESK_BIND_ADDRESS), so that only the proxy can reach it.
+   services:
+     core:
+       environment:
+         FORWARDED_ALLOW_IPS: "*"
+   ```
+
+2. Restart the core: `docker compose up -d --wait`.
+
+If the core's port is reachable from other hosts, set `FORWARDED_ALLOW_IPS` to the proxy's
+address instead of `*`.
+
+### Caddy example
+
+Caddy gets a certificate on its own and passes WebSocket upgrades and `X-Forwarded-Proto` by
+default:
+
+```text
+ops.example.com {
+    reverse_proxy 127.0.0.1:8000
+}
+```
+
+### nginx example
+
+nginx needs the WebSocket upgrade headers and a long read timeout for the runner's link:
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name ops.example.com;
+    # ssl_certificate and ssl_certificate_key go here.
+
+    location / {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_read_timeout 1h;
+    }
+}
+```
+
+Check the proxy from another host:
+
+```bash
+curl https://ops.example.com/health/
+```
+
+The output is `{"status": "ok", "version": "1.0.0"}`. If the output is `400 Bad Request`, the
+host name is missing from `DJANGO_ALLOWED_HOSTS`. See
+[troubleshooting](troubleshooting.md#the-core-answers-400-bad-request).
+
+## Optional parts
+
+| Part | How to turn it on | Guide |
+|---|---|---|
+| Telegram bot | Set `TELEGRAM_BOT_TOKEN`, then `docker compose --profile telegram up -d` | [Telegram](telegram.md) |
+| Agent triage | Write `agent-keys.env` | [Anthropic API keys](api-keys.md) |
+| Email fallback | Set `FALLBACK_EMAIL_TO` and the `EMAIL_*` settings | [Email fallback and metrics](email-and-metrics.md) |
+| Metrics | Set `METRICS_TOKEN` | [Email fallback and metrics](email-and-metrics.md) |
+| Pin file | Mount `pins.toml` and set `OPS_DESK_PIN_FILE` | [Configuration reference](configuration.md#pin-settings-with-a-file) |
+
+## Next step
+
+[First-run setup](first-run-setup.md).

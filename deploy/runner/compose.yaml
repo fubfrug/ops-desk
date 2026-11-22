@@ -58,7 +58,7 @@ services:
         exec python -m runner enroll
         --core-url "$${OPS_DESK_CORE_URL:?Set OPS_DESK_CORE_URL in .env}"
         --name "$${OPS_DESK_RUNNER_NAME:?Set OPS_DESK_RUNNER_NAME in .env}"
-        --token "$${OPS_DESK_ENROLLMENT_TOKEN:?Pass OPS_DESK_ENROLLMENT_TOKEN=<token> before the command}"
+        --token="$${OPS_DESK_ENROLLMENT_TOKEN:?Pass OPS_DESK_ENROLLMENT_TOKEN=<token> before the command}"
     volumes:
       - runner-home:/var/lib/ops-desk-runner
 

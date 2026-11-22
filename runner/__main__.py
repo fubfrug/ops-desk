@@ -1,6 +1,6 @@
 """Entry point for `python -m runner`.
 
-- `python -m runner enroll --core-url URL --token TOKEN --name NAME` enrolls once.
+- `python -m runner enroll --core-url URL --token=TOKEN --name NAME` enrolls once.
 - `python -m runner run` connects to the core and stays connected. It is the default.
 
 The runner home (`--home`, or `OPS_DESK_RUNNER_HOME`) holds the private key and the runner ID.
