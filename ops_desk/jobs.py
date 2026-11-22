@@ -13,6 +13,8 @@ import time
 from procrastinate.contrib.django import app
 from procrastinate.jobs import Status
 
+from ops_desk.messaging.delivery import deliver_case_event
+
 logger = logging.getLogger(__name__)
 
 # A job counts as stalled when its worker has sent no heartbeat for this long. Procrastinate
@@ -49,6 +51,15 @@ async def recover_stalled_jobs(
 @app.task(name="retry_stalled_jobs", queueing_lock="retry_stalled_jobs")
 async def retry_stalled_jobs(timestamp: int) -> None:
     await recover_stalled_jobs()
+
+
+@app.task(name="post_case_event")
+def post_case_event(audit_entry_id: int) -> None:
+    """Post one case event to the case's topic. Queued with a per-case lock, so posts keep order.
+
+    If the messenger cannot be reached, the job fails and Procrastinate keeps it.
+    """
+    deliver_case_event(audit_entry_id)
 
 
 @app.task(name="sleep_for_spike")
