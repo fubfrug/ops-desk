@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Case #{{ case.pk }} | ops-desk{% endblock %}
+{% block content %}
+  <p><a href="{% url 'cases' %}">All cases</a></p>
+  <h1>#{{ case.pk }} {{ case.title }}</h1>
+  <dl>
+    <dt>State</dt>
+    <dd>{{ case.state }}</dd>
+    <dt>Severity</dt>
+    <dd>{{ case.severity|default:"none" }}</dd>
+    <dt>Environment</dt>
+    <dd>{{ case.environment.slug }}</dd>
+    <dt>Opened</dt>
+    <dd>{{ case.opened_at|date:"Y-m-d H:i:s" }}</dd>
+    <dt>Alert</dt>
+    <dd>{{ case.alert_name }}</dd>
+    <dt>Host</dt>
+    <dd>{{ case.host|default:"none" }}</dd>
+    <dt>Service</dt>
+    <dd>{{ case.service|default:"none" }}</dd>
+    <dt>Fingerprint</dt>
+    <dd><code>{{ case.fingerprint|default:"none" }}</code></dd>
+  </dl>
+{% endblock %}

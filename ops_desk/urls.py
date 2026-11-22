@@ -27,4 +27,6 @@ urlpatterns = [
         settings_api.setting_update,
         name="api-setting-update",
     ),
+    path("", include("ops_desk.cases.urls")),
+    path("", include("ops_desk.alerts.urls")),
 ]

@@ -10,6 +10,7 @@
     <strong>ops-desk</strong>
     {% if user.is_authenticated %}
       <nav>
+        <a href="{% url 'cases' %}">Cases</a>
         <a href="{% url 'audit' %}">Audit log</a>
         <a href="{% url 'settings' %}">Settings</a>
         <form method="post" action="{% url 'logout' %}" style="display:inline">
