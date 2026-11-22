@@ -31,8 +31,9 @@ from ops_desk.bearer_auth import bearer_token
 from ops_desk.cases.models import Case
 from ops_desk.cases.scoped_reads import case_in_scope
 from ops_desk.evidence.models import ToolCallStatus
-from ops_desk.evidence.tool_catalogue import EVIDENCE_TOOLS
+from ops_desk.evidence.tool_catalogue import CASE_TOOLS, OPEN_RUNBOOK_PR_TOOL
 from ops_desk.evidence.tool_runs import run_tool_on_case
+from ops_desk.runbooks.drafts import live_draft
 from ops_desk.tenancy.identity import Identity, UserIdentity
 
 logger = logging.getLogger(__name__)
@@ -162,7 +163,7 @@ async def handle(message: dict[str, object], identity: Identity, case: Case) -> 
         case "ping":
             return {}
         case "tools/list":
-            return {"tools": list(EVIDENCE_TOOLS.values())}
+            return {"tools": list(CASE_TOOLS.values())}
         case "tools/call":
             return await call_tool(params, identity, case)
     raise JsonRpcError(METHOD_NOT_FOUND, f"unknown method {message['method']!r}")
@@ -188,23 +189,35 @@ def core_version() -> str:
 async def call_tool(params: dict[str, object], identity: Identity, case: Case) -> dict[str, object]:
     name = params.get("name")
     arguments = params.get("arguments") or {}
-    if name not in EVIDENCE_TOOLS:
+    if name not in CASE_TOOLS:
         raise JsonRpcError(INVALID_PARAMS, f"unknown tool {name!r}")
     if not isinstance(arguments, dict):
         raise JsonRpcError(INVALID_PARAMS, "arguments must be an object")
-    if not may_call_evidence_tools(identity):
-        raise JsonRpcError(INVALID_REQUEST, "this session may not call evidence tools")
+    if not may_call(identity, str(name)):
+        raise JsonRpcError(INVALID_REQUEST, f"this session may not call {name}")
+    if name == OPEN_RUNBOOK_PR_TOOL["name"]:
+        draft = await sync_to_async(live_draft)(case)
+        if draft is not None:
+            return tool_answer(f"A draft runbook already exists: {draft.draft_url}", True)
     tool_call = await run_tool_on_case(identity, case, str(name), arguments)
-    return {
-        "content": [{"type": "text", "text": text_for_agent(tool_call.status, tool_call.output)}],
-        "isError": tool_call.status != ToolCallStatus.COMPLETED,
-    }
+    text = text_for_agent(tool_call.status, tool_call.output)
+    return tool_answer(text, tool_call.status != ToolCallStatus.COMPLETED)
 
 
-def may_call_evidence_tools(identity: Identity) -> bool:
-    if isinstance(identity, AgentSessionIdentity):
-        return SessionScope.CALL_EVIDENCE_TOOLS in identity.session.scopes
-    return True
+def tool_answer(text: str, is_error: bool) -> dict[str, object]:
+    return {"content": [{"type": "text", "text": text}], "isError": is_error}
+
+
+def may_call(identity: Identity, tool: str) -> bool:
+    """An agent session needs the tool's scope. A logged-in user may call the evidence tools.
+
+    Only an agent drafts runbooks, so a user may not call `open_runbook_pr`.
+    """
+    opens_pr = tool == OPEN_RUNBOOK_PR_TOOL["name"]
+    if not isinstance(identity, AgentSessionIdentity):
+        return not opens_pr
+    needed = SessionScope.OPEN_RUNBOOK_PR if opens_pr else SessionScope.CALL_EVIDENCE_TOOLS
+    return needed in identity.session.scopes
 
 
 def text_for_agent(status: str, output: str) -> str:

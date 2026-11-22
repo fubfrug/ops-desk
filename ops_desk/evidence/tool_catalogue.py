@@ -1,4 +1,4 @@
-"""The evidence tools the core offers over MCP, as MCP tool definitions.
+"""The tools the core offers over MCP, as MCP tool definitions.
 
 Each tool name is also the runner tool name the call is forwarded as. The runner checks the
 arguments again and its local policy has the final say (ADR 0004).
@@ -76,6 +76,38 @@ FORGEJO_READ_TOOL = {
     },
 }
 
+OPEN_RUNBOOK_PR_TOOL = {
+    "name": "open_runbook_pr",
+    "title": "Open a draft runbook PR",
+    "description": (
+        "Use only when the alert has no runbook and no draft runbook exists. Opens a pull "
+        "request that adds one new Markdown runbook to the infrastructure repository, "
+        "through the environment's runner. It cannot change existing files. The case links "
+        "the draft at once, labeled 'draft, unreviewed'. Only the operator merges it."
+    ),
+    "inputSchema": {
+        "type": "object",
+        "properties": {
+            "repository": {"type": "string", "description": "`owner/name`, such as `ops/infra`."},
+            "path": {
+                "type": "string",
+                "description": "New file path ending in `.md`, such as `runbooks/high-load.md`.",
+            },
+            "title": {"type": "string", "description": "Commit message and PR title."},
+            "content": {"type": "string", "description": "The runbook, in Markdown."},
+            "description": {"type": "string", "description": "The PR body. Default: empty."},
+        },
+        "required": ["repository", "path", "title", "content"],
+        "additionalProperties": False,
+    },
+}
+
 EVIDENCE_TOOLS: dict[str, dict[str, object]] = {
     str(tool["name"]): tool for tool in (PROMQL_TOOL, SSH_TOOL, FORGEJO_READ_TOOL)
+}
+
+# Every tool on a case's MCP endpoint: the read-only evidence tools and the one write, the
+# draft runbook PR.
+CASE_TOOLS: dict[str, dict[str, object]] = EVIDENCE_TOOLS | {
+    str(OPEN_RUNBOOK_PR_TOOL["name"]): OPEN_RUNBOOK_PR_TOOL
 }

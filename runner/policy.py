@@ -14,6 +14,11 @@ call outside it, whatever the core says. The file is TOML:
     [credentials.ssh]
     hosts = ["web-1.floorwatch.internal"]
 
+    # The repositories the runbook PR credential may open pull requests in, as owner/name.
+    [credentials.forgejo_pr]
+    endpoints = ["https://git.floorwatch.internal"]
+    repositories = ["floorwatch/infra"]
+
 A missing file means an empty policy, which refuses everything. A malformed file stops the
 runner from starting, so an owner's mistake is loud instead of silently permissive.
 """
@@ -38,11 +43,12 @@ class PolicyRefusalError(Exception):
 
 @dataclass(frozen=True)
 class Policy:
-    """Allowed tool names, and the endpoints and hosts each credential may reach, by name."""
+    """Allowed tool names, and the endpoints, hosts, and repositories each credential reaches."""
 
     allowed_tools: frozenset[str] = frozenset()
     endpoints: dict[str, frozenset[str]] = field(default_factory=dict)
     hosts: dict[str, frozenset[str]] = field(default_factory=dict)
+    repositories: dict[str, frozenset[str]] = field(default_factory=dict)
 
     def check_tool(self, tool: str) -> None:
         """Raises: PolicyRefusalError: the tool is not in `allowed_tools`."""
@@ -62,6 +68,14 @@ class Policy:
         if host not in self.hosts.get(credential_name, frozenset()):
             raise PolicyRefusalError(
                 f"credential {credential_name!r} may not reach host {host} under the local policy"
+            )
+
+    def check_repository(self, credential_name: str, repository: str) -> None:
+        """Raises: PolicyRefusalError: the credential may not write to this repository."""
+        if repository not in self.repositories.get(credential_name, frozenset()):
+            raise PolicyRefusalError(
+                f"credential {credential_name!r} may not reach repository {repository} "
+                "under the local policy"
             )
 
 
@@ -89,6 +103,10 @@ def load_policy(path: Path) -> Policy:
         endpoints={name: endpoint_set(entry, path) for name, entry in credentials.items()},
         hosts={
             name: frozenset(string_list(entry, "hosts", path))
+            for name, entry in credentials.items()
+        },
+        repositories={
+            name: frozenset(string_list(entry, "repositories", path))
             for name, entry in credentials.items()
         },
     )

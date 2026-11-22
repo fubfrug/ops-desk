@@ -10,14 +10,11 @@ from __future__ import annotations
 import asyncio
 import logging
 import secrets
-from collections.abc import Awaitable, Callable
-from functools import wraps
-
-from asgiref.sync import sync_to_async
-from django.db import close_old_connections, connection
 
 from ops_desk.evidence.tool_runs import record_late_reply
+from ops_desk.runbooks.merge_watch import watch_runbook_drafts
 from ops_desk.runners.connections import RunnerConnection, ToolReply, open_connections
+from ops_desk.runners.database_calls import database_call
 from ops_desk.runners.lifecycle import (
     is_revoked,
     record_connect,
@@ -48,27 +45,6 @@ logger = logging.getLogger(__name__)
 
 class AdmissionRefusedError(Exception):
     """The hello is refused. The message is the reason sent to the runner."""
-
-
-def database_call[**Params, Result](
-    function: Callable[Params, Result],
-) -> Callable[Params, Awaitable[Result]]:
-    """Run `function` off the event loop, then release the database connection.
-
-    Django closes connections at the end of each HTTP request. A WebSocket lives far longer,
-    so each database call here closes its connection the same way. Inside an open atomic
-    block (tests run inside one) the block's owner manages the connection instead.
-    """
-
-    @wraps(function)
-    def run_and_release(*args: Params.args, **kwargs: Params.kwargs) -> Result:
-        try:
-            return function(*args, **kwargs)
-        finally:
-            if not connection.in_atomic_block:
-                close_old_connections()
-
-    return sync_to_async(run_and_release)
 
 
 async def serve_runner(transport: Transport, current_version: int = PROTOCOL_VERSION) -> None:
@@ -141,11 +117,20 @@ async def serve_admitted(
             return
         welcome = Welcome(hello.protocol_version, warning, correlation_id=hello.correlation_id)
         await transport.send(encode(welcome))
-        close_reason = await answer_until_closed(connection, runner)
+        close_reason = await answer_with_watch(connection, runner)
     finally:
         # Calls in flight keep waiting: the runner delivers held replies when it reconnects.
         open_connections.remove(runner.pk, connection)
         await database_call(record_disconnect)(runner, close_reason)
+
+
+async def answer_with_watch(connection: RunnerConnection, runner: Runner) -> str:
+    """Answer frames while the merge watch polls draft runbook PRs (ADR 0020) beside them."""
+    watch = asyncio.create_task(watch_runbook_drafts(runner))
+    try:
+        return await answer_until_closed(connection, runner)
+    finally:
+        watch.cancel()
 
 
 async def answer_until_closed(connection: RunnerConnection, runner: Runner) -> str:

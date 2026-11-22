@@ -19,6 +19,7 @@ from ops_desk.cases.operator_actions import (
 )
 from ops_desk.cases.scoped_reads import case_in_scope, cases_in_scope, later_cases
 from ops_desk.cases.timeline import timeline_for
+from ops_desk.runbooks.drafts import runbook_link
 from ops_desk.tenancy.identity import UserIdentity
 
 
@@ -33,6 +34,7 @@ def case_as_json(case: Case) -> dict[str, object]:
         "alert": {"name": case.alert_name, "host": case.host, "service": case.service},
         "opened_at": case.opened_at.isoformat(),
         "runbook_url": case.runbook_url,
+        "runbook": runbook_link(case),
     }
 
 
