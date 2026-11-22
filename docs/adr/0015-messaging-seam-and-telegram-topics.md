@@ -1,4 +1,4 @@
-# ADR 0014: The messaging seam, topic posts from the audit log, and chat account links
+# ADR 0015: The messaging seam, topic posts from the audit log, and chat account links
 
 Status: accepted, 2026-11-22
 
@@ -30,6 +30,9 @@ direct chat. `configured.messenger()` returns the Telegram adapter, or None when
 - Any case action posts. Known actions (`case.open`, `case.transition`, `case.comment`) get
   their own text. An unknown action, such as a triage result before its text exists, posts
   as the action name and its payload.
+- A tool call posts one line when it finishes (`case.tool_result`: tool, status, actor). The
+  request (`case.tool_call`) posts nothing, and neither posts arguments or output. Those stay
+  on the case page.
 - Only `case.open` on a case with severity `page` posts with a notification. All other posts
   are silent, so `ticket` alerts do not ring the phone.
 - If Telegram cannot be reached, the job fails and stays in the queue. Ticket #15 adds the

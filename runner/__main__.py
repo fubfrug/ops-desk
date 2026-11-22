@@ -4,6 +4,8 @@
 - `python -m runner run` connects to the core and stays connected. It is the default.
 
 The runner home (`--home`, or `OPS_DESK_RUNNER_HOME`) holds the private key and the runner ID.
+`run` also reads the local policy file and the held credentials file. Each defaults to a file
+in the runner home; `--policy-file` and `--credentials-file` override them.
 """
 
 from __future__ import annotations
@@ -17,12 +19,17 @@ from pathlib import Path
 
 from runner.credentials import load_credentials
 from runner.enrollment import EnrollmentFailedError, enroll
+from runner.held_credentials import HeldCredentialsFileError
+from runner.policy import PolicyFileError
 from runner.session import HandshakeRefusedError
+from runner.toolbox import Toolbox, load_toolbox
 from runner.websocket_client import run_forever
 
 logger = logging.getLogger("runner")
 
 DEFAULT_HOME = "/var/lib/ops-desk-runner"
+POLICY_FILE = "policy.toml"
+HELD_CREDENTIALS_FILE = "held_credentials.toml"
 LOG_FORMAT = "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
 
 
@@ -38,7 +45,9 @@ def parse_arguments(argv: list[str]) -> argparse.Namespace:
     enroll_command.add_argument("--core-url", required=True)
     enroll_command.add_argument("--token", required=True)
     enroll_command.add_argument("--name", required=True)
-    commands.add_parser("run", help="connect to the core and stay connected")
+    run_command = commands.add_parser("run", help="connect to the core and stay connected")
+    run_command.add_argument("--policy-file", type=Path)
+    run_command.add_argument("--credentials-file", type=Path)
     return parser.parse_args(argv)
 
 
@@ -64,14 +73,28 @@ def run_connected(arguments: argparse.Namespace) -> int:
     except FileNotFoundError:
         logger.critical(f"No runner identity in {arguments.home}. Run `enroll` first.")
         return 1
+    toolbox = toolbox_from_arguments(arguments)
+    if toolbox is None:
+        return 1
     try:
-        asyncio.run(run_forever(credentials))
+        asyncio.run(run_forever(credentials, toolbox))
     except HandshakeRefusedError as refused:
         logger.critical(f"The core refused this runner: {refused.reason}")
         return 2
     except KeyboardInterrupt:
         logger.info("Runner stopped.")
     return 0
+
+
+def toolbox_from_arguments(arguments: argparse.Namespace) -> Toolbox | None:
+    """Load the policy and held credentials. Log why and return None if either is malformed."""
+    policy_file = getattr(arguments, "policy_file", None) or arguments.home / POLICY_FILE
+    credentials_file = getattr(arguments, "credentials_file", None)
+    try:
+        return load_toolbox(policy_file, credentials_file or arguments.home / HELD_CREDENTIALS_FILE)
+    except (PolicyFileError, HeldCredentialsFileError) as error:
+        logger.critical(f"Cannot start: {error}")
+        return None
 
 
 def main(argv: list[str] | None = None) -> int:

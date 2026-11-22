@@ -2,6 +2,9 @@
 
 An action this module does not know yet (a triage result, before its own text exists) still
 posts, as the action name and its payload.
+
+Tool calls post one short line when they finish. Their arguments and output stay on the
+case page, because a phone topic is no place for raw query output.
 """
 
 from __future__ import annotations
@@ -14,6 +17,9 @@ from ops_desk.alerts.models import AlertSource
 from ops_desk.audit.models import AuditEntry
 from ops_desk.cases.models import Case
 from ops_desk.tenancy.identity import ActorType
+
+# Case actions that never post. The tool call's result posts instead.
+UNPOSTED_ACTIONS = frozenset({"case.tool_call"})
 
 
 def topic_title(case: Case) -> str:
@@ -28,6 +34,8 @@ def event_text(entry: AuditEntry, case: Case) -> str:
         return f"State: {entry.payload['from']} -> {entry.payload['to']} ({actor_label(entry)})"
     if entry.action == "case.comment":
         return f"{actor_label(entry)}: {entry.payload['body']}"
+    if entry.action == "case.tool_result":
+        return f"Tool {entry.payload['tool']}: {entry.payload['status']} ({actor_label(entry)})"
     return f"{entry.action} ({actor_label(entry)}): {json.dumps(entry.payload, sort_keys=True)}"
 
 

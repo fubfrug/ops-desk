@@ -1,6 +1,7 @@
 """The runner end of the protocol: the handshake, then heartbeats and answers until close.
 
-Runs over any `Transport`. `runner.websocket_client` supplies a WebSocket in production, and
+Each tool call runs in its own task, so a slow query does not hold up heartbeats or other
+calls. Runs over any `Transport`. `runner.websocket_client` supplies a WebSocket in production, and
 tests supply an in-memory pair.
 """
 
@@ -9,9 +10,11 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+from collections.abc import Coroutine
 
 from runner import RUNNER_VERSION
 from runner.credentials import RunnerCredentials
+from runner.toolbox import Toolbox
 from runner_protocol.messages import (
     HEARTBEAT_INTERVAL_SECONDS,
     PROTOCOL_VERSION,
@@ -26,7 +29,7 @@ from runner_protocol.messages import (
     encode,
 )
 from runner_protocol.signing import sign_hello
-from runner_protocol.transport import Transport
+from runner_protocol.transport import Transport, TransportClosedError
 
 logger = logging.getLogger(__name__)
 
@@ -73,8 +76,11 @@ async def run_session(
     transport: Transport,
     credentials: RunnerCredentials,
     heartbeat_interval: float = HEARTBEAT_INTERVAL_SECONDS,
+    toolbox: Toolbox | None = None,
 ) -> None:
     """Handshake, then send heartbeats and answer the core until the link closes.
+
+    With no `toolbox`, the runner has an empty policy and refuses every tool call.
 
     Raises:
         TransportClosedError: the link closed. The caller decides whether to reconnect.
@@ -82,14 +88,47 @@ async def run_session(
     """
     await handshake(transport, credentials)
     logger.info(f"Connected to the core as runner {credentials.runner_id}")
-    heartbeats = asyncio.create_task(send_heartbeats(transport, heartbeat_interval))
+    session = SessionTasks(transport, toolbox or Toolbox())
+    session.start(send_heartbeats(transport, heartbeat_interval))
     try:
         while True:
-            await answer(transport, await transport.receive())
+            session.answer(await transport.receive())
     finally:
-        heartbeats.cancel()
-        with contextlib.suppress(asyncio.CancelledError, Exception):
-            await heartbeats
+        await session.stop()
+
+
+class SessionTasks:
+    """The background tasks of one session: heartbeats and the tool calls in flight."""
+
+    def __init__(self, transport: Transport, toolbox: Toolbox) -> None:
+        self.transport = transport
+        self.toolbox = toolbox
+        self.tasks: set[asyncio.Task[None]] = set()
+
+    def start(self, work: Coroutine[object, object, None]) -> None:
+        task = asyncio.create_task(work)
+        self.tasks.add(task)
+        task.add_done_callback(self.tasks.discard)
+
+    def answer(self, text: str) -> None:
+        try:
+            message = decode(text)
+        except ProtocolError as error:
+            logger.warning(f"Core sent a malformed frame: {error}")
+            return
+        if isinstance(message, ToolCall):
+            self.start(answer_tool_call(self.transport, self.toolbox, message))
+            return
+        if isinstance(message, Refusal):
+            logger.warning(f"Core refused message {message.correlation_id}: {message.reason}")
+
+    async def stop(self) -> None:
+        """Cancel the tasks. A call still running loses its result (held results: ticket #10)."""
+        for task in list(self.tasks):
+            task.cancel()
+        for task in list(self.tasks):
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await task
 
 
 async def send_heartbeats(transport: Transport, interval: float) -> None:
@@ -98,16 +137,9 @@ async def send_heartbeats(transport: Transport, interval: float) -> None:
         await asyncio.sleep(interval)
 
 
-async def answer(transport: Transport, text: str) -> None:
+async def answer_tool_call(transport: Transport, toolbox: Toolbox, call: ToolCall) -> None:
+    reply = await toolbox.answer(call)
     try:
-        message = decode(text)
-    except ProtocolError as error:
-        logger.warning(f"Core sent a malformed frame: {error}")
-        return
-    if isinstance(message, ToolCall):
-        # Tool executors and the local policy arrive with the evidence tools ticket.
-        reason = f"tool {message.tool!r} is not available on this runner"
-        await transport.send(encode(Refusal(reason, correlation_id=message.correlation_id)))
-        return
-    if isinstance(message, Refusal):
-        logger.warning(f"Core refused message {message.correlation_id}: {message.reason}")
+        await transport.send(encode(reply))
+    except TransportClosedError:
+        logger.warning(f"Link closed before the result of tool call {call.correlation_id} left")

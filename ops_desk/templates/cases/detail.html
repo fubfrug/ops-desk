@@ -54,6 +54,10 @@
         {% if item.kind == "comment" %}
           <strong>{{ item.author.name }}</strong> ({{ item.author.type }}):
           <span style="white-space: pre-wrap">{{ item.body }}</span>
+        {% elif item.kind == "tool_call" %}
+          {{ item.actor.type }}:{{ item.actor.id }} called <code>{{ item.tool }}</code>
+          ({{ item.status }}) with <code>{{ item.arguments }}</code>
+          <pre>{{ item.output }}</pre>
         {% elif item.from %}
           {{ item.actor.type }}:{{ item.actor.id }} moved the case {{ item.from }} → {{ item.to }}
         {% else %}

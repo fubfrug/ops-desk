@@ -14,6 +14,7 @@ from contextvars import ContextVar
 from ops_desk import jobs
 from ops_desk.audit.models import AuditEntry
 from ops_desk.messaging import configured
+from ops_desk.messaging.case_event_text import UNPOSTED_ACTIONS
 
 # True while the bot turns a chat message into a comment. That comment is already in the
 # topic, so posting it back would show it twice.
@@ -33,6 +34,8 @@ def written_from_chat() -> Iterator[None]:
 def queue_case_event(sender: type, instance: AuditEntry, created: bool, **kwargs: object) -> None:
     """The `post_save` receiver for audit entries. The job runs only if the entry commits."""
     if not created or instance.target_type != "case" or _from_chat.get():
+        return
+    if instance.action in UNPOSTED_ACTIONS:
         return
     if configured.messenger() is None:
         return
