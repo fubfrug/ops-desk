@@ -7,33 +7,22 @@ the real one.
 
 from __future__ import annotations
 
-import asyncio
 import logging
 from pathlib import Path
 
 import pytest
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from scripted_core import call_runner
 
-from runner.credentials import RunnerCredentials
 from runner.evidence_backends import EvidenceBackendError, PromqlRequest
 from runner.policy import PolicyFileError
-from runner.session import run_session
 from runner.toolbox import Toolbox, load_toolbox
 from runner_protocol.messages import (
-    Challenge,
-    Heartbeat,
-    Hello,
     Refusal,
     ToolCall,
     ToolError,
     ToolResult,
-    Welcome,
-    decode,
-    encode,
 )
-from runner_protocol.transport import InMemoryTransport, memory_transport_pair
 
-CREDENTIALS = RunnerCredentials("12", "http://core.test", Ed25519PrivateKey.generate())
 PROMETHEUS_URL = "http://prometheus.test:9090"
 PROMETHEUS_TOKEN = "prom-token-5f1e9c2a"
 
@@ -72,39 +61,6 @@ def toolbox_from_files(tmp_path: Path, prometheus: FakePrometheus, policy: str =
     credentials_file = tmp_path / "credentials.toml"
     credentials_file.write_text(HELD_CREDENTIALS)
     return load_toolbox(policy_file, credentials_file, prometheus=prometheus)
-
-
-async def welcome_runner(core_end: InMemoryTransport) -> None:
-    await core_end.send(encode(Challenge(nonce="nonce")))
-    hello = decode(await core_end.receive())
-    assert isinstance(hello, Hello)
-    await core_end.send(encode(Welcome(hello.protocol_version, None, hello.correlation_id)))
-
-
-async def next_non_heartbeat(core_end: InMemoryTransport) -> object:
-    while True:
-        message = decode(await core_end.receive())
-        if not isinstance(message, Heartbeat):
-            return message
-
-
-def call_runner(toolbox: Toolbox, call: ToolCall) -> object:
-    """Send one tool call to a runner session and return its reply."""
-
-    async def scenario() -> object:
-        core_end, runner_end = memory_transport_pair()
-        session = asyncio.create_task(run_session(runner_end, CREDENTIALS, 60, toolbox))
-        try:
-            async with asyncio.timeout(5):
-                await welcome_runner(core_end)
-                await core_end.send(encode(call))
-                return await next_non_heartbeat(core_end)
-        finally:
-            await core_end.close("script finished")
-            with pytest.raises(Exception, match="script finished"):
-                await session
-
-    return asyncio.run(scenario())
 
 
 def promql_call(**arguments: object) -> ToolCall:

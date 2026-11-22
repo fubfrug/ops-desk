@@ -5,38 +5,17 @@ from __future__ import annotations
 import asyncio
 
 import pytest
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from scripted_core import CREDENTIALS, next_non_heartbeat, welcome_runner
 
-from runner.credentials import RunnerCredentials
 from runner.session import run_session
 from runner_protocol.messages import (
-    Challenge,
     Heartbeat,
-    Hello,
     Refusal,
     ToolCall,
-    Welcome,
     decode,
     encode,
 )
 from runner_protocol.transport import InMemoryTransport, memory_transport_pair
-
-CREDENTIALS = RunnerCredentials("12", "http://core.test", Ed25519PrivateKey.generate())
-
-
-async def welcome_runner(core_end: InMemoryTransport) -> None:
-    """Play the core's side of the handshake without checking the signature."""
-    await core_end.send(encode(Challenge(nonce="nonce")))
-    hello = decode(await core_end.receive())
-    assert isinstance(hello, Hello)
-    await core_end.send(encode(Welcome(hello.protocol_version, None, hello.correlation_id)))
-
-
-async def next_non_heartbeat(core_end: InMemoryTransport) -> object:
-    while True:
-        message = decode(await core_end.receive())
-        if not isinstance(message, Heartbeat):
-            return message
 
 
 async def run_against_script(script: object) -> object:
