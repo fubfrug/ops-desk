@@ -131,9 +131,8 @@ def queue_waiting_triages(environment_id: int) -> None:
     """
     for case in cases_waiting_for_triage(environment_id):
         try:
-            triage_case.configure(
-                lock=f"case-triage:{case.pk}", queueing_lock=f"case-triage:{case.pk}"
-            ).defer(case_id=case.pk)
+            lock = triage_lock(case.pk)
+            triage_case.configure(lock=lock, queueing_lock=lock).defer(case_id=case.pk)
         except AlreadyEnqueued:
             continue
 
@@ -144,7 +143,12 @@ def queue_triage(case: Case) -> None:
     The per-case lock runs one triage job per case at a time. The job itself skips a case
     that is no longer `open`, so a duplicate or retried job never starts a second session.
     """
-    triage_case.configure(lock=f"case-triage:{case.pk}").defer(case_id=case.pk)
+    triage_case.configure(lock=triage_lock(case.pk)).defer(case_id=case.pk)
+
+
+def triage_lock(case_id: int) -> str:
+    """The per-case job lock. Both queueing paths must use it to exclude each other."""
+    return f"case-triage:{case_id}"
 
 
 @app.periodic(cron="*/5 * * * *")
