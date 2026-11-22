@@ -1,0 +1,97 @@
+# ADR 0021: Triage guards and housekeeping jobs
+
+Status: accepted, 2026-11-22
+
+## Context
+
+Ticket #12 bounds what triage can cost and keeps the database bounded. The spec's
+[Guards](../spec.md#guards) section asks for at most 2 sessions at once, a token and time
+budget per case, one triage per storm, and Sonnet by default, all as settings. Issue #1
+confirmed that an overrun stops the session and moves the case to `awaiting-human`.
+[ADR 0006](0006-procrastinate-job-queue.md#consequences) leaves two jobs to ops-desk: a
+stalled-job policy per job type, and time limits for long jobs. Sessions themselves are in
+[ADR 0019](0019-agent-sessions-and-triage.md). The ticket leaves open
+where each guard sits, what "wait" means, and what a storm group is.
+
+## Decision
+
+### Concurrency limit
+
+- The limit is the `max_concurrent_agent_sessions` setting, per environment. A running
+  session counts until its `expires_at`. After that its token no longer works, so it holds
+  no slot.
+- `start_triage` takes a transaction advisory lock on the environment's slots, counts the
+  running sessions, and starts a session only if a slot is free. Two triages never both
+  take the last slot.
+- A triage with no free slot leaves its case `open` and ends its job. It does not block a
+  worker slot or retry on a timer.
+- When a session ends, `triage_case` queues triage again for every `open` case in the
+  environment, with a queueing lock per case so a case is queued once. The `sweep_triage`
+  job does the same every minute, in case a crashed job never reached that hand-off.
+
+### Budget
+
+- `run_within_budget` (in `ops_desk/agents/session_budget.py`) checks the session every
+  5 seconds. Over `case_token_budget` tokens, or past `case_time_budget_minutes` on the
+  core's clock, it calls `stop()`.
+- The runtime seam gains `wait_for_end(timeout_seconds)` and `tokens_so_far()`. The Claude
+  Code adapter counts input and output tokens over the `assistant` events in its
+  `stream-json` output, once per message ID. That is the same measure as `tokens_used`.
+- A stopped session gets the new state `stopped`. Its result keeps whatever fields the
+  agent gave, and `problem` starts with "budget exceeded" and says which budget. The case
+  moves to `awaiting-human`, as with every triage in slice 1.
+
+### Storm grouping
+
+- More than `storm_case_threshold` cases opening inside `storm_window_seconds` is a storm.
+  A triage is grouped when a storm is under way as the triage starts, or was under way when
+  its case opened. The second check keeps a case that waited out a long storm in the group.
+- A grouped triage covers every `open` case in the environment. One session runs on the
+  first case's MCP endpoint. Its prompt lists the other cases. Every covered case moves to
+  `triaging`, gets the same `case.triage_result`, and moves to `awaiting-human`.
+- `AgentSession.covered_cases` records the group, the session's own case included. Case
+  reads (API and web) list every session that covered the case.
+- The session token still reaches only its own case. The agent learns about the other
+  cases from the prompt. The evidence tools act on the environment, so the agent needs no
+  other case's endpoint.
+
+### Housekeeping
+
+| Job | Schedule | What it does |
+|---|---|---|
+| `purge_agent_transcripts` | daily | Empties the transcript of each session that ended more than `transcript_retention_days` ago. Keeps the row, the result, the case, and the audit log. Writes one audit entry per environment, with the `transcript_purge` system timer as the actor. |
+| `purge_finished_jobs` | daily | Deletes queue jobs, failed ones included, that finished more than 30 days ago. The audit log is the record, not the queue. |
+| `sweep_triage` | every minute | Ends each running session more than 5 minutes past `expires_at` as `failed` ("lost"), moves its cases to `awaiting-human`, then queues waiting cases. |
+| `retry_stalled_jobs` | every minute | Applies `STALLED_JOB_POLICY`. |
+
+- `STALLED_JOB_POLICY` in `ops_desk/jobs.py` names a policy, `retry` or `never-retry`, for
+  every job type. Every slice 1 type is `retry`. A type missing from the table is treated
+  as `never-retry`, and a test fails until the type is added, so slice 3 cannot forget.
+- `finish_triage` locks the session and does nothing if it already ended, so the triage job
+  and the sweep can both reach a session at the end of its budget.
+
+### The worker image
+
+`docker/core.Dockerfile` copies Claude Code's native binary, version 2.1.323 (the npm
+`stable` tag on 2026-11-22), from a `node:22-slim` build stage. Node does not ship in the
+final image. The core and the worker share the image, so the core carries the binary too.
+
+## Consequences
+
+- At most `max_concurrent_agent_sessions` worker slots are busy with sessions. A waiting
+  case starts within about a minute of a free slot, even if a hand-off is lost.
+- A storm of N cases costs one session per batch instead of N.
+- A crashed triage job leaves its case `triaging` for up to the time budget plus 5 minutes.
+- The image grows by about 360 MB. A separate worker image can come later if that matters.
+- The budget counts input and output tokens only, not cache reads, as `tokens_used` does.
+
+## Alternatives considered
+
+- **Retry a waiting triage on a timer (`RetryStrategy` or `schedule_in`).** Rejected: it
+  delays every waiting case by the timer, and it needs a retry bound that a long storm could
+  pass.
+- **Hold the job until a slot frees.** Rejected: it blocks a worker slot for nothing.
+- **A storm group of only the cases inside the window.** Rejected: a case that waited out a
+  long group session would then get its own session after the window passed.
+- **A global concurrency limit.** Not now: settings are per environment, and slice 1 has one
+  environment. Revisit with the spend cap.

@@ -1,7 +1,17 @@
 # The ops-desk core: Django and the runner WebSocket, served by one uvicorn process (ADR 0011).
+# The worker runs the same image, and its triage jobs start Claude Code (ADR 0019).
+
+# npm fetches Claude Code's native binary for the build platform. The final image copies only
+# that binary, not Node. Pin the version: an upgrade is a reviewed change, never automatic.
+FROM node:22-slim AS claude-code
+ARG CLAUDE_CODE_VERSION=2.1.323
+RUN npm install --global --no-fund --no-audit "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
+
 FROM python:3.14-slim
 
 COPY --from=ghcr.io/astral-sh/uv:0.11.7 /uv /usr/local/bin/uv
+COPY --from=claude-code /usr/local/lib/node_modules/@anthropic-ai/claude-code/bin/claude.exe \
+    /usr/local/bin/claude
 
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
