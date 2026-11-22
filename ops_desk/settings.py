@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     "ops_desk.settings_store",
     "ops_desk.cases",
     "ops_desk.alerts",
+    "ops_desk.runners",
 ]
 
 MIDDLEWARE = [

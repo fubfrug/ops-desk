@@ -1,0 +1,50 @@
+"""The runner page: state and version of each runner, enrollment, and revoke.
+
+It calls the same services as the JSON API. `LoginRequiredMiddleware` guards every view.
+"""
+
+from __future__ import annotations
+
+from django.http import HttpRequest, HttpResponse
+from django.shortcuts import redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_GET, require_POST
+
+from ops_desk.runners.access import MANAGING_ROLES, managed_environment, managed_runner
+from ops_desk.runners.api import runners_in_scope
+from ops_desk.runners.enrollment import IssuedToken, create_enrollment_token
+from ops_desk.runners.lifecycle import revoke_runner
+from ops_desk.tenancy.models import Environment
+
+
+def page_context(request: HttpRequest, issued: IssuedToken | None = None) -> dict[str, object]:
+    now = timezone.now()
+    runners = [(runner, runner.state(now)) for runner in runners_in_scope(request.user)]
+    managed = Environment.objects.filter(
+        roles__user=request.user, roles__role__in=MANAGING_ROLES
+    ).order_by("slug")
+    return {
+        "runners": runners,
+        "managed_environments": managed,
+        "issued": issued,
+        "core_url": request.build_absolute_uri("/").rstrip("/"),
+    }
+
+
+@require_GET
+def runner_page(request: HttpRequest) -> HttpResponse:
+    return render(request, "runners/list.html", page_context(request))
+
+
+@require_POST
+def enroll_page(request: HttpRequest) -> HttpResponse:
+    """Create a token and show it, with the enroll command, on this response only."""
+    environment = managed_environment(request.user, request.POST.get("environment", ""))
+    issued = create_enrollment_token(request.user, environment)
+    return render(request, "runners/list.html", page_context(request, issued))
+
+
+@require_POST
+def revoke_page(request: HttpRequest, runner_id: int) -> HttpResponse:
+    revoke_runner(request.user, managed_runner(request.user, runner_id))
+    return redirect("runners")

@@ -18,6 +18,22 @@ You need Docker and [uv](https://docs.astral.sh/uv/).
 The core listens on port 8080 and Postgres on port 5433, both on `127.0.0.1`. Set
 `OPS_DESK_HTTP_PORT` or `OPS_DESK_DB_PORT` to change them.
 
+### Enroll the local runner
+
+The runner container restarts until it is enrolled.
+
+1. Open `http://127.0.0.1:8080/runners/` and log in.
+2. Select the environment and click **Create enrollment token**. The token works once and
+   expires after one hour.
+3. Run the enroll command with that token:
+
+```bash
+docker compose run --rm runner python -m runner enroll \
+    --core-url http://core:8000 --token <token> --name local
+```
+
+4. Refresh the runner page. The runner shows `online` with its protocol and runner versions.
+
 ## Run the checks
 
 1. Start Postgres: `docker compose up -d --wait db`.
@@ -52,3 +68,4 @@ CI runs the same four checks on every push and pull request.
 | [0005](docs/adr/0005-organization-and-environment-scoping.md) | Scope records by organization and environment from the start |
 | [0006](docs/adr/0006-procrastinate-job-queue.md) | Use Procrastinate as the job queue |
 | [0007](docs/adr/0007-repo-layout-and-runner-language.md) | One repo, two top-level packages, runner in Python |
+| [0011](docs/adr/0011-runner-websocket-in-the-core-asgi-app.md) | The runner WebSocket lives in the core's ASGI app, without Django Channels |

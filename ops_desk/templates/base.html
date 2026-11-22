@@ -13,6 +13,7 @@
         <a href="{% url 'cases' %}">Cases</a>
         <a href="{% url 'audit' %}">Audit log</a>
         <a href="{% url 'settings' %}">Settings</a>
+        <a href="{% url 'runners' %}">Runners</a>
         <form method="post" action="{% url 'logout' %}" style="display:inline">
           {% csrf_token %}
           <span>{{ user.get_username }}</span>
