@@ -145,3 +145,4 @@ CI runs the same four checks on every push and pull request.
 | [0016](docs/adr/0016-email-fallback-and-health-metrics.md) | Email fallback as its own job, and health metrics read from the database |
 | [0017](docs/adr/0017-pause-on-disconnect-and-late-tool-replies.md) | The runner holds replies across a dropped link, and late replies land on their record |
 | [0018](docs/adr/0018-read-only-ssh-and-forgejo-tools.md) | Read-only SSH through a ForceCommand key, and Forgejo read through the contents API |
+| [0019](docs/adr/0019-agent-sessions-and-triage.md) | Agent sessions, session tokens, and the triage job |
