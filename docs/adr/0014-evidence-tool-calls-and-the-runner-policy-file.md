@@ -76,3 +76,15 @@ failed call differs from a refused one.
   show a failed call as completed.
 - **YAML for the policy file.** Rejected: it needs a third-party parser in the runner image.
   TOML parses with the standard library.
+
+## Amendments
+
+### 2026-11-22: HTTP tools follow no redirect
+
+The policy checks only the endpoint a call starts at. Python's default redirect handler
+follows a redirect to any host and copies the `Authorization` header, so a held credential
+could reach a host the policy never listed, or drop from HTTPS to HTTP. The runner's HTTP
+helper (`runner.evidence_backends.send`, used by PromQL, Forgejo reads, and runbook PRs)
+now refuses every redirect and reports it as a tool error. Checking each hop against the
+policy was rejected: the Prometheus and Forgejo APIs do not need redirects, and a refusal
+has no hop logic to get wrong.
