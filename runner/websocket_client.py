@@ -22,7 +22,7 @@ from runner.session import run_session
 from runner.toolbox import Toolbox
 from runner_protocol.endpoints import CONNECT_PATH
 from runner_protocol.messages import ProtocolError
-from runner_protocol.transport import TransportClosedError
+from runner_protocol.transport import MAX_CLOSE_REASON, TransportClosedError
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +50,7 @@ class WebSocketTransport:
         return frame if isinstance(frame, str) else frame.decode()
 
     async def close(self, reason: str) -> None:
-        await self.connection.close(reason=reason[:120])
+        await self.connection.close(reason=reason[:MAX_CLOSE_REASON])
 
 
 def close_reason(closed: ConnectionClosed) -> str:

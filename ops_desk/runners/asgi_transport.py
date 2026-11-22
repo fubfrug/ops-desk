@@ -8,13 +8,10 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from ops_desk.runners.gateway import serve_runner
-from runner_protocol.transport import TransportClosedError
+from runner_protocol.transport import MAX_CLOSE_REASON, TransportClosedError
 
 type Receive = Callable[[], Awaitable[dict[str, Any]]]
 type Send = Callable[[dict[str, Any]], Awaitable[None]]
-
-# WebSocket close reasons must fit in a control frame (123 bytes).
-MAX_CLOSE_REASON = 120
 
 
 class AsgiWebSocketTransport:

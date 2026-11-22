@@ -9,6 +9,9 @@ from __future__ import annotations
 import asyncio
 from typing import Protocol
 
+# WebSocket close reasons must fit in a control frame (123 bytes). Both ends cut to this length.
+MAX_CLOSE_REASON = 120
+
 
 class TransportClosedError(Exception):
     """The connection is closed. The message holds the close reason when one is known."""

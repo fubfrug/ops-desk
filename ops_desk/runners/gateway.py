@@ -16,6 +16,7 @@ from ops_desk.runbooks.merge_watch import watch_runbook_drafts
 from ops_desk.runners.connections import RunnerConnection, open_connections
 from ops_desk.runners.database_calls import database_call
 from ops_desk.runners.lifecycle import (
+    REVOKED_CLOSE_REASON,
     is_revoked,
     record_connect,
     record_disconnect,
@@ -113,7 +114,7 @@ async def serve_admitted(
     try:
         # A revoke that landed between admission and registration found nothing to drop.
         if await database_call(is_revoked)(runner):
-            close_reason = "runner revoked"
+            close_reason = REVOKED_CLOSE_REASON
             await transport.close(close_reason)
             return
         welcome = Welcome(hello.protocol_version, warning, correlation_id=hello.correlation_id)
