@@ -52,7 +52,6 @@ MIDDLEWARE = [
 ]
 
 ROOT_URLCONF = "ops_desk.urls"
-WSGI_APPLICATION = "ops_desk.wsgi.application"
 
 TEMPLATES = [
     {
