@@ -48,6 +48,49 @@ def test_a_ticket_case_gets_a_topic_without_ringing_the_operator(
     assert "ticket" in opening.text
 
 
+def test_a_reopened_page_case_rings_the_operator_again(
+    client: Client,
+    messenger: FakeMessenger,
+    run_jobs: Callable[[], None],
+    staging_source_token: str,
+    staging_user: User,
+) -> None:
+    case_id = open_case(client, staging_source_token, severity="page")
+    client.force_login(staging_user)
+    client.post(f"/cases/{case_id}/resolve/")
+    run_jobs()
+    refire = webhook_body(alert(severity="page", starts_at="2026-11-22T11:00:00Z"))
+
+    post_webhook(client, refire, staging_source_token)
+    run_jobs()
+
+    posts = messenger.posts_to(messenger.topic_titled(f"#{case_id} "))
+    [reopening] = [post for post in posts if post.text.startswith("State: resolved -> open")]
+    assert reopening.notify is True
+    [resolving] = [post for post in posts if post.text.startswith("State: open -> resolved")]
+    assert resolving.notify is False
+
+
+def test_a_reopened_ticket_case_stays_silent(
+    client: Client,
+    messenger: FakeMessenger,
+    run_jobs: Callable[[], None],
+    staging_source_token: str,
+    staging_user: User,
+) -> None:
+    case_id = open_case(client, staging_source_token, severity="ticket")
+    client.force_login(staging_user)
+    client.post(f"/cases/{case_id}/resolve/")
+    run_jobs()
+    refire = webhook_body(alert(severity="ticket", starts_at="2026-11-22T11:00:00Z"))
+
+    post_webhook(client, refire, staging_source_token)
+    run_jobs()
+
+    posts = messenger.posts_to(messenger.topic_titled(f"#{case_id} "))
+    assert not any(post.notify for post in posts)
+
+
 def test_a_web_comment_and_a_resolve_post_to_the_same_topic_in_order(
     client: Client,
     messenger: FakeMessenger,

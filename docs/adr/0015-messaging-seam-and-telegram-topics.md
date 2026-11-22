@@ -33,8 +33,10 @@ direct chat. `configured.messenger()` returns the Telegram adapter, or None when
 - A tool call posts one line when it finishes (`case.tool_result`: tool, status, actor). The
   request (`case.tool_call`) posts nothing, and neither posts arguments or output. Those stay
   on the case page.
-- Only `case.open` on a case with severity `page` posts with a notification. All other posts
-  are silent, so `ticket` alerts do not ring the phone.
+- On a case with severity `page`, `case.open` and a reopen (`resolved` -> `open` when the
+  alert fires again) post with a notification. All other posts are silent, so `ticket`
+  alerts do not ring the phone. The reopen rule was added on 2026-11-22 for story 9; a
+  ringing post that cannot reach Telegram also goes to the email fallback.
 - If Telegram cannot be reached, the job fails and stays in the queue. Ticket #15 adds the
   email fallback.
 

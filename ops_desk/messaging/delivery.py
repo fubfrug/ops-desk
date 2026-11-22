@@ -10,7 +10,7 @@ import logging
 
 from ops_desk.audit.log import CaseAction
 from ops_desk.audit.models import AuditEntry
-from ops_desk.cases.models import Case
+from ops_desk.cases.models import Case, CaseState
 from ops_desk.cases.scoped_reads import case_in_scope
 from ops_desk.messaging import configured
 from ops_desk.messaging.case_event_text import event_text, topic_title
@@ -24,7 +24,8 @@ logger = logging.getLogger(__name__)
 
 DELIVERY_JOB = SystemTimer(job="post_case_event")
 
-# Severities that ring the operator's phone when their case opens. `ticket` stays silent.
+# Severities that ring the operator's phone when their case opens or reopens. `ticket` stays
+# silent.
 NOTIFYING_SEVERITIES = frozenset({"page"})
 
 
@@ -79,4 +80,16 @@ def notifies_operator(audit_entry_id: int) -> bool:
 
 
 def rings_operator(entry: AuditEntry, case: Case) -> bool:
-    return entry.action == CaseAction.OPEN and case.severity in NOTIFYING_SEVERITIES
+    """True when a `page` case opens, or reopens because its alert fired again (story 9)."""
+    if case.severity not in NOTIFYING_SEVERITIES:
+        return False
+    return entry.action == CaseAction.OPEN or is_reopen(entry)
+
+
+def is_reopen(entry: AuditEntry) -> bool:
+    payload = entry.payload
+    return (
+        entry.action == CaseAction.TRANSITION
+        and payload.get("from") == CaseState.RESOLVED
+        and payload.get("to") == CaseState.OPEN
+    )
