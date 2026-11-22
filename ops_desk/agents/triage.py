@@ -5,7 +5,9 @@ The case moves `open` -> `triaging` when the session starts and `triaging` ->
 own). The agent session is the actor of both moves and of the result. Its token dies when
 the session ends, because only a running session's token authenticates.
 
-Ticket #12 adds the guards around the session: concurrency, budget, and storms.
+Guards (ticket #12): a session starts only while a concurrency slot is free
+(`triage_guards`), in a storm one session covers every waiting case (`storm`), and a
+session that goes over its budget is stopped (`session_budget`).
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ from ops_desk.agents.identity import AgentSessionIdentity
 from ops_desk.agents.models import TRIAGE_SCOPES, AgentSession, SessionState
 from ops_desk.agents.runtime import AgentRuntimeError, SessionOutcome, SessionRequest
 from ops_desk.agents.session_budget import run_within_budget
+from ops_desk.agents.storm import cases_to_cover, storm_prompt_section
 from ops_desk.agents.triage_guards import free_session_slots, lock_session_slots
 from ops_desk.agents.triage_prompt import triage_prompt
 from ops_desk.agents.triage_result import normalized_result
@@ -56,6 +59,7 @@ def run_triage(case_id: int) -> bool:
 
 
 def start_triage(case_id: int) -> StartedTriage | None:
+    """Start the session if the case is `open` and a slot is free; otherwise return None."""
     with transaction.atomic():
         case = Case.objects.select_for_update().select_related("environment").get(pk=case_id)
         if case.state != CaseState.OPEN:
@@ -65,31 +69,51 @@ def start_triage(case_id: int) -> StartedTriage | None:
         if free_session_slots(case.environment) == 0:
             logger.info(f"Triage of case {case_id} waits: every agent session slot is taken")
             return None
-        session, token = open_session(case)
-        identity = AgentSessionIdentity(session)
+        return begin_session(cases_to_cover(case))
+
+
+def begin_session(covered: list[Case]) -> StartedTriage:
+    """Open one session for the covered cases, the first being the one the job is for.
+
+    Every covered case moves to `triaging`. The session's MCP endpoint is the first case's.
+    """
+    lead = covered[0]
+    session, token = open_session(covered)
+    identity = AgentSessionIdentity(session)
+    for case in covered:
         transition(case, CaseState.TRIAGING, identity)
-        request = SessionRequest(
-            prompt=triage_prompt(case, identity),
-            mcp_url=settings.CORE_URL + reverse("case-mcp", args=[case.pk]),
-            session_token=token,
-            model=session.model,
-            token_budget=current_value(case.environment, "case_token_budget"),
-            time_budget_seconds=60 * current_value(case.environment, "case_time_budget_minutes"),
-        )
+    request = SessionRequest(
+        prompt="\n\n".join(
+            filter(None, [triage_prompt(lead, identity), storm_prompt_section(covered)])
+        ),
+        mcp_url=settings.CORE_URL + reverse("case-mcp", args=[lead.pk]),
+        session_token=token,
+        model=session.model,
+        token_budget=current_value(lead.environment, "case_token_budget"),
+        time_budget_seconds=60 * current_value(lead.environment, "case_time_budget_minutes"),
+    )
     return StartedTriage(session, request)
 
 
-def open_session(case: Case) -> tuple[AgentSession, str]:
-    """Create the session and its token, and audit the start with the session's scopes."""
-    minutes = current_value(case.environment, "case_time_budget_minutes")
+def open_session(covered: list[Case]) -> tuple[AgentSession, str]:
+    """Create the session and its token, and audit the start on every covered case."""
+    lead = covered[0]
+    minutes = current_value(lead.environment, "case_time_budget_minutes")
     session, token = AgentSession.start(
-        case=case,
+        case=lead,
         scopes=TRIAGE_SCOPES,
-        model=current_value(case.environment, "triage_model"),
+        model=current_value(lead.environment, "triage_model"),
         expires_at=clock.now() + timedelta(minutes=minutes),
     )
-    payload = {"agent_session_id": session.pk, "model": session.model, "scopes": session.scopes}
-    audit_on_case(session, "agent_session.start", payload)
+    session.covered_cases.set(covered)
+    payload = {
+        "agent_session_id": session.pk,
+        "model": session.model,
+        "scopes": session.scopes,
+        "covered_cases": [case.pk for case in covered],
+    }
+    for case in covered:
+        audit_on_case(session, case, "agent_session.start", payload)
     return session, token
 
 
@@ -129,16 +153,19 @@ def finish_triage(session: AgentSession, end: SessionEnd) -> None:
         session.tokens_used = outcome.tokens_used
         session.save(update_fields=["state", "ended_at", "result", "transcript", "tokens_used"])
         payload = {"agent_session_id": session.pk, "result": result}
-        audit_on_case(session, "case.triage_result", payload)
-        transition(session.case, CaseState.AWAITING_HUMAN, AgentSessionIdentity(session))
+        for case in session.covered_cases.order_by("pk"):
+            audit_on_case(session, case, "case.triage_result", payload)
+            transition(case, CaseState.AWAITING_HUMAN, AgentSessionIdentity(session))
 
 
-def audit_on_case(session: AgentSession, action: str, payload: dict[str, object]) -> None:
+def audit_on_case(
+    session: AgentSession, case: Case, action: str, payload: dict[str, object]
+) -> None:
     record(
         actor=AgentSessionIdentity(session),
         environment=session.environment,
         action=action,
         target_type="case",
-        target_id=str(session.case_id),
+        target_id=str(case.pk),
         payload=payload,
     )

@@ -63,6 +63,8 @@ class AgentSession(models.Model):
         "tenancy.Environment", on_delete=models.PROTECT, related_name="agent_sessions"
     )
     case = models.ForeignKey("cases.Case", on_delete=models.PROTECT, related_name="agent_sessions")
+    # Every case the session triages: its own `case`, plus the rest of a storm group.
+    covered_cases = models.ManyToManyField("cases.Case", related_name="covering_sessions")
     token_hash = models.CharField(max_length=64, unique=True)
     scopes = models.JSONField()
     model = models.CharField(max_length=100)
