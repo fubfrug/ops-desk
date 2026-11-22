@@ -2,27 +2,20 @@
 
 from __future__ import annotations
 
-import base64
 from datetime import timedelta
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from django.contrib.auth.models import User
 from django.test import Client
 from fake_clock import FakeClock
 
 from ops_desk.audit.models import AuditEntry
 from ops_desk.tenancy.models import Environment, EnvironmentRole, Role
+from runner_protocol.signing import public_key_text
 
 TOKENS_URL = "/api/runners/enrollment-tokens/"
 ENROLL_URL = "/api/runners/enroll/"
-
-
-def public_key_text() -> str:
-    public_key = Ed25519PrivateKey.generate().public_key()
-    raw = public_key.public_bytes(Encoding.Raw, PublicFormat.Raw)
-    return base64.b64encode(raw).decode()
 
 
 def create_token(client: Client, user: User, environment_slug: str) -> str:
@@ -36,7 +29,11 @@ def create_token(client: Client, user: User, environment_slug: str) -> str:
 
 
 def enroll(client: Client, token: str, name: str = "ops-1") -> object:
-    body = {"token": token, "public_key": public_key_text(), "name": name}
+    body = {
+        "token": token,
+        "public_key": public_key_text(Ed25519PrivateKey.generate()),
+        "name": name,
+    }
     return client.post(ENROLL_URL, body, content_type="application/json")
 
 
