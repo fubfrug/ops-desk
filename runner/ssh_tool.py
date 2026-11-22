@@ -23,8 +23,8 @@ from runner.tool_arguments import (
     check_argument_names,
     required_string,
 )
+from runner_protocol.tool_names import SSH_TOOL
 
-SSH_TOOL = "ssh"
 SSH_CREDENTIAL = "ssh"
 KNOWN_ARGUMENTS = frozenset({"host", "command"})
 # A host name or address. It may not start with "-", so it can never read as an ssh option.

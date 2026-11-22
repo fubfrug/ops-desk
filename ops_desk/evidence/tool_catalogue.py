@@ -6,8 +6,15 @@ arguments again and its local policy has the final say (ADR 0004).
 
 from __future__ import annotations
 
-PROMQL_TOOL = {
-    "name": "promql",
+from runner_protocol.tool_names import (
+    FORGEJO_READ_TOOL,
+    OPEN_RUNBOOK_PR_TOOL,
+    PROMQL_TOOL,
+    SSH_TOOL,
+)
+
+PROMQL_ENTRY = {
+    "name": PROMQL_TOOL,
     "title": "PromQL query",
     "description": (
         "Run a read-only PromQL query against the Prometheus of this case's environment, "
@@ -33,8 +40,8 @@ PROMQL_TOOL = {
     },
 }
 
-SSH_TOOL = {
-    "name": "ssh",
+SSH_ENTRY = {
+    "name": SSH_TOOL,
     "title": "Read-only SSH",
     "description": (
         "Ask a host of this case's environment to run one read-only command, through the "
@@ -56,8 +63,8 @@ SSH_TOOL = {
     },
 }
 
-FORGEJO_READ_TOOL = {
-    "name": "forgejo_read",
+FORGEJO_READ_ENTRY = {
+    "name": FORGEJO_READ_TOOL,
     "title": "Read a Forgejo repository",
     "description": (
         "Read a file, or list a directory, in a Forgejo repository of this case's environment, "
@@ -76,8 +83,8 @@ FORGEJO_READ_TOOL = {
     },
 }
 
-OPEN_RUNBOOK_PR_TOOL = {
-    "name": "open_runbook_pr",
+OPEN_RUNBOOK_PR_ENTRY = {
+    "name": OPEN_RUNBOOK_PR_TOOL,
     "title": "Open a draft runbook PR",
     "description": (
         "Use only when the alert has no runbook and no draft runbook exists. Opens a pull "
@@ -103,11 +110,11 @@ OPEN_RUNBOOK_PR_TOOL = {
 }
 
 EVIDENCE_TOOLS: dict[str, dict[str, object]] = {
-    str(tool["name"]): tool for tool in (PROMQL_TOOL, SSH_TOOL, FORGEJO_READ_TOOL)
+    str(tool["name"]): tool for tool in (PROMQL_ENTRY, SSH_ENTRY, FORGEJO_READ_ENTRY)
 }
 
 # Every tool on a case's MCP endpoint: the read-only evidence tools and the one write, the
 # draft runbook PR.
 CASE_TOOLS: dict[str, dict[str, object]] = EVIDENCE_TOOLS | {
-    str(OPEN_RUNBOOK_PR_TOOL["name"]): OPEN_RUNBOOK_PR_TOOL
+    OPEN_RUNBOOK_PR_TOOL: OPEN_RUNBOOK_PR_ENTRY
 }

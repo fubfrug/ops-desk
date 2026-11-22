@@ -14,15 +14,13 @@ from pathlib import Path
 
 from runner.evidence_backends import EvidenceBackendError, HttpPrometheus, PrometheusBackend
 from runner.forgejo_backend import ForgejoBackend, HttpForgejo
-from runner.forgejo_tool import FORGEJO_CREDENTIAL, FORGEJO_TOOL, forgejo_request, readable_contents
+from runner.forgejo_tool import FORGEJO_CREDENTIAL, forgejo_request, readable_contents
 from runner.held_credentials import HeldCredential, load_held_credentials, secret_values
 from runner.policy import Policy, PolicyRefusalError, load_policy
-from runner.promql_tool import PROMETHEUS_CREDENTIAL, PROMQL_TOOL, promql_request
+from runner.promql_tool import PROMETHEUS_CREDENTIAL, promql_request
 from runner.redaction import Redactor
 from runner.runbook_pr_backend import GitRunbookPullRequests, RunbookPullRequests
 from runner.runbook_pr_tool import (
-    OPEN_RUNBOOK_PR_TOOL,
-    PR_STATE_TOOL,
     RUNBOOK_PR_CREDENTIAL,
     opened_pull_request_text,
     pull_request_state_request,
@@ -30,9 +28,16 @@ from runner.runbook_pr_tool import (
     runbook_draft,
 )
 from runner.ssh_backend import OpenSshClient, SshBackend
-from runner.ssh_tool import SSH_CREDENTIAL, SSH_TOOL, ssh_request
+from runner.ssh_tool import SSH_CREDENTIAL, ssh_request
 from runner.tool_arguments import ToolArgumentError
 from runner_protocol.messages import Refusal, ToolCall, ToolError, ToolResult
+from runner_protocol.tool_names import (
+    FORGEJO_READ_TOOL,
+    OPEN_RUNBOOK_PR_TOOL,
+    PR_STATE_TOOL,
+    PROMQL_TOOL,
+    SSH_TOOL,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -75,7 +80,7 @@ class Toolbox:
         tools: dict[str, Callable[[dict[str, object]], Awaitable[str]]] = {
             PROMQL_TOOL: self.run_promql,
             SSH_TOOL: self.run_ssh,
-            FORGEJO_TOOL: self.run_forgejo,
+            FORGEJO_READ_TOOL: self.run_forgejo,
             OPEN_RUNBOOK_PR_TOOL: self.run_open_runbook_pr,
             PR_STATE_TOOL: self.run_pr_state,
         }

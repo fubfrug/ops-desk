@@ -32,10 +32,9 @@ from runner.tool_arguments import (
     check_argument_names,
     required_string,
 )
+from runner_protocol.tool_names import OPEN_RUNBOOK_PR_TOOL, PR_STATE_TOOL
 
-OPEN_RUNBOOK_PR_TOOL = "open_runbook_pr"
 RUNBOOK_PR_CREDENTIAL = "forgejo_pr"
-PR_STATE_TOOL = "forgejo_pr_state"
 OPEN_ARGUMENTS = frozenset({"repository", "path", "title", "content", "description"})
 STATE_ARGUMENTS = frozenset({"repository", "number"})
 RUNBOOK_PATH_PATTERN = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_./-]*\.md")

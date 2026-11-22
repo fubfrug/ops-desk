@@ -27,8 +27,8 @@ from runner.tool_arguments import (
     check_argument_names,
     required_string,
 )
+from runner_protocol.tool_names import FORGEJO_READ_TOOL
 
-FORGEJO_TOOL = "forgejo_read"
 FORGEJO_CREDENTIAL = "forgejo"
 KNOWN_ARGUMENTS = frozenset({"repository", "path", "ref"})
 NAME_PATTERN = re.compile(r"[A-Za-z0-9_.-]+")
@@ -36,9 +36,9 @@ NAME_PATTERN = re.compile(r"[A-Za-z0-9_.-]+")
 
 def forgejo_request(arguments: dict[str, object], credential: HeldCredential) -> ForgejoRequest:
     """Raises: ToolArgumentError: the arguments do not name one repository path."""
-    check_argument_names(FORGEJO_TOOL, arguments, KNOWN_ARGUMENTS)
-    repository = required_string(FORGEJO_TOOL, arguments, "repository")
-    check_all_strings(FORGEJO_TOOL, arguments)
+    check_argument_names(FORGEJO_READ_TOOL, arguments, KNOWN_ARGUMENTS)
+    repository = required_string(FORGEJO_READ_TOOL, arguments, "repository")
+    check_all_strings(FORGEJO_READ_TOOL, arguments)
     owner, name = split_repository(repository)
     path = str(arguments.get("path", "")).strip("/")
     if ".." in path.split("/"):

@@ -19,8 +19,8 @@ from runner.tool_arguments import (
     check_argument_names,
     required_string,
 )
+from runner_protocol.tool_names import PROMQL_TOOL
 
-PROMQL_TOOL = "promql"
 PROMETHEUS_CREDENTIAL = "prometheus"
 INSTANT_QUERY_PATH = "/api/v1/query"
 RANGE_QUERY_PATH = "/api/v1/query_range"

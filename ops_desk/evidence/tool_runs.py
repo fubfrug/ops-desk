@@ -22,7 +22,7 @@ from ops_desk import clock
 from ops_desk.audit.log import record_on_case
 from ops_desk.cases.models import Case
 from ops_desk.evidence.models import AWAITING_REPLY, ToolCallRecord, ToolCallStatus
-from ops_desk.runbooks.drafts import OPEN_RUNBOOK_PR_TOOL, record_opened_draft
+from ops_desk.runbooks.drafts import record_opened_draft
 from ops_desk.runners.connections import RunnerTimeoutError, RunnerUnavailableError, ToolReply
 from ops_desk.runners.identity import RunnerIdentity
 from ops_desk.runners.models import Runner
@@ -35,6 +35,7 @@ from runner_protocol.messages import (
     ToolResult,
     new_correlation_id,
 )
+from runner_protocol.tool_names import OPEN_RUNBOOK_PR_TOOL
 
 
 async def run_tool_on_case(

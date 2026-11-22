@@ -31,10 +31,11 @@ from ops_desk.bearer_auth import bearer_token
 from ops_desk.cases.models import Case
 from ops_desk.cases.scoped_reads import case_in_scope
 from ops_desk.evidence.models import ToolCallStatus
-from ops_desk.evidence.tool_catalogue import CASE_TOOLS, OPEN_RUNBOOK_PR_TOOL
+from ops_desk.evidence.tool_catalogue import CASE_TOOLS
 from ops_desk.evidence.tool_runs import run_tool_on_case
 from ops_desk.runbooks.drafts import live_draft
 from ops_desk.tenancy.identity import Identity, UserIdentity
+from runner_protocol.tool_names import OPEN_RUNBOOK_PR_TOOL
 
 logger = logging.getLogger(__name__)
 
@@ -189,7 +190,7 @@ async def call_tool(params: dict[str, object], identity: Identity, case: Case) -
         raise JsonRpcError(INVALID_PARAMS, "arguments must be an object")
     if not may_call(identity, str(name)):
         raise JsonRpcError(INVALID_REQUEST, f"this session may not call {name}")
-    if name == OPEN_RUNBOOK_PR_TOOL["name"]:
+    if name == OPEN_RUNBOOK_PR_TOOL:
         draft = await sync_to_async(live_draft)(case)
         if draft is not None:
             return tool_answer(f"A draft runbook already exists: {draft.draft_url}", True)
@@ -207,7 +208,7 @@ def may_call(identity: Identity, tool: str) -> bool:
 
     Only an agent drafts runbooks, so a user may not call `open_runbook_pr`.
     """
-    opens_pr = tool == OPEN_RUNBOOK_PR_TOOL["name"]
+    opens_pr = tool == OPEN_RUNBOOK_PR_TOOL
     if not isinstance(identity, AgentSessionIdentity):
         return not opens_pr
     needed = SessionScope.OPEN_RUNBOOK_PR if opens_pr else SessionScope.CALL_EVIDENCE_TOOLS

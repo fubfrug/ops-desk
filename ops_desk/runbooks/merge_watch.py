@@ -16,7 +16,7 @@ import asyncio
 import json
 import logging
 
-from ops_desk.runbooks.drafts import PR_STATE_TOOL, open_drafts, settle_draft
+from ops_desk.runbooks.drafts import open_drafts, settle_draft
 from ops_desk.runbooks.models import RunbookDraft
 from ops_desk.runners.connections import RunnerUnavailableError
 from ops_desk.runners.database_calls import database_call
@@ -24,6 +24,7 @@ from ops_desk.runners.identity import RunnerIdentity
 from ops_desk.runners.models import Runner
 from ops_desk.runners.tool_calls import forward_tool_call
 from runner_protocol.messages import ToolCall, ToolResult, new_correlation_id
+from runner_protocol.tool_names import PR_STATE_TOOL
 
 logger = logging.getLogger(__name__)
 
