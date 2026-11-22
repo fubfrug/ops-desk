@@ -25,6 +25,7 @@ from runner.session import HandshakeRefusedError
 from runner.toolbox import Toolbox, load_toolbox
 from runner.websocket_client import run_forever
 
+# Run as `python -m runner`, this module's `__name__` is "__main__", so name the logger.
 logger = logging.getLogger("runner")
 
 DEFAULT_HOME = "/var/lib/ops-desk-runner"

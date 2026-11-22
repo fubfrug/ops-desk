@@ -37,4 +37,4 @@ def email_case_event(audit_entry_id: int) -> None:
         from_email=None,
         recipient_list=recipients,
     )
-    logger.info(f"Emailed audit entry {audit_entry_id} to {len(recipients)} recipients")
+    logger.info("Emailed audit entry %s to %s recipients", audit_entry_id, len(recipients))

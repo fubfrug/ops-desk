@@ -66,7 +66,7 @@ def purge_environment_transcripts(environment: Environment) -> int:
             target_id=environment.slug,
             payload={"agent_session_ids": session_ids, "retention_days": days},
         )
-    logger.info(f"Purged {len(session_ids)} agent transcripts in {environment.slug}")
+    logger.info("Purged %s agent transcripts in %s", len(session_ids), environment.slug)
     return len(session_ids)
 
 

@@ -15,7 +15,7 @@ from django.db import transaction
 
 from ops_desk import clock
 from ops_desk.audit.log import record
-from ops_desk.runners.identity import RunnerIdentity
+from ops_desk.runners.lifecycle import audit_runner_event
 from ops_desk.runners.models import EnrollmentToken, Runner
 from ops_desk.stored_tokens import new_token, token_hash
 from ops_desk.tenancy.identity import UserIdentity
@@ -78,14 +78,7 @@ def enroll_runner(token: str, public_key: str, name: str) -> Runner:
         stored.used_at = now
         stored.runner = runner
         stored.save(update_fields=["used_at", "runner"])
-        record(
-            actor=RunnerIdentity(runner),
-            environment=runner.environment,
-            action="runner.enroll",
-            target_type="runner",
-            target_id=str(runner.pk),
-            payload={"name": name, "enrollment_token": stored.pk},
-        )
+        audit_runner_event(runner, "runner.enroll", {"name": name, "enrollment_token": stored.pk})
     return runner
 
 

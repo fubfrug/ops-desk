@@ -78,7 +78,7 @@ def load_pin_file(path: str | None) -> PinSet:
             slug: pins_for_environment(path, slug, table) for slug, table in environments.items()
         }
     )
-    logger.info(f"Loaded pins for {len(pins.by_environment)} environment(s) from {path}")
+    logger.info("Loaded pins for %s environment(s) from %s", len(pins.by_environment), path)
     return pins
 
 
