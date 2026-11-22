@@ -8,7 +8,9 @@ from django.test import Client
 
 def case_as_operator(client: Client, user: User, case_id: int) -> dict[str, object]:
     client.force_login(user)
-    return client.get(f"/api/cases/{case_id}/").json()
+    response = client.get(f"/api/cases/{case_id}/")
+    assert response.status_code == 200, response.content
+    return response.json()
 
 
 def items_of_kind(case: dict[str, object], kind: str) -> list[dict[str, object]]:

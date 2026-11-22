@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import pytest
 from alertmanager_payloads import open_case
+from case_reads import case_as_operator
 from django.contrib.auth.models import User
 from django.test import Client
 
@@ -44,11 +45,6 @@ def case_in_state(client: Client, token: str, user: User, state: str) -> Case:
     return case
 
 
-def read_case(client: Client, user: User, case_id: int) -> dict[str, object]:
-    client.force_login(user)
-    return client.get(f"/api/cases/{case_id}/").json()
-
-
 @pytest.mark.parametrize(("source", "target"), sorted(ALLOWED))
 def test_allowed_move_changes_the_state_and_shows_on_the_timeline(
     client: Client, staging_source_token: str, staging_user: User, source: str, target: str
@@ -57,7 +53,7 @@ def test_allowed_move_changes_the_state_and_shows_on_the_timeline(
 
     transition(case, CaseState(target), UserIdentity(staging_user))
 
-    shown = read_case(client, staging_user, case.pk)
+    shown = case_as_operator(client, staging_user, case.pk)
     assert shown["state"] == target
     last = [item for item in shown["timeline"] if item["kind"] == "state_change"][-1]
     assert (last["from"], last["to"]) == (source, target)
@@ -69,12 +65,12 @@ def test_disallowed_move_is_refused_and_changes_nothing(
     client: Client, staging_source_token: str, staging_user: User, source: str, target: str
 ) -> None:
     case = case_in_state(client, staging_source_token, staging_user, source)
-    before = read_case(client, staging_user, case.pk)
+    before = case_as_operator(client, staging_user, case.pk)
 
     with pytest.raises(TransitionRefusedError):
         transition(case, CaseState(target), UserIdentity(staging_user))
 
-    assert read_case(client, staging_user, case.pk) == before
+    assert case_as_operator(client, staging_user, case.pk) == before
 
 
 def test_every_move_writes_an_audit_entry_with_actor_and_time(
@@ -102,7 +98,7 @@ def test_case_opening_starts_the_timeline(
 ) -> None:
     case_id = open_case(client, staging_source_token)
 
-    [opened] = read_case(client, staging_user, case_id)["timeline"]
+    [opened] = case_as_operator(client, staging_user, case_id)["timeline"]
 
     assert opened["kind"] == "state_change"
     assert (opened["from"], opened["to"]) == (None, "open")

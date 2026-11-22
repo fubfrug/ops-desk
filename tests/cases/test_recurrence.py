@@ -8,6 +8,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 from alertmanager_payloads import alert, open_case, post_webhook, webhook_body
+from case_reads import case_as_operator
 from django.contrib.auth.models import User
 from django.test import Client
 from fake_clock import FakeClock
@@ -15,13 +16,6 @@ from fake_clock import FakeClock
 from ops_desk.jobs import autoclose_resolved_cases
 
 LATER = "2026-11-28T10:00:00Z"
-
-
-def read_case(client: Client, user: User, case_id: int) -> dict[str, object]:
-    client.force_login(user)
-    response = client.get(f"/api/cases/{case_id}/")
-    assert response.status_code == 200
-    return response.json()
 
 
 def resolve(client: Client, user: User, case_id: int) -> None:
@@ -45,7 +39,7 @@ def test_firing_inside_the_window_reopens_the_resolved_case(
     outcome = fire_again(client, staging_source_token)
 
     assert outcome == {"opened": [], "updated": [case_id]}
-    case = read_case(client, staging_user, case_id)
+    case = case_as_operator(client, staging_user, case_id)
     assert case["state"] == "open"
     last = [item for item in case["timeline"] if item["kind"] == "state_change"][-1]
     assert (last["from"], last["to"]) == ("resolved", "open")
@@ -66,7 +60,7 @@ def test_autoclose_leaves_a_case_resolved_until_the_window_ends(
 
     run_autoclose(clock)
 
-    assert read_case(client, staging_user, case_id)["state"] == "resolved"
+    assert case_as_operator(client, staging_user, case_id)["state"] == "resolved"
 
 
 def test_autoclose_closes_the_case_when_the_window_ends_as_the_system_timer(
@@ -78,7 +72,7 @@ def test_autoclose_closes_the_case_when_the_window_ends_as_the_system_timer(
 
     run_autoclose(clock)
 
-    case = read_case(client, staging_user, case_id)
+    case = case_as_operator(client, staging_user, case_id)
     assert case["state"] == "closed"
     last = [item for item in case["timeline"] if item["kind"] == "state_change"][-1]
     assert (last["from"], last["to"]) == ("resolved", "closed")
@@ -98,9 +92,9 @@ def test_firing_after_close_opens_a_new_case_linked_to_the_closed_one(
 
     [new_id] = outcome["opened"]
     assert new_id != old_id
-    assert read_case(client, staging_user, new_id)["earlier_case"] == old_id
-    assert read_case(client, staging_user, old_id)["later_cases"] == [new_id]
-    assert read_case(client, staging_user, old_id)["state"] == "closed"
+    assert case_as_operator(client, staging_user, new_id)["earlier_case"] == old_id
+    assert case_as_operator(client, staging_user, old_id)["later_cases"] == [new_id]
+    assert case_as_operator(client, staging_user, old_id)["state"] == "closed"
 
 
 def test_new_case_links_the_most_recent_closed_case(
@@ -118,8 +112,8 @@ def test_new_case_links_the_most_recent_closed_case(
     later = webhook_body(alert(starts_at="2026-12-20T10:00:00Z"))
     [third_id] = post_webhook(client, later, staging_source_token).json()["opened"]
 
-    assert read_case(client, staging_user, third_id)["earlier_case"] == second_id
-    assert read_case(client, staging_user, first_id)["later_cases"] == [second_id]
+    assert case_as_operator(client, staging_user, third_id)["earlier_case"] == second_id
+    assert case_as_operator(client, staging_user, first_id)["later_cases"] == [second_id]
 
 
 def test_firing_after_the_window_before_autoclose_ran_closes_and_links(
@@ -131,11 +125,11 @@ def test_firing_after_the_window_before_autoclose_ran_closes_and_links(
 
     [new_id] = fire_again(client, staging_source_token)["opened"]
 
-    old = read_case(client, staging_user, old_id)
+    old = case_as_operator(client, staging_user, old_id)
     assert old["state"] == "closed"
     last = [item for item in old["timeline"] if item["kind"] == "state_change"][-1]
     assert last["actor"] == {"type": "system_timer", "id": "autoclose"}
-    assert read_case(client, staging_user, new_id)["earlier_case"] == old_id
+    assert case_as_operator(client, staging_user, new_id)["earlier_case"] == old_id
 
 
 def test_case_pages_link_the_earlier_and_the_later_case(
@@ -159,7 +153,7 @@ def test_first_case_for_a_fingerprint_links_nothing(
 ) -> None:
     case_id = open_case(client, staging_source_token)
 
-    case = read_case(client, staging_user, case_id)
+    case = case_as_operator(client, staging_user, case_id)
 
     assert (case["earlier_case"], case["later_cases"]) == (None, [])
 
@@ -180,7 +174,7 @@ def test_autoclose_window_follows_the_setting(
 
     run_autoclose(clock)
 
-    assert read_case(client, staging_user, case_id)["state"] == "closed"
+    assert case_as_operator(client, staging_user, case_id)["state"] == "closed"
 
 
 def test_autoclose_leaves_cases_in_other_states_alone(
@@ -191,4 +185,4 @@ def test_autoclose_leaves_cases_in_other_states_alone(
 
     run_autoclose(clock)
 
-    assert read_case(client, staging_user, case_id)["state"] == "open"
+    assert case_as_operator(client, staging_user, case_id)["state"] == "open"
