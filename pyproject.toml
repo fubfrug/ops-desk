@@ -5,19 +5,26 @@ description = "Operations ticketing service built for agents first and people se
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
+    "cryptography>=50.0.2",
     "django>=6.1,<6.2",
-    "gunicorn>=27.0.1",
     "procrastinate[django]>=3.12,<4",
     "psycopg[binary,pool]>=3.2",
+    "uvicorn[standard]>=0.54.0",
 ]
 
 [dependency-groups]
 dev = [
+    { include-group = "runner" },
     "import-linter>=2.17",
     "pytest>=9.2.0",
     "pytest-django>=4.14.0",
     "pytest-env>=1.8.7",
     "ruff>=0.17.6",
+]
+# The runner image installs only this group (ADR 0007). Keep it small.
+runner = [
+    "cryptography>=50.0.2",
+    "websockets>=17.4",
 ]
 
 [tool.ruff]
@@ -49,7 +56,7 @@ POSTGRES_PORT = { value = "5433", skip_if_set = true }
 POSTGRES_PASSWORD = { value = "ops_desk", skip_if_set = true }
 
 [tool.importlinter]
-root_packages = ["ops_desk", "runner"]
+root_packages = ["ops_desk", "runner", "runner_protocol"]
 include_external_packages = true
 
 # ADR 0004 and plan decision 4: the runner is a separate deployable. It must not depend on
@@ -59,3 +66,11 @@ name = "The runner does not import the core"
 type = "forbidden"
 source_modules = ["runner"]
 forbidden_modules = ["ops_desk", "django", "procrastinate"]
+
+# ADR 0007: the shared protocol package sits between the two ends and imports neither, nor any
+# web framework, so the runner image can ship it alone.
+[[tool.importlinter.contracts]]
+name = "The protocol package imports neither end"
+type = "forbidden"
+source_modules = ["runner_protocol"]
+forbidden_modules = ["ops_desk", "runner", "django", "procrastinate", "asgiref", "uvicorn"]

@@ -1,4 +1,4 @@
-# The ops-desk core: Django served by gunicorn.
+# The ops-desk core: Django and the runner WebSocket, served by one uvicorn process (ADR 0011).
 FROM python:3.14-slim
 
 COPY --from=ghcr.io/astral-sh/uv:0.11.7 /uv /usr/local/bin/uv
@@ -17,10 +17,11 @@ RUN uv sync --frozen --no-dev --no-install-project
 
 COPY manage.py ./
 COPY ops_desk ./ops_desk
+COPY runner_protocol ./runner_protocol
 
 RUN useradd --system --no-create-home ops_desk
 USER ops_desk
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "python manage.py migrate --noinput && exec gunicorn ops_desk.wsgi:application --bind 0.0.0.0:8000 --workers 2"]
+CMD ["sh", "-c", "python manage.py migrate --noinput && exec uvicorn ops_desk.asgi:application --host 0.0.0.0 --port 8000 --lifespan off --proxy-headers"]

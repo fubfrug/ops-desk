@@ -33,6 +33,7 @@ INSTALLED_APPS = [
     "ops_desk.cases",
     "ops_desk.tickets",
     "ops_desk.alerts",
+    "ops_desk.runners",
 ]
 
 MIDDLEWARE = [
