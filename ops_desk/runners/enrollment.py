@@ -1,6 +1,7 @@
 """One-time enrollment tokens, and enrolling a runner with one.
 
-The environment owner creates a token in the UI. The runner host runs
+An operator or approver creates a token in the UI, or an operator on the core host runs
+`manage.py create_enrollment_token`. The runner host runs
 `python -m runner enroll`, which generates the key pair locally and sends only the public key
 and the token. The token works once and expires after `TOKEN_LIFETIME`.
 """
@@ -18,7 +19,7 @@ from ops_desk.audit.log import record
 from ops_desk.runners.lifecycle import audit_runner_event
 from ops_desk.runners.models import EnrollmentToken, Runner
 from ops_desk.stored_tokens import new_token, token_hash
-from ops_desk.tenancy.identity import UserIdentity
+from ops_desk.tenancy.identity import CommandLine, UserIdentity
 from ops_desk.tenancy.models import Environment
 from runner_protocol.signing import parse_public_key
 
@@ -38,8 +39,18 @@ class IssuedToken:
     expires_at: datetime
 
 
-def create_enrollment_token(user: AbstractBaseUser, environment: Environment) -> IssuedToken:
-    """Create a token. The caller has already checked that the user may manage runners."""
+def create_enrollment_token(
+    creator: AbstractBaseUser | CommandLine, environment: Environment
+) -> IssuedToken:
+    """Create a token. The caller has already checked that the creator may manage runners.
+
+    A token made by a setup command has no `created_by` user; its audit entry names the
+    command (ADR 0023).
+    """
+    if isinstance(creator, CommandLine):
+        actor, user = creator, None
+    else:
+        actor, user = UserIdentity(creator), creator
     token = new_token()
     now = clock.now()
     with transaction.atomic():
@@ -51,7 +62,7 @@ def create_enrollment_token(user: AbstractBaseUser, environment: Environment) ->
             expires_at=now + TOKEN_LIFETIME,
         )
         record(
-            actor=UserIdentity(user),
+            actor=actor,
             environment=environment,
             action="runner.enrollment_token.create",
             target_type="enrollment_token",

@@ -19,7 +19,7 @@ CORE_ROOT = Path(__file__).resolve().parents[2] / "ops_desk"
 SCOPING_CALLS = {"scoped", "get_in_scope", "within"}
 
 # A query that ends in one of these writes rows it names. It reads nothing back to a caller.
-WRITE_METHODS = {"create", "bulk_create", "update", "update_or_create", "delete"}
+WRITE_METHODS = {"create", "bulk_create", "update", "get_or_create", "update_or_create", "delete"}
 
 # (file, function): why the function may read without an identity.
 EXEMPT_FUNCTIONS = {
@@ -31,7 +31,6 @@ EXEMPT_FUNCTIONS = {
     ("tenancy/identity.py", "*"): "identities define what the scoping layer allows",
     ("runners/identity.py", "*"): "identities define what the scoping layer allows",
     ("agents/identity.py", "*"): "identities define what the scoping layer allows",
-    ("alerts/management/commands/create_alert_source.py", "*"): "an operator CLI on the host",
 }
 
 

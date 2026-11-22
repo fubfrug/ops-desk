@@ -4,10 +4,17 @@ from __future__ import annotations
 
 from argparse import ArgumentParser
 
-from django.core.management.base import BaseCommand, CommandError
+from django.conf import settings
+from django.core.management.base import BaseCommand
+from django.db import transaction
+from django.urls import reverse
 
 from ops_desk.alerts.models import AlertSource
-from ops_desk.tenancy.models import Environment
+from ops_desk.audit.log import record
+from ops_desk.setup_commands import find_environment, write_next_step
+from ops_desk.tenancy.identity import CommandLine
+
+ACTOR = CommandLine("create_alert_source")
 
 
 class Command(BaseCommand):
@@ -21,13 +28,22 @@ class Command(BaseCommand):
         parser.add_argument("--name", required=True, help="A name for the sender.")
 
     def handle(self, *args: object, **options: str) -> None:
-        try:
-            environment = Environment.objects.get(
-                organization__slug=options["organization"], slug=options["environment"]
+        environment = find_environment(ACTOR, options["organization"], options["environment"])
+        with transaction.atomic():
+            source, token = AlertSource.issue(environment=environment, name=options["name"])
+            record(
+                actor=ACTOR,
+                environment=environment,
+                action="alert_source.create",
+                target_type="alert_source",
+                target_id=str(source.pk),
+                payload={"name": source.name},
             )
-        except Environment.DoesNotExist as error:
-            raise CommandError("No such organization and environment.") from error
-        source, token = AlertSource.issue(environment=environment, name=options["name"])
         self.stdout.write(f"Created alert source {source.pk} in {environment}.")
         self.stdout.write("Store this bearer token now. It is not shown again:")
         self.stdout.write(token)
+        webhook_url = f"{settings.CORE_URL}{reverse('alertmanager-webhook')}"
+        write_next_step(
+            self.stdout,
+            f"point Alertmanager's webhook at {webhook_url} with this token as its bearer token.",
+        )

@@ -1,8 +1,9 @@
 """Acting identities: who is asking, as the scoping layer and the audit log see it.
 
-The scoping layer knows four identity types: user, agent session, runner, and system timer.
-`UserIdentity` and `SystemTimer` exist so far. Each later identity type is a small class with
-the same three members, so the scoping layer and the audit log need no change when it arrives.
+The scoping layer knows five identity types: user, agent session, runner, system timer, and
+command line. This module holds `UserIdentity`, `SystemTimer`, and `CommandLine`; the agent
+session and runner identities live in their own apps. Each identity type is a small class with
+the same three members, so the scoping layer and the audit log need no change when one arrives.
 """
 
 from __future__ import annotations
@@ -23,6 +24,9 @@ class ActorType(models.TextChoices):
     `ALERT_SOURCE` is an audit actor only, not a scoping identity: an alert source writes
     cases (ticket #4) but never reads through the scoping layer.
 
+    `COMMAND_LINE` names an operator running a setup command on the host, such as
+    `create_environment`. Its ID is the command name (ADR 0023).
+
     `UNAUTHENTICATED` names a refused request that proved no identity, such as a webhook call
     with a bad token. Its ID is the client address. Only such entries may lack an
     environment (ADR 0010).
@@ -34,6 +38,7 @@ class ActorType(models.TextChoices):
     SYSTEM_TIMER = "system_timer"
     ALERT_SOURCE = "alert_source"
     UNAUTHENTICATED = "unauthenticated"
+    COMMAND_LINE = "command_line"
 
 
 class Actor(Protocol):
@@ -88,6 +93,28 @@ class SystemTimer:
     @property
     def actor_id(self) -> str:
         return self.job
+
+    def readable_environments(self) -> QuerySet[Environment]:
+        return Environment.objects.all()
+
+
+@dataclass(frozen=True)
+class CommandLine:
+    """An operator running a management command on the core host, such as `grant_role`.
+
+    Shell access to the core host already grants everything, so it may read every
+    environment. `command` names it in audit entries (ADR 0023).
+    """
+
+    command: str
+
+    @property
+    def actor_type(self) -> ActorType:
+        return ActorType.COMMAND_LINE
+
+    @property
+    def actor_id(self) -> str:
+        return self.command
 
     def readable_environments(self) -> QuerySet[Environment]:
         return Environment.objects.all()
