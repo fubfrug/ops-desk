@@ -15,8 +15,6 @@ from __future__ import annotations
 
 import json
 import logging
-from functools import cache
-from importlib.metadata import PackageNotFoundError, version
 
 from asgiref.sync import sync_to_async
 from django.contrib.auth.decorators import login_not_required
@@ -38,6 +36,7 @@ from ops_desk.runbooks.drafts import live_draft, record_dead_link_behind
 from ops_desk.runbooks.models import RunbookDraft
 from ops_desk.tenancy.identity import Identity, UserIdentity
 from ops_desk.tenancy.models import may_write
+from ops_desk.version import core_version
 from runner_protocol.tool_names import OPEN_RUNBOOK_PR_TOOL
 
 logger = logging.getLogger(__name__)
@@ -175,15 +174,6 @@ def initialize_result(params: dict[str, object]) -> dict[str, object]:
         "capabilities": {"tools": {"listChanged": False}},
         "serverInfo": {"name": "ops-desk", "version": core_version()},
     }
-
-
-# The installed version cannot change while the process runs, so read the metadata once.
-@cache
-def core_version() -> str:
-    try:
-        return version("ops-desk")
-    except PackageNotFoundError:
-        return "unknown"
 
 
 async def call_tool(params: dict[str, object], identity: Identity, case: Case) -> dict[str, object]:

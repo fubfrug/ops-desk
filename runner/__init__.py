@@ -5,5 +5,9 @@ It must never import the core (`ops_desk`). import-linter enforces that. See ADR
 
 from __future__ import annotations
 
-# The runner's software version, reported in its hello and shown on the runner page.
-RUNNER_VERSION = "0.1.0"
+import os
+
+# The runner's software version, reported in its hello and shown on the runner page. The
+# release workflow bakes the image tag into `OPS_DESK_VERSION` (docker/runner.Dockerfile).
+# The core reads the same variable in `ops_desk.version`; the runner cannot import the core.
+RUNNER_VERSION = os.environ.get("OPS_DESK_VERSION") or "0.1.0"

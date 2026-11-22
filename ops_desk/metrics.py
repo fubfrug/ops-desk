@@ -1,4 +1,4 @@
-"""The Prometheus endpoint Floor Watch scrapes to alert on ops-desk itself (ADR 0016).
+"""The Prometheus endpoint the operator's monitoring scrapes to alert on ops-desk itself (ADR 0016).
 
 It exports core health, the chat app connection state, and each runner's connection state
 and protocol version. Every value is read from the database at scrape time, because the bot

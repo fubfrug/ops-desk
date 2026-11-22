@@ -1,6 +1,8 @@
-# Local stack: the core, its job worker, Postgres, the runner, and the optional Telegram bot.
-# The default secret values below are for local development only. Production values come from
-# the deployment (Ansible and SOPS), never from this file.
+# For development only: it builds the images from this source tree and has default secrets.
+# To install ops-desk, use the files in deploy/ instead. They run the published images and
+# have no default secrets.
+#
+# The local stack: the core, its job worker, Postgres, the runner, and the optional Telegram bot.
 name: ops-desk
 
 x-database-env: &database-env

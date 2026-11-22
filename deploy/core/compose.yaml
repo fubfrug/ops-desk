@@ -1,0 +1,126 @@
+# Production install of the ops-desk core: the core, its job worker, Postgres, and the optional
+# Telegram bot. It runs the published images, so you need no source tree.
+#
+# Copy this folder to the host, copy `.env.example` to `.env`, and fill in `.env`. Compose
+# refuses to start while a required value is unset, and names the missing value.
+#
+#   docker compose up -d                       # core, worker, Postgres
+#   docker compose --profile telegram up -d    # also the Telegram bot
+#
+# TLS comes from your reverse proxy. The core serves plain HTTP on OPS_DESK_BIND_ADDRESS and
+# OPS_DESK_HTTP_PORT; point the proxy there, and let it pass WebSocket upgrades, because
+# runners connect over a WebSocket (ADR 0011). Postgres has no host port.
+#
+# The runner installs apart from the core, inside the monitored network: see ../runner/.
+name: ops-desk
+
+x-core-image: &core-image
+  image: ghcr.io/fubfrug/ops-desk-core:${OPS_DESK_VERSION:?Set OPS_DESK_VERSION in .env to the release to run, such as 1.0.0}
+
+x-database-env: &database-env
+  POSTGRES_HOST: db
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: ops_desk
+  POSTGRES_USER: ops_desk
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env to a long random value}
+
+# Every core process reads these.
+x-django-env: &django-env
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY in .env to a long random value}
+  # `localhost` and `127.0.0.1` let the health checks through, from the container and from
+  # the host. `core` lets the worker reach the MCP endpoint (ops_desk/agents/).
+  DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:?Set DJANGO_ALLOWED_HOSTS in .env to the core's public host name},localhost,127.0.0.1,core
+  DJANGO_LOG_LEVEL: ${DJANGO_LOG_LEVEL:-INFO}
+  OPS_DESK_PIN_FILE: ${OPS_DESK_PIN_FILE:-}
+  # Messaging stays off while the bot token is empty (ADR 0015).
+  TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+
+# Shared by the core, the worker, and the bot. To pin settings with a pin file, put
+# `pins.toml` in this folder, uncomment the two `volumes` lines below, and set
+# OPS_DESK_PIN_FILE=/etc/ops-desk/pins.toml in .env.
+x-core-service: &core-service
+  <<: *core-image
+  restart: unless-stopped
+  # volumes:
+  #   - ./pins.toml:/etc/ops-desk/pins.toml:ro
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ops_desk
+      POSTGRES_USER: ops_desk
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env to a long random value}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready --username=ops_desk --dbname=ops_desk"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  # Serves the web pages, the API, the Alertmanager webhook, and the runner WebSocket.
+  # It runs the database migrations each time it starts.
+  core:
+    <<: *core-service
+    environment:
+      <<: [*database-env, *django-env]
+      # `/metrics/` stays off while this is empty (ADR 0016).
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+    ports:
+      - "${OPS_DESK_BIND_ADDRESS:-127.0.0.1}:${OPS_DESK_HTTP_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/')"
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Runs the job queue: triage sessions, topic posts, the email fallback, and periodic jobs
+  # such as autoclose (ADR 0006).
+  worker:
+    <<: *core-service
+    command: ["python", "manage.py", "procrastinate", "worker"]
+    # Each environment's Anthropic API key, one
+    # `ANTHROPIC_API_KEY_<ORGANIZATION>__<ENVIRONMENT>=...` line each (ADR 0022). Only the
+    # worker gets them. Without a key, that environment's triage fails and hands the case on.
+    env_file:
+      - path: agent-keys.env
+        required: false
+    environment:
+      <<: [*database-env, *django-env]
+      OPS_DESK_CORE_URL: http://core:8000
+      OPS_DESK_MAX_CONCURRENT_AGENT_SESSIONS: ${OPS_DESK_MAX_CONCURRENT_AGENT_SESSIONS:-2}
+      # The email fallback stays off while FALLBACK_EMAIL_TO is empty (ADR 0016).
+      EMAIL_HOST: ${EMAIL_HOST:-localhost}
+      EMAIL_PORT: ${EMAIL_PORT:-587}
+      EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+      EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+      EMAIL_USE_TLS: ${EMAIL_USE_TLS:-true}
+      DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-ops-desk@localhost}
+      FALLBACK_EMAIL_TO: ${FALLBACK_EMAIL_TO:-}
+    depends_on:
+      core:
+        condition: service_healthy
+
+  # The Telegram long-poll loop. It starts only with `--profile telegram`, and it needs
+  # TELEGRAM_BOT_TOKEN.
+  bot:
+    <<: *core-service
+    profiles: ["telegram"]
+    command: ["python", "manage.py", "run_bot"]
+    environment:
+      <<: [*database-env, *django-env]
+    depends_on:
+      core:
+        condition: service_healthy
+
+volumes:
+  db-data:
