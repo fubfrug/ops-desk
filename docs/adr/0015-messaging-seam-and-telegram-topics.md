@@ -42,9 +42,13 @@ direct chat. `configured.messenger()` returns the Telegram adapter, or None when
 
 - `manage.py run_bot` long-polls the Bot API (`getUpdates`, 50 s). The core needs no inbound
   webhook. Run exactly one bot process per deployment.
-- A message in a case topic from a linked account becomes a comment through
-  `operator_actions.comment_as`, so the role check matches the web UI. A viewer, or a user
-  with no role in the case's environment, gets a refusal reply.
+- The bot resolves the sender's linked user first, then reads the topic through the scoping
+  layer as that user. A message in a case topic the user may read becomes a comment through
+  `operator_actions.comment_as`, so the role check matches the web UI. A viewer gets a
+  refusal reply that names the environment, which the viewer may read.
+- A topic whose case the user may not read is treated like a conversation that is no case
+  topic: no comment and no reply, so the bot confirms nothing about that environment
+  (amended 2026-11-22; the first version replied with a refusal that named it).
 - A message from an unlinked account adds nothing, and the bot replies with how to link.
 - The comment is already in the topic, so a context flag stops the receiver from posting
   it back.

@@ -32,8 +32,6 @@ EXEMPT_FUNCTIONS = {
     ("runners/identity.py", "*"): "identities define what the scoping layer allows",
     ("agents/identity.py", "*"): "identities define what the scoping layer allows",
     ("alerts/management/commands/create_alert_source.py", "*"): "an operator CLI on the host",
-    # Issue #1 item 5 replaces this read with a scoped one in the next commit.
-    ("messaging/inbound.py", "handle"): "temporary: the inbound fix scopes this read",
 }
 
 

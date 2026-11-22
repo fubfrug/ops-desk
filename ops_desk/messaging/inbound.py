@@ -6,6 +6,10 @@
 - Text in a case topic from an unlinked account adds nothing. The bot replies with how to
   link, so a stranger in the group cannot write to a case.
 - Anything else, such as the General topic, is ignored in slice 1.
+
+The sender's identity is resolved first, and the topic is read through the scoping layer as
+that user. A topic whose case the user may not read is treated like no topic at all, so the
+bot confirms nothing about an environment the user has no role in (issue #1).
 """
 
 from __future__ import annotations
@@ -17,24 +21,22 @@ from ops_desk.messaging.linking import HOW_TO_LINK, LINK_COMMAND, redeem
 from ops_desk.messaging.models import CaseTopic, ChatAccountLink
 from ops_desk.messaging.seam import IncomingMessage, Messenger
 from ops_desk.messaging.signals import written_from_chat
-from ops_desk.tenancy.identity import UserIdentity
+from ops_desk.tenancy.identity import Identity, SystemTimer, UserIdentity
+from ops_desk.tenancy.scoping import scoped
 
 logger = logging.getLogger(__name__)
 
 INVALID_CODE = "That link code is not valid. Codes work once and expire. Get a new one in ops-desk."
+
+# An unlinked sender has no identity. The bot checks only that the conversation is one of its
+# own case topics, which everyone in the group can see, before it explains how to link.
+CHAT_BOT = SystemTimer(job="chat_bot")
 
 
 def handle(messenger: Messenger, message: IncomingMessage) -> None:
     command, _, argument = message.text.strip().partition(" ")
     if command.split("@")[0] == LINK_COMMAND:
         link_account(messenger, message, argument)
-        return
-    topic = (
-        CaseTopic.objects.filter(provider=messenger.provider, conversation=message.conversation)
-        .select_related("case__environment")
-        .first()
-    )
-    if topic is None:
         return
     link = (
         ChatAccountLink.objects.filter(
@@ -44,10 +46,30 @@ def handle(messenger: Messenger, message: IncomingMessage) -> None:
         .first()
     )
     if link is None:
-        logger.info(f"Ignored a message from unlinked account {message.external_user_id}")
-        messenger.post(message.conversation, HOW_TO_LINK)
+        reply_how_to_link(messenger, message)
         return
-    comment_from_chat(messenger, topic, UserIdentity(link.user), message)
+    identity = UserIdentity(link.user)
+    topic = topic_in_scope(identity, messenger, message.conversation)
+    if topic is None:
+        return
+    comment_from_chat(messenger, topic, identity, message)
+
+
+def topic_in_scope(identity: Identity, messenger: Messenger, conversation: str) -> CaseTopic | None:
+    """The case topic for `conversation`, or None if there is none `identity` may read."""
+    return scoped(
+        CaseTopic.objects.filter(
+            provider=messenger.provider, conversation=conversation
+        ).select_related("case__environment"),
+        identity,
+    ).first()
+
+
+def reply_how_to_link(messenger: Messenger, message: IncomingMessage) -> None:
+    if topic_in_scope(CHAT_BOT, messenger, message.conversation) is None:
+        return
+    logger.info(f"Ignored a message from unlinked account {message.external_user_id}")
+    messenger.post(message.conversation, HOW_TO_LINK)
 
 
 def link_account(messenger: Messenger, message: IncomingMessage, code: str) -> None:

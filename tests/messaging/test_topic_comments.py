@@ -96,7 +96,7 @@ def test_a_linked_viewer_is_refused(
     assert "may not comment" in messenger.posts_to(topic)[-1].text
 
 
-def test_a_linked_user_without_a_role_in_the_case_environment_is_refused(
+def test_a_topic_outside_the_users_environments_is_treated_as_missing(
     client: Client,
     messenger: FakeMessenger,
     bot: Callable[[], None],
@@ -104,15 +104,18 @@ def test_a_linked_user_without_a_role_in_the_case_environment_is_refused(
     staging_user: User,
     production_user: User,
 ) -> None:
+    """Issue #1: an out-of-scope record is not found. The bot neither comments nor replies."""
     case_id, topic = case_topic
     link_account(client, messenger, production_user, "tg-77")
+    bot()
+    posts_before = len(messenger.posts)
     messenger.send("tg-77", topic, "Hello from production.")
 
     bot()
 
     client.force_login(staging_user)
     assert comments_on(client, case_id) == []
-    assert "may not comment" in messenger.posts_to(topic)[-1].text
+    assert len(messenger.posts) == posts_before
 
 
 def test_a_message_outside_any_case_topic_is_ignored(
