@@ -18,8 +18,9 @@ where each guard sits, what "wait" means, and what a storm group is.
 ### Concurrency limit
 
 - The limit caps running sessions in the whole deployment, not per environment (amended
-  2026-11-22, see below). A running session counts until its `expires_at`. After that its
-  token no longer works, so it holds no slot.
+  2026-11-22, see below). It is one deployment-wide value, `MAX_CONCURRENT_AGENT_SESSIONS`,
+  read from `OPS_DESK_MAX_CONCURRENT_AGENT_SESSIONS` and 2 by default. A running session
+  counts until its `expires_at`. After that its token no longer works, so it holds no slot.
 - `start_triage` takes one transaction advisory lock on the deployment's slots, counts the
   running sessions in every environment, and starts a session only if a slot is free. Two
   triages never both take the last slot.
@@ -87,7 +88,7 @@ final image. The core and the worker share the image, so the core carries the bi
 
 ## Consequences
 
-- At most `max_concurrent_agent_sessions` worker slots are busy with sessions. A waiting
+- At most `MAX_CONCURRENT_AGENT_SESSIONS` worker slots are busy with sessions. A waiting
   case starts within about a minute of a free slot, even if a hand-off is lost.
 - A storm of N cases costs one session per batch instead of N.
 - A crashed triage job leaves its case `triaging` for up to the time budget plus 5 minutes.
@@ -115,7 +116,7 @@ environment, so two environments could run four.
 
 - `free_session_slots` counts running sessions in every environment.
 - The limit stays the `max_concurrent_agent_sessions` setting, read from the environment of
-  the case being triaged, because settings are per environment and organization-level
+  the case being triaged (superseded by the next amendment), because settings are per environment and organization-level
   settings are out of slice 1. With the default of 2 everywhere, the deployment runs at most
   2 sessions. A smaller value in one environment holds that environment's triages back
   sooner; it never lets another environment run more.
@@ -123,6 +124,20 @@ environment, so two environments could run four.
 - A freed slot queues waiting cases in every environment.
 - A deployment-level setting was the alternative. It was not taken because the settings
   store has no deployment scope, and adding one is a larger change than this fix.
+
+### 2026-11-22: the concurrency limit is one deployment-wide value
+
+The amendment above counted every environment's sessions but read the limit from the triaged
+case's environment, so the cap changed with the case. A follow-up review flagged this.
+
+- The limit is the Django setting `MAX_CONCURRENT_AGENT_SESSIONS`, read once at startup from
+  the `OPS_DESK_MAX_CONCURRENT_AGENT_SESSIONS` environment variable. It defaults to 2, as
+  issue #12 asks. A value below 1 stops startup with `ImproperlyConfigured`.
+- The per-environment `max_concurrent_agent_sessions` setting is gone from the registry.
+  Migration `settings_store/0002` deletes its stored values. A pin file that still pins the
+  key stops startup as an unknown setting, so the operator sees the change.
+- Changing the limit means changing the variable and restarting the worker, where triage
+  runs.
 
 ### 2026-11-22: grouped cases point at the lead case's evidence
 

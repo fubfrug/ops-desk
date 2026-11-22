@@ -14,6 +14,7 @@ from case_reads import case_as_operator
 from cases.alertmanager_payloads import open_case
 from django.contrib.auth.models import User
 from django.test import Client
+from pytest_django.fixtures import Settings
 from scripted_agent import AgentContext, ScriptedAgentRuntime, gather_evidence_and_report
 
 from ops_desk.alerts.models import AlertSource
@@ -87,19 +88,15 @@ def test_the_limit_counts_sessions_in_every_environment(
     assert len(agent_runtime.requests) == 3
 
 
-def test_the_limit_is_a_setting(
+def test_the_limit_is_one_deployment_setting(
     client: Client,
     staging_source_token: str,
     staging_user: User,
     agent_runtime: ScriptedAgentRuntime,
     run_jobs: Callable[[], None],
+    settings: Settings,
 ) -> None:
-    client.force_login(staging_user)
-    client.put(
-        "/api/environments/staging/settings/max_concurrent_agent_sessions/",
-        {"value": 1},
-        content_type="application/json",
-    )
+    settings.MAX_CONCURRENT_AGENT_SESSIONS = 1
     first, second = open_cases(client, staging_source_token, 2)
     second_case_while_one_ran: list[dict[str, object]] = []
 
@@ -116,3 +113,16 @@ def test_the_limit_is_a_setting(
     assert second_case_while_one_ran[0]["state"] == "open"
     assert len(agent_runtime.requests) == 2
     assert case_as_operator(client, staging_user, second)["state"] == "awaiting-human"
+
+
+def test_the_limit_is_not_an_environment_setting(client: Client, staging_user: User) -> None:
+    """The cap counts every environment's sessions, so no one environment may set it."""
+    client.force_login(staging_user)
+
+    response = client.put(
+        "/api/environments/staging/settings/max_concurrent_agent_sessions/",
+        {"value": 1},
+        content_type="application/json",
+    )
+
+    assert response.status_code == 404

@@ -107,6 +107,15 @@ Triage runs headless Claude Code with the case's environment's own API key. See
 If an environment has no key, its triage records a failed session and moves the case to
 `awaiting-human`.
 
+### Change the agent session limit
+
+At most 2 agent sessions run at once in the whole deployment. A triage that finds every slot
+taken waits for one to free. See [ADR 0021](docs/adr/0021-triage-guards-and-housekeeping.md).
+
+1. Export `OPS_DESK_MAX_CONCURRENT_AGENT_SESSIONS` with the new limit, such as `3`. The limit
+   must be at least 1.
+2. Restart the worker: `docker compose up -d worker`.
+
 ### Turn on Telegram topics
 
 Messaging stays off until you set a bot token. Each environment posts to its own supergroup.

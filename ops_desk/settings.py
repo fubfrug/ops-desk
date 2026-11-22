@@ -9,6 +9,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
@@ -106,6 +108,12 @@ TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 # ADR 0022). The keys are secrets: the deployment sets them, and nothing logs them.
 CORE_URL = os.environ.get("OPS_DESK_CORE_URL", "http://localhost:8000").rstrip("/")
 CLAUDE_CODE_BINARY = os.environ.get("CLAUDE_CODE_BINARY", "claude")
+
+# Agent sessions that may run at once in the whole deployment, across every environment
+# (issue #12, ADR 0021). A triage that finds every slot taken waits for one to free.
+MAX_CONCURRENT_AGENT_SESSIONS = int(os.environ.get("OPS_DESK_MAX_CONCURRENT_AGENT_SESSIONS", "2"))
+if MAX_CONCURRENT_AGENT_SESSIONS < 1:
+    raise ImproperlyConfigured("OPS_DESK_MAX_CONCURRENT_AGENT_SESSIONS must be at least 1")
 
 # The email fallback (ops_desk/messaging/email_fallback.py): when the chat app cannot be
 # reached, notifications that would ring the operator go to FALLBACK_EMAIL_TO through SMTP.

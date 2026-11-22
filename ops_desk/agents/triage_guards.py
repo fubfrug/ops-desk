@@ -7,15 +7,14 @@ waiting case again, and a periodic sweep does the same in case that hand-off was
 
 from __future__ import annotations
 
+from django.conf import settings
 from django.db.models import QuerySet
 
 from ops_desk import clock
 from ops_desk.agents.models import AgentSession, SessionState
 from ops_desk.cases.models import Case, CaseState
 from ops_desk.database_locks import hold_transaction_lock
-from ops_desk.settings_store.store import current_value
 from ops_desk.tenancy.identity import SystemTimer
-from ops_desk.tenancy.models import Environment
 from ops_desk.tenancy.scoping import scoped
 
 # Triage runs as a queued job, so it reads cases and sessions as this system identity.
@@ -31,22 +30,21 @@ def lock_session_slots() -> None:
     hold_transaction_lock("agent-session-slots")
 
 
-def free_session_slots(environment: Environment) -> int:
-    """Sessions that may still start under the concurrency limit, for a case in `environment`.
+def free_session_slots() -> int:
+    """Sessions that may still start under the deployment's concurrency limit.
 
     The limit caps running sessions in the whole deployment (issue #12), so every
-    environment's sessions count. The limit itself is `environment`'s setting, so a smaller
-    value in one environment holds that environment's triages back sooner (ADR 0021).
+    environment's sessions count, and the limit is the one `MAX_CONCURRENT_AGENT_SESSIONS`
+    setting (ADR 0021).
 
     A running session past its `expires_at` does not count: its worker died, and its token
     no longer works, so it holds no slot.
     """
-    limit = current_value(environment, "max_concurrent_agent_sessions")
     running = scoped(
         AgentSession.objects.filter(state=SessionState.RUNNING, expires_at__gt=clock.now()),
         TRIAGE_JOB,
     )
-    return max(limit - running.count(), 0)
+    return max(settings.MAX_CONCURRENT_AGENT_SESSIONS - running.count(), 0)
 
 
 def cases_waiting_for_triage(environment_id: int) -> QuerySet[Case]:

@@ -69,7 +69,7 @@ def start_triage(case_id: int) -> StartedTriage | None:
             logger.info(f"Skipped triage of case {case_id}: it is not open")
             return None
         lock_session_slots()
-        if free_session_slots(case.environment) == 0:
+        if free_session_slots() == 0:
             logger.info(f"Triage of case {case_id} waits: every agent session slot is taken")
             return None
         return begin_session(cases_to_cover(case))

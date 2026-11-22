@@ -16,6 +16,7 @@ from cases.alertmanager_payloads import open_case
 from django.contrib.auth.models import User
 from django.test import Client
 from fake_clock import FakeClock
+from pytest_django.fixtures import Settings
 from scripted_agent import AgentContext, ScriptedAgentRuntime, gather_evidence_and_report
 
 from ops_desk import jobs
@@ -84,13 +85,9 @@ def test_a_case_that_waited_on_a_lost_session_is_triaged_after_the_sweep(
     staging_user: User,
     agent_runtime: ScriptedAgentRuntime,
     run_jobs: Callable[[], None],
+    settings: Settings,
 ) -> None:
-    client.force_login(staging_user)
-    client.put(
-        "/api/environments/staging/settings/max_concurrent_agent_sessions/",
-        {"value": 1},
-        content_type="application/json",
-    )
+    settings.MAX_CONCURRENT_AGENT_SESSIONS = 1
     agent_runtime.script = crash
     open_case(client, staging_source_token, host="web-1")
     run_jobs()
