@@ -19,7 +19,7 @@ from scripted_agent import AgentContext, ScriptedAgentRuntime, gather_evidence_a
 
 from ops_desk.agents.models import AgentSession, ApproveScopeRefusedError
 from ops_desk.audit.models import AuditEntry
-from ops_desk.cases.models import Case
+from ops_desk.cases.models import Case, CaseState
 from ops_desk.tenancy.models import Environment
 
 # The in-process worker reads jobs on its own connection, so every test commits for real.
@@ -64,8 +64,13 @@ def test_the_token_works_during_the_session_and_only_for_its_own_case(
     agent_runtime: ScriptedAgentRuntime,
     run_jobs: Callable[[], None],
 ) -> None:
-    same_environment = Case.objects.create(environment=staging, title="Other case")
-    other_environment = Case.objects.create(environment=production, title="Production case")
+    # Both are past triage, so the hand-off after the session queues no triage for them.
+    same_environment = Case.objects.create(
+        environment=staging, title="Other case", state=CaseState.AWAITING_HUMAN
+    )
+    other_environment = Case.objects.create(
+        environment=production, title="Production case", state=CaseState.AWAITING_HUMAN
+    )
     statuses: dict[str, int] = {}
 
     def try_three_cases(agent: AgentContext) -> dict[str, object]:

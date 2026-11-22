@@ -37,11 +37,15 @@ class ApproveScopeRefusedError(ValueError):
 
 
 class SessionState(models.TextChoices):
-    """`running` until the session ends. Only a running session's token works."""
+    """`running` until the session ends. Only a running session's token works.
+
+    `stopped` means the core stopped the session because it went over its budget.
+    """
 
     RUNNING = "running"
     FINISHED = "finished"
     FAILED = "failed"
+    STOPPED = "stopped"
 
 
 def token_hash(token: str) -> str:

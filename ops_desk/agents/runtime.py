@@ -49,6 +49,14 @@ class SessionOutcome:
 
 
 class RunningSession(Protocol):
+    def wait_for_end(self, timeout_seconds: float) -> bool:
+        """Block until the agent finishes or the timeout passes. Return True if it finished."""
+        ...
+
+    def tokens_so_far(self) -> int:
+        """Model tokens the session has used so far, counted the way `tokens_used` is."""
+        ...
+
     def wait(self) -> SessionOutcome:
         """Block until the agent finishes, then return what it left behind."""
         ...

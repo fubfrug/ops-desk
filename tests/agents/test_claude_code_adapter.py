@@ -46,6 +46,20 @@ print(json.dumps({"type": "system", "subtype": "init"}), flush=True)
 time.sleep(60)
 """
 
+# Claude Code repeats a message's usage on each event for that message, one per content block.
+WORKING_SCRIPT = """
+import json, sys, time
+sys.stdin.read()
+def assistant(message_id, input_tokens, output_tokens):
+    usage = {"input_tokens": input_tokens, "output_tokens": output_tokens}
+    message = {"id": message_id, "usage": usage}
+    print(json.dumps({"type": "assistant", "message": message}), flush=True)
+assistant("msg-1", 1000, 50)
+assistant("msg-1", 1000, 50)
+assistant("msg-2", 300, 20)
+time.sleep(60)
+"""
+
 
 def stand_in_claude(directory: Path, body: str) -> Path:
     script = directory / "claude"
@@ -118,3 +132,20 @@ def test_the_api_key_and_token_stay_out_of_the_runtime_repr() -> None:
 
     assert API_KEY not in text
     assert SESSION_TOKEN not in text
+
+
+def test_a_running_session_reports_its_tokens_so_far(tmp_path: Path) -> None:
+    runtime = ClaudeCodeRuntime(
+        binary=str(stand_in_claude(tmp_path, WORKING_SCRIPT)), api_key=API_KEY
+    )
+    session = runtime.start(session_request())
+    deadline = time.monotonic() + 5
+    while session.tokens_so_far() < 1370 and time.monotonic() < deadline:
+        time.sleep(0.01)
+
+    still_running = not session.wait_for_end(timeout_seconds=0.1)
+    tokens = session.tokens_so_far()
+    session.stop()
+
+    assert still_running
+    assert tokens == 1370

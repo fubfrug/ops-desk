@@ -13,24 +13,36 @@ CONFIDENCE_LEVELS = ("low", "medium", "high")
 OPTIONAL_FIELDS = frozenset({"runbook_used"})
 
 
-def normalized_result(raw: dict[str, object] | None, failure: str = "") -> dict[str, object]:
+def normalized_result(
+    raw: dict[str, object] | None, failure: str = "", overrun: str = ""
+) -> dict[str, object]:
     """Return the five result fields, plus `problem` when the result is missing or partial.
 
-    `failure` is why the session could not run at all, if it could not.
+    `failure` is why the session could not run at all, if it could not. `overrun` is how the
+    session went over its budget, if the core stopped it. The result then keeps whatever the
+    agent had found so far, and `problem` is the overrun.
     """
     if failure:
         return empty_result(f"the agent session failed: {failure}")
+    if overrun:
+        return empty_result(overrun) | known_fields(raw or {})
     if raw is None:
         return empty_result("the agent gave no structured result")
-    result = {name: raw.get(name) for name in RESULT_FIELDS}
-    result["evidence"] = evidence_list(result["evidence"])
-    if result["confidence"] not in CONFIDENCE_LEVELS:
-        result["confidence"] = None
+    result = known_fields(raw)
     missing = [
         name for name in RESULT_FIELDS if result[name] is None and name not in OPTIONAL_FIELDS
     ]
     if missing:
         result["problem"] = f"the agent's result lacks: {', '.join(missing)}"
+    return result
+
+
+def known_fields(raw: dict[str, object]) -> dict[str, object]:
+    """The five result fields from `raw`, cleaned. A field `raw` lacks is None."""
+    result = {name: raw.get(name) for name in RESULT_FIELDS}
+    result["evidence"] = evidence_list(result["evidence"])
+    if result["confidence"] not in CONFIDENCE_LEVELS:
+        result["confidence"] = None
     return result
 
 

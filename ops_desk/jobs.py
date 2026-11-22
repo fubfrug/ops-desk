@@ -12,9 +12,11 @@ import time
 
 from procrastinate import RetryStrategy
 from procrastinate.contrib.django import app
+from procrastinate.exceptions import AlreadyEnqueued
 from procrastinate.jobs import Status
 
 from ops_desk.agents.triage import run_triage
+from ops_desk.agents.triage_guards import cases_waiting_for_triage
 from ops_desk.cases.autoclose import close_expired_cases
 from ops_desk.cases.models import Case
 from ops_desk.messaging.delivery import deliver_case_event, notifies_operator
@@ -86,8 +88,27 @@ def send_fallback_email(audit_entry_id: int) -> None:
 
 @app.task(name="triage_case")
 def triage_case(case_id: int) -> None:
-    """Triage one case with an agent session. Queue it with `queue_triage`, never directly."""
-    run_triage(case_id)
+    """Triage one case with an agent session. Queue it with `queue_triage`, never directly.
+
+    When the session ends, its slot is free, so the job queues every case still waiting.
+    """
+    if run_triage(case_id):
+        queue_waiting_triages(Case.objects.get(pk=case_id).environment_id)
+
+
+def queue_waiting_triages(environment_id: int) -> None:
+    """Queue triage for every case in the environment that is still waiting for one.
+
+    The queueing lock drops a case whose triage is already queued. Call this outside a
+    transaction: a dropped duplicate raises inside the database.
+    """
+    for case in cases_waiting_for_triage(environment_id):
+        try:
+            triage_case.configure(
+                lock=f"case-triage:{case.pk}", queueing_lock=f"case-triage:{case.pk}"
+            ).defer(case_id=case.pk)
+        except AlreadyEnqueued:
+            continue
 
 
 def queue_triage(case: Case) -> None:

@@ -98,6 +98,28 @@ def outcome_from_stream(lines: list[str]) -> SessionOutcome:
     )
 
 
+def tokens_in_stream(lines: list[str]) -> int:
+    """Input and output tokens over the `assistant` events so far, each message counted once.
+
+    Claude Code repeats a message's usage on every event for that message, so this keys the
+    count by message ID. It matches the final `result` event's count closely enough for a
+    budget check, which is all it is for.
+    """
+    usage_by_message: dict[str, int] = {}
+    for line in lines:
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(event, dict) or event.get("type") != "assistant":
+            continue
+        message = event.get("message") or {}
+        usage = message.get("usage") or {}
+        tokens = int(usage.get("input_tokens", 0)) + int(usage.get("output_tokens", 0))
+        usage_by_message[str(message.get("id"))] = tokens
+    return sum(usage_by_message.values())
+
+
 @dataclass
 class ClaudeCodeSession:
     """One running `claude` process, with a thread that collects its output."""
@@ -118,6 +140,16 @@ class ClaudeCodeSession:
         except BrokenPipeError:
             logger.warning(f"Claude Code (pid {self.process.pid}) exited before reading its prompt")
         self.lines.extend(self.process.stdout)
+
+    def wait_for_end(self, timeout_seconds: float) -> bool:
+        try:
+            self.process.wait(timeout=timeout_seconds)
+        except subprocess.TimeoutExpired:
+            return False
+        return True
+
+    def tokens_so_far(self) -> int:
+        return tokens_in_stream(list(self.lines))
 
     def wait(self) -> SessionOutcome:
         self.process.wait()

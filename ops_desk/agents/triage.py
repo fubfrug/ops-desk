@@ -23,6 +23,8 @@ from ops_desk.agents import configured
 from ops_desk.agents.identity import AgentSessionIdentity
 from ops_desk.agents.models import TRIAGE_SCOPES, AgentSession, SessionState
 from ops_desk.agents.runtime import AgentRuntimeError, SessionOutcome, SessionRequest
+from ops_desk.agents.session_budget import run_within_budget
+from ops_desk.agents.triage_guards import free_session_slots, lock_session_slots
 from ops_desk.agents.triage_prompt import triage_prompt
 from ops_desk.agents.triage_result import normalized_result
 from ops_desk.audit.log import record
@@ -39,24 +41,29 @@ class StartedTriage:
     request: SessionRequest
 
 
-def run_triage(case_id: int) -> None:
-    """Triage the case if it is still `open`; otherwise do nothing.
+def run_triage(case_id: int) -> bool:
+    """Triage the case if it is still `open` and a session slot is free. Return True if it ran.
 
     A case that is no longer open was triaged already (a retried or duplicate job) or a
-    person took it over, so the job skips it.
+    person took it over, so the job skips it. A case with no free slot stays `open` and
+    waits; the caller queues waiting cases again when a session ends.
     """
     started = start_triage(case_id)
     if started is None:
-        logger.info(f"Skipped triage of case {case_id}: it is not open")
-        return
-    outcome, failure = run_session(started.request)
-    finish_triage(started.session, outcome, failure)
+        return False
+    finish_triage(started.session, run_session(started.request))
+    return True
 
 
 def start_triage(case_id: int) -> StartedTriage | None:
     with transaction.atomic():
         case = Case.objects.select_for_update().select_related("environment").get(pk=case_id)
         if case.state != CaseState.OPEN:
+            logger.info(f"Skipped triage of case {case_id}: it is not open")
+            return None
+        lock_session_slots(case.environment)
+        if free_session_slots(case.environment) == 0:
+            logger.info(f"Triage of case {case_id} waits: every agent session slot is taken")
             return None
         session, token = open_session(case)
         identity = AgentSessionIdentity(session)
@@ -86,19 +93,36 @@ def open_session(case: Case) -> tuple[AgentSession, str]:
     return session, token
 
 
-def run_session(request: SessionRequest) -> tuple[SessionOutcome, str]:
-    """Run the session to its end. Return the outcome, and why it failed (empty if it ran)."""
+@dataclass(frozen=True)
+class SessionEnd:
+    """How a session ended. `failure` says why it could not run; `overrun` why it was stopped."""
+
+    outcome: SessionOutcome
+    failure: str = ""
+    overrun: str = ""
+
+    @property
+    def state(self) -> SessionState:
+        if self.failure:
+            return SessionState.FAILED
+        return SessionState.STOPPED if self.overrun else SessionState.FINISHED
+
+
+def run_session(request: SessionRequest) -> SessionEnd:
+    """Run the session to its end, or until it goes over its budget."""
     try:
-        return configured.agent_runtime().start(request).wait(), ""
+        budgeted = run_within_budget(configured.agent_runtime().start(request), request)
     except AgentRuntimeError as error:
         logger.error(f"Agent session for {request.mcp_url} failed to run: {error}")
-        return SessionOutcome(result=None, transcript="", tokens_used=0), str(error)
+        return SessionEnd(SessionOutcome(result=None, transcript="", tokens_used=0), str(error))
+    return SessionEnd(budgeted.outcome, overrun=budgeted.overrun)
 
 
-def finish_triage(session: AgentSession, outcome: SessionOutcome, failure: str) -> None:
-    result = normalized_result(outcome.result, failure)
+def finish_triage(session: AgentSession, end: SessionEnd) -> None:
+    outcome = end.outcome
+    result = normalized_result(outcome.result, end.failure, end.overrun)
     with transaction.atomic():
-        session.state = SessionState.FAILED if failure else SessionState.FINISHED
+        session.state = end.state
         session.ended_at = clock.now()
         session.result = result
         session.transcript = outcome.transcript
