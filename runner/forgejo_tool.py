@@ -39,14 +39,20 @@ def forgejo_request(arguments: dict[str, object], credential: HeldCredential) ->
     check_argument_names(FORGEJO_TOOL, arguments, KNOWN_ARGUMENTS)
     repository = required_string(FORGEJO_TOOL, arguments, "repository")
     check_all_strings(FORGEJO_TOOL, arguments)
-    owner, _, name = repository.partition("/")
-    if not (NAME_PATTERN.fullmatch(owner) and NAME_PATTERN.fullmatch(name)):
-        raise ToolArgumentError(f"repository {repository!r} is not in the form owner/name")
+    owner, name = split_repository(repository)
     path = str(arguments.get("path", "")).strip("/")
     if ".." in path.split("/"):
         raise ToolArgumentError("path may not contain '..'")
     ref = str(arguments.get("ref", ""))
     return ForgejoRequest(credential.endpoint, owner, name, path, ref, credential)
+
+
+def split_repository(repository: str) -> tuple[str, str]:
+    """Raises: ToolArgumentError: `repository` is not `owner/name`."""
+    owner, _, name = repository.partition("/")
+    if not (NAME_PATTERN.fullmatch(owner) and NAME_PATTERN.fullmatch(name)):
+        raise ToolArgumentError(f"repository {repository!r} is not in the form owner/name")
+    return owner, name
 
 
 def readable_contents(body: str) -> str:

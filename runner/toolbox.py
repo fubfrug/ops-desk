@@ -19,6 +19,16 @@ from runner.held_credentials import HeldCredential, load_held_credentials, secre
 from runner.policy import Policy, PolicyRefusalError, load_policy
 from runner.promql_tool import PROMETHEUS_CREDENTIAL, PROMQL_TOOL, promql_request
 from runner.redaction import Redactor
+from runner.runbook_pr_backend import GitRunbookPullRequests, RunbookPullRequests
+from runner.runbook_pr_tool import (
+    OPEN_RUNBOOK_PR_TOOL,
+    PR_STATE_TOOL,
+    RUNBOOK_PR_CREDENTIAL,
+    opened_pull_request_text,
+    pull_request_state_request,
+    pull_request_state_text,
+    runbook_draft,
+)
 from runner.ssh_backend import OpenSshClient, SshBackend
 from runner.ssh_tool import SSH_CREDENTIAL, SSH_TOOL, ssh_request
 from runner.tool_arguments import ToolArgumentError
@@ -35,7 +45,7 @@ type ToolReply = ToolResult | ToolError | Refusal
 
 @dataclass(frozen=True)
 class Toolbox:
-    """The runner's policy, held credentials, redactor, and evidence backends."""
+    """The runner's policy, held credentials, redactor, and tool backends."""
 
     policy: Policy = field(default_factory=Policy)
     credentials: dict[str, HeldCredential] = field(default_factory=dict)
@@ -43,6 +53,7 @@ class Toolbox:
     prometheus: PrometheusBackend = field(default_factory=HttpPrometheus)
     ssh: SshBackend = field(default_factory=OpenSshClient)
     forgejo: ForgejoBackend = field(default_factory=HttpForgejo)
+    pull_requests: RunbookPullRequests = field(default_factory=GitRunbookPullRequests)
 
     async def answer(self, call: ToolCall) -> ToolReply:
         """Return the reply for one call. Never raises for a refused or failed call."""
@@ -65,6 +76,8 @@ class Toolbox:
             PROMQL_TOOL: self.run_promql,
             SSH_TOOL: self.run_ssh,
             FORGEJO_TOOL: self.run_forgejo,
+            OPEN_RUNBOOK_PR_TOOL: self.run_open_runbook_pr,
+            PR_STATE_TOOL: self.run_pr_state,
         }
         tool = tools.get(call.tool)
         if tool is None:
@@ -88,6 +101,20 @@ class Toolbox:
         self.policy.check_endpoint(credential.name, request.endpoint)
         return readable_contents(await asyncio.to_thread(self.forgejo.contents, request))
 
+    async def run_open_runbook_pr(self, arguments: dict[str, object]) -> str:
+        credential = self.credential(RUNBOOK_PR_CREDENTIAL)
+        draft = runbook_draft(arguments, credential)
+        self.policy.check_endpoint(credential.name, draft.endpoint)
+        self.policy.check_repository(credential.name, f"{draft.owner}/{draft.repository}")
+        opened = await asyncio.to_thread(self.pull_requests.open_pull_request, draft)
+        return opened_pull_request_text(draft, opened)
+
+    async def run_pr_state(self, arguments: dict[str, object]) -> str:
+        credential = self.credential(FORGEJO_CREDENTIAL)
+        request = pull_request_state_request(arguments, credential)
+        self.policy.check_endpoint(credential.name, request.endpoint)
+        return pull_request_state_text(await asyncio.to_thread(self.forgejo.pull_request, request))
+
     def credential(self, name: str) -> HeldCredential:
         held = self.credentials.get(name)
         if held is None:
@@ -108,6 +135,7 @@ def load_toolbox(
     prometheus: PrometheusBackend | None = None,
     ssh: SshBackend | None = None,
     forgejo: ForgejoBackend | None = None,
+    pull_requests: RunbookPullRequests | None = None,
 ) -> Toolbox:
     """Build the toolbox from the policy file and the held credentials file.
 
@@ -125,4 +153,5 @@ def load_toolbox(
         prometheus=prometheus or HttpPrometheus(),
         ssh=ssh or OpenSshClient(),
         forgejo=forgejo or HttpForgejo(),
+        pull_requests=pull_requests or GitRunbookPullRequests(),
     )
