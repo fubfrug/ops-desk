@@ -9,8 +9,8 @@ from django.core.management.base import BaseCommand
 
 from ops_desk.runners.enrollment import ENROLL_COMMAND, create_enrollment_token
 from ops_desk.setup_commands import (
-    add_environment_arguments,
     add_next_step_argument,
+    add_step_arguments,
     find_environment,
     write_next_step,
 )
@@ -25,11 +25,13 @@ class Command(BaseCommand):
     help = "Create a runner enrollment token. The token works once and is shown only once."
 
     def add_arguments(self, parser: ArgumentParser) -> None:
-        add_environment_arguments(parser)
+        add_step_arguments(parser, "create_enrollment_token")
         add_next_step_argument(parser)
 
-    def handle(self, *args: object, **options: str) -> None:
-        environment = find_environment(ACTOR, options["organization"], options["environment"])
+    def handle(self, *args: object, **options: object) -> None:
+        environment = find_environment(
+            ACTOR, str(options["organization"]), str(options["environment"])
+        )
         issued = create_enrollment_token(ACTOR, environment)
         expires = f"{issued.expires_at:%Y-%m-%d %H:%M %Z}"
         self.stdout.write(

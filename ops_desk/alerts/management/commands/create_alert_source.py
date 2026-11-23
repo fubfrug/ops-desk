@@ -9,7 +9,7 @@ from django.core.management.base import BaseCommand
 from django.urls import reverse
 
 from ops_desk.alerts.sources import create_alert_source
-from ops_desk.setup_commands import add_environment_arguments, find_environment, write_next_step
+from ops_desk.setup_commands import add_step_arguments, find_environment, write_next_step
 from ops_desk.tenancy.identity import CommandLine
 
 ACTOR = CommandLine("create_alert_source")
@@ -21,12 +21,13 @@ class Command(BaseCommand):
     help = "Create an alert source and print its bearer token. The token is shown only once."
 
     def add_arguments(self, parser: ArgumentParser) -> None:
-        add_environment_arguments(parser)
-        parser.add_argument("--name", required=True, help="A name for the sender.")
+        add_step_arguments(parser, "create_alert_source")
 
-    def handle(self, *args: object, **options: str) -> None:
-        environment = find_environment(ACTOR, options["organization"], options["environment"])
-        source, token = create_alert_source(ACTOR, environment, options["name"])
+    def handle(self, *args: object, **options: object) -> None:
+        environment = find_environment(
+            ACTOR, str(options["organization"]), str(options["environment"])
+        )
+        source, token = create_alert_source(ACTOR, environment, str(options["name"]))
         self.stdout.write(f"Created alert source {source.pk} in {environment}.")
         self.stdout.write("Store this bearer token now. It is not shown again:")
         self.stdout.write(token)

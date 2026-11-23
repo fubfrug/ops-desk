@@ -105,3 +105,27 @@ def test_unknown_role_is_refused(monkeypatch: pytest.MonkeyPatch, staging_user: 
 def test_there_is_no_password_argument() -> None:
     with pytest.raises(CommandError):
         call_command(*GRANT, "--username", "olive", "--role", "viewer", "--password", "secret")
+
+
+def test_creating_a_user_is_audited_with_the_command_line_as_actor(
+    monkeypatch: pytest.MonkeyPatch, staging: Environment
+) -> None:
+    grant(monkeypatch, "olive", "operator", stdin="long-enough-secret\n")
+
+    entry = AuditEntry.objects.get(action="user.create")
+    olive = User.objects.get(username="olive")
+    assert (entry.actor_type, entry.actor_id) == ("command_line", "grant_role")
+    assert (entry.environment, entry.target_type, entry.target_id) == (
+        staging,
+        "user",
+        str(olive.pk),
+    )
+    assert entry.payload == {"username": "olive"}
+
+
+def test_reusing_an_existing_user_writes_no_user_entry(
+    monkeypatch: pytest.MonkeyPatch, staging_user: User
+) -> None:
+    grant(monkeypatch, "stella", "viewer")
+
+    assert not AuditEntry.objects.filter(action="user.create").exists()

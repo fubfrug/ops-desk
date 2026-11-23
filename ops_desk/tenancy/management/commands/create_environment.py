@@ -9,7 +9,9 @@ from django.core.management.base import BaseCommand
 from ops_desk.agents.api_keys import api_key_variable
 from ops_desk.setup_commands import (
     add_next_step_argument,
+    add_step_arguments,
     find_organization,
+    in_environment,
     setup_step,
     write_next_step,
 )
@@ -25,15 +27,13 @@ class Command(BaseCommand):
     help = "Create an environment. Reports the existing one if the slug is taken."
 
     def add_arguments(self, parser: ArgumentParser) -> None:
-        parser.add_argument("--organization", required=True, help="Organization slug.")
-        parser.add_argument("--slug", required=True, help="Short ID, such as production.")
-        parser.add_argument("--name", required=True, help="Display name, such as Production.")
+        add_step_arguments(parser, "create_environment")
         add_next_step_argument(parser)
 
-    def handle(self, *args: object, **options: str) -> None:
-        organization = find_organization(options["organization"])
+    def handle(self, *args: object, **options: object) -> None:
+        organization = find_organization(str(options["organization"]))
         environment, created = create_environment(
-            ACTOR, organization, options["slug"], options["name"]
+            ACTOR, organization, str(options["slug"]), str(options["name"])
         )
         label = f"{environment} ({environment.name})"
         if created:
@@ -42,8 +42,5 @@ class Command(BaseCommand):
             self.stdout.write(f"Environment {label} already exists.")
         variable = api_key_variable(environment)
         self.stdout.write(f"Triage reads this environment's Anthropic API key from {variable}.")
-        write_next_step(
-            self.stdout,
-            options,
-            setup_step("grant_role", organization.slug, environment.slug),
-        )
+        next_step = setup_step("grant_role", in_environment(environment))
+        write_next_step(self.stdout, options, next_step)

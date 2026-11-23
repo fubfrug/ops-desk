@@ -9,56 +9,46 @@ earlier one names the step that `setup` runs anyway.
 from __future__ import annotations
 
 from argparse import ArgumentParser
+from collections.abc import Mapping
 
 from django.core.management import call_command
 from django.core.management.base import BaseCommand
 
 from ops_desk.setup_commands import (
+    ENVIRONMENT,
     NO_NEXT_STEP,
-    add_environment_arguments,
+    ORGANIZATION,
     add_new_user_arguments,
+    add_option,
+    step_arguments,
 )
 from ops_desk.tenancy.models import Role
 
 
-def setup_steps(options: dict[str, str | bool]) -> list[list[str]]:
+def setup_steps(options: Mapping[str, object]) -> list[list[str]]:
     """The four commands to run, each as `call_command` arguments."""
     organization = str(options["organization"])
     environment = str(options["environment"])
-    in_environment = ["--organization", organization, "--environment", environment]
+    in_environment = {ORGANIZATION.flag: organization, ENVIRONMENT.flag: environment}
+    user = {"--username": str(options["username"]), "--role": str(options["role"])}
     grant = [
-        "grant_role",
-        *in_environment,
-        "--username",
-        str(options["username"]),
-        "--role",
-        str(options["role"]),
+        *step_arguments("grant_role", {**in_environment, **user}),
         "--email",
         str(options["email"]),
     ]
     if options["password_stdin"]:
         grant.append("--password-stdin")
+    new_organization = {"--slug": organization, "--name": str(options["organization_name"])}
+    new_environment = {
+        ORGANIZATION.flag: organization,
+        "--slug": environment,
+        "--name": str(options["environment_name"]),
+    }
     return [
-        [
-            "create_organization",
-            "--slug",
-            organization,
-            "--name",
-            str(options["organization_name"]),
-            NO_NEXT_STEP,
-        ],
-        [
-            "create_environment",
-            "--organization",
-            organization,
-            "--slug",
-            environment,
-            "--name",
-            str(options["environment_name"]),
-            NO_NEXT_STEP,
-        ],
+        [*step_arguments("create_organization", new_organization), NO_NEXT_STEP],
+        [*step_arguments("create_environment", new_environment), NO_NEXT_STEP],
         [*grant, NO_NEXT_STEP],
-        ["create_enrollment_token", *in_environment],
+        step_arguments("create_enrollment_token", in_environment),
     ]
 
 
@@ -68,13 +58,14 @@ class Command(BaseCommand):
     help = "Create an organization, an environment, a user with a role, and a runner token."
 
     def add_arguments(self, parser: ArgumentParser) -> None:
-        add_environment_arguments(parser)
+        add_option(parser, ORGANIZATION)
+        add_option(parser, ENVIRONMENT)
         parser.add_argument("--organization-name", required=True)
         parser.add_argument("--environment-name", required=True)
         parser.add_argument("--username", required=True, help="Sign-in name of the first user.")
         parser.add_argument("--role", default=Role.OPERATOR, choices=Role.values)
         add_new_user_arguments(parser)
 
-    def handle(self, *args: object, **options: str | bool) -> None:
+    def handle(self, *args: object, **options: object) -> None:
         for step in setup_steps(options):
             call_command(*step, stdout=self.stdout)

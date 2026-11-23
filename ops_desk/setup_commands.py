@@ -2,41 +2,104 @@
 
 Every setup command finds its environment the same way and ends with a `Next:` line, so an
 operator, or an agent following the install guide, always knows what to run next.
-`setup_step` is the one place that spells out each step's command line.
+`STEP_OPTIONS` is the one place that names each setup command's required options.
 """
 
 from __future__ import annotations
 
 import argparse
+import shlex
 from argparse import ArgumentParser
 from collections.abc import Mapping
+from dataclasses import dataclass
 
 from django.core.management.base import CommandError, OutputWrapper
 
 from ops_desk.tenancy.identity import CommandLine
-from ops_desk.tenancy.models import Environment, Organization
+from ops_desk.tenancy.models import Environment, Organization, Role
 from ops_desk.tenancy.scoping import readable_environments
 
 MANAGE = "python manage.py"
 NO_NEXT_STEP = "--no-next-step"
 
 
-def setup_step(command: str, organization: str = "ORG", environment: str = "ENV") -> str:
+@dataclass(frozen=True)
+class StepOption:
+    """One required option of a setup command.
+
+    `placeholder` stands in for the value in a printed `Next:` line, for the reader to fill in.
+    """
+
+    flag: str
+    placeholder: str
+    help: str
+    choices: tuple[str, ...] | None = None
+
+
+ORGANIZATION = StepOption("--organization", "ORG", "Organization slug.")
+ENVIRONMENT = StepOption("--environment", "ENV", "Environment slug.")
+
+# Each setup command's required options, in the order a `Next:` line prints them. The
+# command's `add_arguments`, every `Next:` line, and `setup` all read this table.
+STEP_OPTIONS: dict[str, tuple[StepOption, ...]] = {
+    "create_organization": (
+        StepOption("--slug", "SLUG", "Short ID, such as acme."),
+        StepOption("--name", "NAME", "Display name, such as Acme."),
+    ),
+    "create_environment": (
+        ORGANIZATION,
+        StepOption("--slug", "SLUG", "Short ID, such as production."),
+        StepOption("--name", "NAME", "Display name, such as Production."),
+    ),
+    "grant_role": (
+        ORGANIZATION,
+        ENVIRONMENT,
+        StepOption("--username", "USERNAME", "Sign-in name of the user."),
+        StepOption("--role", Role.OPERATOR.value, "The role to hold.", tuple(Role.values)),
+    ),
+    "create_enrollment_token": (ORGANIZATION, ENVIRONMENT),
+    "create_alert_source": (
+        ORGANIZATION,
+        ENVIRONMENT,
+        StepOption("--name", "NAME", "A name for the sender."),
+    ),
+}
+
+
+def add_option(parser: ArgumentParser, option: StepOption) -> None:
+    parser.add_argument(option.flag, required=True, help=option.help, choices=option.choices)
+
+
+def add_step_arguments(parser: ArgumentParser, command: str) -> None:
+    for option in STEP_OPTIONS[command]:
+        add_option(parser, option)
+
+
+def step_arguments(command: str, values: Mapping[str, str] | None = None) -> list[str]:
+    """Return `command` and its required options, ready for `call_command`.
+
+    `values` maps a flag, such as `--slug`, to its value. A flag without a value gets its
+    placeholder. A flag the command does not take raises `KeyError`.
+    """
+    values = values or {}
+    flags = [option.flag for option in STEP_OPTIONS[command]]
+    unknown = set(values) - set(flags)
+    if unknown:
+        raise KeyError(f"{command} takes no {', '.join(sorted(unknown))}")
+    arguments = [command]
+    for option in STEP_OPTIONS[command]:
+        arguments += [option.flag, values.get(option.flag, option.placeholder)]
+    return arguments
+
+
+def setup_step(command: str, values: Mapping[str, str] | None = None) -> str:
     """Return the command line that runs one setup step, with placeholders the reader fills in."""
-    in_environment = f"--organization {organization} --environment {environment}"
-    arguments = {
-        "create_organization": "--slug SLUG --name NAME",
-        "create_environment": f"--organization {organization} --slug SLUG --name NAME",
-        "grant_role": f"{in_environment} --username USERNAME --role operator",
-        "create_enrollment_token": in_environment,
-        "create_alert_source": f"{in_environment} --name NAME",
-    }
-    return f"{MANAGE} {command} {arguments[command]}"
+    return f"{MANAGE} {shlex.join(step_arguments(command, values))}"
 
 
-def add_environment_arguments(parser: ArgumentParser) -> None:
-    parser.add_argument("--organization", required=True, help="Organization slug.")
-    parser.add_argument("--environment", required=True, help="Environment slug.")
+def in_environment(environment: Environment) -> dict[str, str]:
+    """The `--organization` and `--environment` values that name `environment`."""
+    return {ORGANIZATION.flag: environment.organization.slug, ENVIRONMENT.flag: environment.slug}
 
 
 def add_new_user_arguments(parser: ArgumentParser) -> None:

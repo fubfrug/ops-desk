@@ -17,9 +17,12 @@ in the audit log. Nobody signs in at a shell on the core host, so no existing ac
   an identity whose ID is the command name, such as `grant_role`. It may read every
   environment, because shell access to the core host already grants everything. Audit
   migration `0006` adds the type to the check constraint.
-- **The tenancy writes live in `ops_desk/tenancy/provisioning.py`.** `create_environment`
-  and `grant_role` take an actor and audit their change (`environment.create`,
-  `environment.role_grant`). A call that changes nothing writes no entry.
+- **The tenancy writes live in `ops_desk/tenancy/provisioning.py`.** `create_environment`,
+  `create_user`, and `grant_role` take an actor and audit their change (`environment.create`,
+  `user.create`, `environment.role_grant`). A call that changes nothing writes no entry.
+- **Creating a user is audited in the environment the user joins first.** A user belongs to
+  no environment, but an audit entry needs one. `grant_role` creates a new user and grants
+  the role in one transaction, so the `user.create` entry sits next to the role grant.
 - **Creating an organization is logged, not audited.** An audit entry needs an environment,
   and a new organization has none. The first environment's `environment.create` entry names
   the organization.

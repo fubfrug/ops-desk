@@ -15,7 +15,7 @@ from ops_desk.tenancy.identity import CommandLine
 from ops_desk.tenancy.models import EnvironmentRole, Organization
 from ops_desk.tenancy.scoping import readable_environments, scoped
 
-READER = CommandLine("list_setup")
+ACTOR = CommandLine("list_setup")
 
 # The setup step to run when a section is empty, in setup order. The first empty section wins.
 MISSING_STEP = {
@@ -28,12 +28,12 @@ MISSING_STEP = {
 
 
 def setup_sections() -> dict[str, list[str]]:
-    environments = readable_environments(READER).select_related("organization")
+    environments = readable_environments(ACTOR).select_related("organization")
     roles = scoped(
-        EnvironmentRole.objects.select_related("user", "environment__organization"), READER
+        EnvironmentRole.objects.select_related("user", "environment__organization"), ACTOR
     )
-    runners = scoped(Runner.objects.select_related("environment__organization"), READER)
-    sources = scoped(AlertSource.objects.select_related("environment__organization"), READER)
+    runners = scoped(Runner.objects.select_related("environment__organization"), ACTOR)
+    sources = scoped(AlertSource.objects.select_related("environment__organization"), ACTOR)
     now = clock.now()
     return {
         "Organizations": [

@@ -10,6 +10,7 @@ from __future__ import annotations
 import getpass
 import sys
 from argparse import ArgumentParser
+from collections.abc import Mapping
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -20,16 +21,17 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from ops_desk.setup_commands import (
-    add_environment_arguments,
     add_new_user_arguments,
     add_next_step_argument,
+    add_step_arguments,
     find_environment,
+    in_environment,
     setup_step,
     write_next_step,
 )
 from ops_desk.tenancy.identity import CommandLine
 from ops_desk.tenancy.models import Environment, Role
-from ops_desk.tenancy.provisioning import RoleChange, grant_role
+from ops_desk.tenancy.provisioning import RoleChange, RoleGrant, create_user, grant_role
 
 ACTOR = CommandLine("grant_role")
 
@@ -52,31 +54,30 @@ class Command(BaseCommand):
     help = "Give a user a role in an environment. Creates the user if needed."
 
     def add_arguments(self, parser: ArgumentParser) -> None:
-        add_environment_arguments(parser)
-        parser.add_argument("--username", required=True, help="Sign-in name of the user.")
-        parser.add_argument("--role", required=True, choices=Role.values)
+        add_step_arguments(parser, "grant_role")
         add_new_user_arguments(parser)
         add_next_step_argument(parser)
 
-    def handle(self, *args: object, **options: str | bool) -> None:
-        environment = find_environment(ACTOR, options["organization"], options["environment"])
-        with transaction.atomic():
-            user = self.existing_or_new_user(options)
-            change, previous = grant_role(ACTOR, user, environment, Role(options["role"]))
-        self.report_role(user.get_username(), environment, change, previous, options["role"])
-        enrollment_step = setup_step(
-            "create_enrollment_token", environment.organization.slug, environment.slug
+    def handle(self, *args: object, **options: object) -> None:
+        environment = find_environment(
+            ACTOR, str(options["organization"]), str(options["environment"])
         )
+        with transaction.atomic():
+            user = self.existing_or_new_user(environment, options)
+            granted = grant_role(ACTOR, user, environment, Role(options["role"]))
+        self.report_role(user.get_username(), environment, granted)
+        enrollment_step = setup_step("create_enrollment_token", in_environment(environment))
         write_next_step(
             self.stdout,
             options,
             f"sign in at {settings.CORE_URL}/ as {user.get_username()}, or run {enrollment_step}",
         )
 
-    def existing_or_new_user(self, options: dict[str, str | bool]) -> AbstractBaseUser:
-        users = get_user_model().objects
-        username = options["username"]
-        existing = users.filter(username=username).first()
+    def existing_or_new_user(
+        self, environment: Environment, options: Mapping[str, object]
+    ) -> AbstractBaseUser:
+        username = str(options["username"])
+        existing = get_user_model().objects.filter(username=username).first()
         if existing is not None:
             self.stdout.write(f"Using existing user {username}.")
             return existing
@@ -85,23 +86,17 @@ class Command(BaseCommand):
             validate_password(password)
         except ValidationError as error:
             raise CommandError(" ".join(error.messages)) from error
-        user = users.create_user(username=username, email=options["email"], password=password)
+        user = create_user(ACTOR, environment, username, str(options["email"]), password)
         self.stdout.write(f"Created user {username}.")
         return user
 
-    def report_role(
-        self,
-        username: str,
-        environment: Environment,
-        change: RoleChange,
-        previous: str | None,
-        role: str,
-    ) -> None:
+    def report_role(self, username: str, environment: Environment, granted: RoleGrant) -> None:
+        role = granted.role
         messages = {
             RoleChange.GRANTED: f"Granted {username} the {role} role in {environment}.",
             RoleChange.CHANGED: (
-                f"Changed {username}'s role in {environment} from {previous} to {role}."
+                f"Changed {username}'s role in {environment} from {granted.previous} to {role}."
             ),
             RoleChange.UNCHANGED: f"{username} already holds the {role} role in {environment}.",
         }
-        self.stdout.write(messages[change])
+        self.stdout.write(messages[granted.change])

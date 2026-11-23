@@ -1,4 +1,4 @@
-"""Writes that set up tenancy: organizations, environments, and user roles (ADR 0023).
+"""Writes that set up tenancy: organizations, environments, users, and roles (ADR 0023).
 
 Each function is idempotent. It returns the existing record when there is nothing to change,
 and writes an audit entry only when it changes something. An organization has no environment
@@ -8,8 +8,10 @@ yet when it is created, so its creation is logged, not audited.
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
 from enum import StrEnum
 
+from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractBaseUser
 from django.db import transaction
 
@@ -27,6 +29,15 @@ class RoleChange(StrEnum):
     GRANTED = "granted"
     CHANGED = "changed"
     UNCHANGED = "unchanged"
+
+
+@dataclass(frozen=True)
+class RoleGrant:
+    """The result of `grant_role`. `previous` is the role the user held before, or None."""
+
+    change: RoleChange
+    role: Role
+    previous: str | None
 
 
 def create_organization(actor: Actor, slug: str, name: str) -> tuple[Organization, bool]:
@@ -57,10 +68,33 @@ def create_environment(
     return environment, created
 
 
+def create_user(
+    actor: Actor, environment: Environment, username: str, email: str, password: str
+) -> AbstractBaseUser:
+    """Create a user, and audit it in `environment`, the first environment the user joins.
+
+    A user belongs to no environment, but an audit entry needs one. The caller grants the new
+    user a role in `environment` in the same transaction.
+    """
+    with transaction.atomic():
+        user = get_user_model().objects.create_user(
+            username=username, email=email, password=password
+        )
+        record(
+            actor=actor,
+            environment=environment,
+            action="user.create",
+            target_type="user",
+            target_id=str(user.pk),
+            payload={"username": username},
+        )
+    return user
+
+
 def grant_role(
     actor: Actor, user: AbstractBaseUser, environment: Environment, role: Role
-) -> tuple[RoleChange, str | None]:
-    """Give `user` exactly `role` in `environment`. Return what changed and the old role.
+) -> RoleGrant:
+    """Give `user` exactly `role` in `environment`. Return what changed.
 
     A user holds one role per environment, so a different existing role is replaced.
     """
@@ -69,7 +103,7 @@ def grant_role(
             EnvironmentRole.objects.select_for_update().filter(user=user), environment
         ).first()
         if held is not None and held.role == role:
-            return RoleChange.UNCHANGED, held.role
+            return RoleGrant(RoleChange.UNCHANGED, role, held.role)
         if held is None:
             previous = None
             EnvironmentRole.objects.create(user=user, environment=environment, role=role)
@@ -86,4 +120,4 @@ def grant_role(
             payload={"username": user.get_username(), "role": role, "previous_role": previous},
         )
     change = RoleChange.GRANTED if previous is None else RoleChange.CHANGED
-    return change, previous
+    return RoleGrant(change, role, previous)
