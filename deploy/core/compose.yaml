@@ -16,7 +16,7 @@
 name: ops-desk
 
 x-core-image: &core-image
-  image: ghcr.io/fubfrug/ops-desk-core:${OPS_DESK_VERSION:?Set OPS_DESK_VERSION in .env to the release to run, such as 1.0.0}
+  image: ghcr.io/fubfrug/ops-desk-core:${OPS_DESK_VERSION:?Set OPS_DESK_VERSION in .env to the release to run, such as 0.1.0}
 
 # Postgres creates its database with these, and the core processes connect with them.
 x-postgres-credentials: &postgres-credentials

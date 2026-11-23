@@ -12,10 +12,10 @@ Before you start, do the checks in [requirements](requirements.md).
 
 ## Get the deploy files
 
-1. Get the deploy files of the release you install. Replace `1.0.0` with that release:
+1. Get the deploy files of the release you install. Replace `0.1.0` with that release:
 
    ```bash
-   git clone --depth 1 --branch v1.0.0 https://github.com/fubfrug/ops-desk.git ops-desk-src
+   git clone --depth 1 --branch v0.1.0 https://github.com/fubfrug/ops-desk.git ops-desk-src
    ```
 
 2. Copy the core folder to where it will live, such as `/opt/ops-desk-core`:
@@ -47,7 +47,7 @@ The folder holds [`compose.yaml`](../../deploy/core/compose.yaml),
    ```
 
 3. Open `.env` in an editor.
-4. Set `OPS_DESK_VERSION` to the release, such as `1.0.0`.
+4. Set `OPS_DESK_VERSION` to the release, such as `0.1.0`.
 5. Set `DJANGO_SECRET_KEY` to the first secret.
 6. Set `POSTGRES_PASSWORD` to the second secret.
 7. Set `DJANGO_ALLOWED_HOSTS` to the core's public host name, such as `ops.example.com`.
@@ -79,7 +79,7 @@ its volume, and a later change in `.env` locks the core out of the database.
    curl http://127.0.0.1:8000/health/
    ```
 
-   The output is `{"status": "ok", "version": "1.0.0"}`, with your release.
+   The output is `{"status": "ok", "version": "0.1.0"}`, with your release.
 
 3. Check the services:
 
@@ -212,7 +212,7 @@ Check the proxy from another host:
 curl https://ops.example.com/health/
 ```
 
-The output is `{"status": "ok", "version": "1.0.0"}`. If the output is `400 Bad Request`, the
+The output is `{"status": "ok", "version": "0.1.0"}`. If the output is `400 Bad Request`, the
 host name is missing from `DJANGO_ALLOWED_HOSTS`. See
 [troubleshooting](troubleshooting.md#the-core-answers-400-bad-request).
 

@@ -35,7 +35,7 @@ The examples use made-up names. Replace each one with your own.
 
 | Example | What it stands for |
 |---|---|
-| `1.0.0` | The release you install |
+| `0.1.0` | The release you install |
 | `ops.example.com` | The core's public host name |
 | `acme` | Your organization's slug |
 | `production` | An environment's slug |

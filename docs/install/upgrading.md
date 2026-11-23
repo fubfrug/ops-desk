@@ -17,8 +17,8 @@ Upgrade the core first, then each runner, so the core and its runners run the sa
    git ls-remote --tags https://github.com/fubfrug/ops-desk.git 'v*'
    ```
 
-2. Read the commits between your release and the new one, such as from `v1.0.0` to `v1.1.0`,
-   on GitHub: `https://github.com/fubfrug/ops-desk/compare/v1.0.0...v1.1.0`.
+2. Read the commits between your release and the new one, such as from `v0.1.0` to `v0.2.0`,
+   on GitHub: `https://github.com/fubfrug/ops-desk/compare/v0.1.0...v0.2.0`.
 3. Look for changes in `deploy/`. A new required setting needs a value in `.env` before you
    start the new release.
 
@@ -29,23 +29,23 @@ Upgrade the core first, then each runner, so the core and its runners run the sa
 3. Get the new release's deploy files:
 
    ```bash
-   git clone --depth 1 --branch v1.1.0 https://github.com/fubfrug/ops-desk.git /tmp/ops-desk-v1.1.0
+   git clone --depth 1 --branch v0.2.0 https://github.com/fubfrug/ops-desk.git /tmp/ops-desk-v0.2.0
    ```
 
 4. Compare the new `.env.example` with yours, and add any new required setting to `.env`:
 
    ```bash
-   diff .env.example /tmp/ops-desk-v1.1.0/deploy/core/.env.example
+   diff .env.example /tmp/ops-desk-v0.2.0/deploy/core/.env.example
    ```
 
 5. Copy the new deploy files over the old ones. Your `.env`, `agent-keys.env`,
    `compose.override.yaml`, and `pins.toml` are not in the release, so they stay:
 
    ```bash
-   cp /tmp/ops-desk-v1.1.0/deploy/core/{compose.yaml,.env.example,agent-keys.env.example} .
+   cp /tmp/ops-desk-v0.2.0/deploy/core/{compose.yaml,.env.example,agent-keys.env.example} .
    ```
 
-6. Set `OPS_DESK_VERSION=1.1.0` in `.env`.
+6. Set `OPS_DESK_VERSION=0.2.0` in `.env`.
 7. Pull the new images:
 
    ```bash
@@ -67,7 +67,7 @@ Upgrade the core first, then each runner, so the core and its runners run the sa
    curl http://127.0.0.1:8000/health/
    ```
 
-   The output is `{"status": "ok", "version": "1.1.0"}`.
+   The output is `{"status": "ok", "version": "0.2.0"}`.
 
 If you use Telegram without `COMPOSE_PROFILES=telegram` in `.env`, add `--profile telegram`
 to steps 7 and 8.
@@ -78,7 +78,7 @@ to steps 7 and 8.
 2. Copy the new `compose.yaml` and example files from the new release's `deploy/runner/`.
 3. Compare the new `policy.example.toml` and `held_credentials.example.toml` with your files
    in `config/`. Add any new tool you want to use.
-4. Set `OPS_DESK_VERSION=1.1.0` in `.env`.
+4. Set `OPS_DESK_VERSION=0.2.0` in `.env`.
 5. Pull the new image, then start it:
 
    ```bash

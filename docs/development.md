@@ -68,9 +68,32 @@ CI runs the same four checks on every push and pull request.
 
 ## Publish a release
 
-Push a tag such as `v1.4.2`. The [release workflow](../.github/workflows/release.yml) builds
-the core and runner images for `linux/amd64` and `linux/arm64` and pushes them to
-`ghcr.io/fubfrug/`. A tag without a `-` also moves `latest`.
+The first release is `v0.1.0`. Push a tag of the form `vMAJOR.MINOR.PATCH`, such as `v0.1.0`.
+The [release workflow](../.github/workflows/release.yml) builds the core and runner images
+for `linux/amd64` and `linux/arm64` and pushes them to `ghcr.io/fubfrug/`. A tag without a
+`-` also moves `latest`. The workflow refuses any other tag.
+
+## Build images locally as a release
+
+Build the images under the names a release publishes when you test the install guides
+without a published release. The guides' compose files then find them on this machine.
+
+1. Build both images with the version baked in:
+
+   ```bash
+   docker build --file docker/core.Dockerfile --build-arg OPS_DESK_VERSION=0.1.0 \
+       --tag ghcr.io/fubfrug/ops-desk-core:0.1.0 .
+   docker build --file docker/runner.Dockerfile --build-arg OPS_DESK_VERSION=0.1.0 \
+       --tag ghcr.io/fubfrug/ops-desk-runner:0.1.0 .
+   ```
+
+2. Set `OPS_DESK_VERSION=0.1.0` in the core's and the runner's `.env`.
+3. Follow [Install the core](install/core.md) and the guides after it. Where a guide clones
+   the release tag, copy `deploy/core/` or `deploy/runner/` from your checkout instead,
+   because the tag does not exist yet. `docker compose up` finds the local images and pulls
+   nothing.
+
+The core's `/health/` reports `"version": "0.1.0"`.
 
 ## Edit the install guides
 

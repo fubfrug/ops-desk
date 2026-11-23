@@ -18,7 +18,7 @@
 name: ops-desk-runner
 
 x-runner-image: &runner-image
-  image: ghcr.io/fubfrug/ops-desk-runner:${OPS_DESK_VERSION:?Set OPS_DESK_VERSION in .env to the release to run, such as 1.0.0}
+  image: ghcr.io/fubfrug/ops-desk-runner:${OPS_DESK_VERSION:?Set OPS_DESK_VERSION in .env to the release to run, such as 0.1.0}
 
 services:
   runner:

@@ -15,10 +15,10 @@ or sign in as an operator or approver and click **Create enrollment token** on t
 
 ## Get the deploy files
 
-1. Get the deploy files of the release the core runs. Replace `1.0.0` with that release:
+1. Get the deploy files of the release the core runs. Replace `0.1.0` with that release:
 
    ```bash
-   git clone --depth 1 --branch v1.0.0 https://github.com/fubfrug/ops-desk.git ops-desk-src
+   git clone --depth 1 --branch v0.1.0 https://github.com/fubfrug/ops-desk.git ops-desk-src
    ```
 
 2. Copy the runner folder to where it will live, such as `/opt/ops-desk-runner`:
@@ -43,7 +43,7 @@ runner on the same host, copy the folder again and pass a different project name
 
 1. Copy the example settings file: `cp .env.example .env`.
 2. Open `.env` in an editor.
-3. Set `OPS_DESK_VERSION` to the core's release, such as `1.0.0`.
+3. Set `OPS_DESK_VERSION` to the core's release, such as `0.1.0`.
 4. Set `OPS_DESK_CORE_URL` to the core's URL as this host reaches it, such as
    `https://ops.example.com`. For a test with the core on the same host, see
    [try it on one host](core.md#try-it-on-one-host-without-a-proxy).

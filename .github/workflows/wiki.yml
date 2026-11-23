@@ -6,6 +6,8 @@ name: Wiki
 on:
   push:
     branches: [main]
+    # The wiki pages are built from these files only. A link to a file outside docs/install/
+    # becomes a URL of that file on main, so a change to that file never changes a wiki page.
     paths:
       - "docs/install/**"
       - ".github/scripts/*wiki*.sh"

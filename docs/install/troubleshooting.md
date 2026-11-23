@@ -33,7 +33,7 @@ The host is not logged in to GHCR, or the token lacks the `read:packages` scope.
 [pull private images](requirements.md#pull-private-images).
 
 If the error is `manifest unknown`, the release in `OPS_DESK_VERSION` does not exist. Write it
-without the `v`: `1.0.0`, not `v1.0.0`.
+without the `v`: `0.1.0`, not `v0.1.0`.
 
 ## The core answers `400 Bad Request`
 

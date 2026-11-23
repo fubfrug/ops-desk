@@ -37,7 +37,7 @@ See [requirements](docs/install/requirements.md) for network paths and private i
 ## Quickstart
 
 This quickstart starts a core on one host and checks its health. It takes about five minutes.
-Replace `1.0.0` with the release you want, and `ops.example.com` with the core's host name.
+Replace `0.1.0` with the release you want, and `ops.example.com` with the core's host name.
 To try ops-desk on one machine with no reverse proxy and no host name, use the values in
 [try it on one host](docs/install/core.md#try-it-on-one-host-without-a-proxy) in step 3.
 
@@ -46,7 +46,7 @@ To try ops-desk on one machine with no reverse proxy and no host name, use the v
 2. Get the deploy files for the release:
 
    ```bash
-   git clone --depth 1 --branch v1.0.0 https://github.com/fubfrug/ops-desk.git ops-desk-src
+   git clone --depth 1 --branch v0.1.0 https://github.com/fubfrug/ops-desk.git ops-desk-src
    cp -r ops-desk-src/deploy/core ops-desk-core
    cd ops-desk-core
    ```
@@ -55,7 +55,7 @@ To try ops-desk on one machine with no reverse proxy and no host name, use the v
 
    ```bash
    cat > .env <<EOF
-   OPS_DESK_VERSION=1.0.0
+   OPS_DESK_VERSION=0.1.0
    DJANGO_SECRET_KEY=$(openssl rand -hex 32)
    POSTGRES_PASSWORD=$(openssl rand -hex 32)
    DJANGO_ALLOWED_HOSTS=ops.example.com
@@ -82,7 +82,7 @@ To try ops-desk on one machine with no reverse proxy and no host name, use the v
    curl http://127.0.0.1:8000/health/
    ```
 
-   The output is `{"status": "ok", "version": "1.0.0"}`.
+   The output is `{"status": "ok", "version": "0.1.0"}`.
 
 Next, do [first-run setup](docs/install/first-run-setup.md) to create an organization, an
 environment, a user, and a runner enrollment token.

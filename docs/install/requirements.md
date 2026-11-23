@@ -70,17 +70,17 @@ the packages are private, each host must log in to GHCR before it can pull them.
 5. Check that the host can pull an image:
 
    ```bash
-   docker pull ghcr.io/fubfrug/ops-desk-core:1.0.0
+   docker pull ghcr.io/fubfrug/ops-desk-core:0.1.0
    ```
 
-   The output ends with `Status: Downloaded newer image for ghcr.io/fubfrug/ops-desk-core:1.0.0`.
+   The output ends with `Status: Downloaded newer image for ghcr.io/fubfrug/ops-desk-core:0.1.0`.
 
 The deploy files are in the same GitHub repository. If the repository is private, `git clone`
 also needs a GitHub login on the host, such as `gh auth login` or an SSH key.
 
 ## Pick a release
 
-Each release is a `v*` tag in the repository, such as `v1.0.0`. The image tag is the same
+Each release is a `vMAJOR.MINOR.PATCH` tag in the repository. The first release is `v0.1.0`. The image tag is the same
 version without the `v`. List the releases:
 
 ```bash

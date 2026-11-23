@@ -19,7 +19,7 @@ These go in `.env` next to the core's `compose.yaml`. The file
 
 | Setting | Required | Default | Meaning |
 |---|---|---|---|
-| `OPS_DESK_VERSION` | Yes | none | The release to run, without the `v`, such as `1.0.0`. `/health/` reports it |
+| `OPS_DESK_VERSION` | Yes | none | The release to run, without the `v`, such as `0.1.0`. `/health/` reports it |
 | `DJANGO_SECRET_KEY` | Yes | none | Secret. Django's signing key for sessions and tokens. Changing it signs everyone out |
 | `POSTGRES_PASSWORD` | Yes | none | Secret. The bundled Postgres password. Postgres keeps the value from the first start |
 | `DJANGO_ALLOWED_HOSTS` | Yes | none | The core's public host names, separated by commas. Compose adds `localhost`, `127.0.0.1`, and `core` |
