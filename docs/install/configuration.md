@@ -131,4 +131,18 @@ Warning: a bad pin file stops the core from starting. An unknown key, a value of
 type, or a key outside an `[environments.<slug>]` table is an error. Check the core's log with
 `docker compose logs core` after each change.
 
-The core reads the pin file once, when it starts. Restart the core after each change.
+The core, the worker, and the bot read the pin file once, when they start. After each
+change to `pins.toml`, restart them:
+
+```bash
+docker compose restart core worker
+```
+
+If you use Telegram, restart the bot too:
+
+```bash
+docker compose --profile telegram restart core worker bot
+```
+
+`docker compose up -d` does not reload the file. It recreates a container only when its
+configuration or image changes, and an edit inside `pins.toml` changes neither.

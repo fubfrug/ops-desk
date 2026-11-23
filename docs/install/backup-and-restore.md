@@ -76,6 +76,13 @@ Anything written after the backup is lost.
    docker compose up -d --wait
    ```
 
+   If you use Telegram without `COMPOSE_PROFILES=telegram` in `.env`, add the profile, or
+   the bot stays stopped:
+
+   ```bash
+   docker compose --profile telegram up -d --wait
+   ```
+
 7. Check the restore with `docker compose exec core python manage.py list_setup`. The output
    lists the organizations, environments, and users from the backup.
 
