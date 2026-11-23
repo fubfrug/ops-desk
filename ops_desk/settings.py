@@ -7,13 +7,11 @@ for local development, and the deployment sets them in production.
 from __future__ import annotations
 
 import os
-import sys
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
 
 from ops_desk.core_url import browser_origin
-from ops_desk.log_level import root_log_level
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -160,9 +158,12 @@ LOGGING = {
     "handlers": {
         "stderr": {"class": "logging.StreamHandler", "formatter": "standard"},
     },
-    # One-off management commands log only warnings and errors (ops_desk/log_level.py).
-    "root": {
-        "handlers": ["stderr"],
-        "level": root_log_level(sys.argv, os.environ.get("DJANGO_LOG_LEVEL", "INFO")),
+    "root": {"handlers": ["stderr"], "level": os.environ.get("DJANGO_LOG_LEVEL", "INFO")},
+    # Procrastinate logs one INFO line per periodic task each time Django starts. In a setup
+    # command those lines bury the command's own output, so these two loggers keep only
+    # warnings and errors. The worker's job lines come from other Procrastinate loggers.
+    "loggers": {
+        "procrastinate.periodic": {"level": "WARNING"},
+        "procrastinate.blueprints": {"level": "WARNING"},
     },
 }
