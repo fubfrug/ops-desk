@@ -10,6 +10,7 @@ from django.contrib.auth.models import User
 from django.test import Client
 
 from ops_desk.tenancy.models import Environment
+from runner import RUNNER_VERSION
 from runner.credentials import RunnerCredentials
 from runner.session import handshake
 from runner_protocol.messages import PROTOCOL_VERSION
@@ -39,7 +40,7 @@ def test_page_shows_a_connected_runner_online_with_its_versions(
     assert "ops-1" in page
     assert "online" in page
     assert f"protocol {PROTOCOL_VERSION}" in page
-    assert "runner 0.1.0" in page
+    assert f"runner {RUNNER_VERSION}" in page
 
 
 def test_page_shows_a_disconnected_runner_offline(

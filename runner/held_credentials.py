@@ -14,6 +14,7 @@ scrubs it from all output, and nothing logs it.
 
 from __future__ import annotations
 
+import os
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -44,10 +45,10 @@ def load_held_credentials(path: Path) -> dict[str, HeldCredential]:
     try:
         text = path.read_text()
     except PermissionError:
+        uid = os.getuid()
         raise HeldCredentialsFileError(
-            f"cannot read {path}. The runner runs as uid 999. In the runner folder on the host, "
-            "run `sudo chown 999 config/held_credentials.toml` and "
-            "`sudo chmod 600 config/held_credentials.toml`"
+            f"cannot read {path}. The runner runs as uid {uid}. On the host, run "
+            f"`sudo chown {uid}` and `sudo chmod 600` on the file mounted at {path}"
         ) from None
     try:
         data = tomllib.loads(text)

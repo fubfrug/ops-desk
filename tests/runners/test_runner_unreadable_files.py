@@ -37,5 +37,5 @@ def test_an_unreadable_credentials_file_stops_the_runner_with_the_fix(
     assert exit_code == 1
     [record] = caplog.records
     assert str(credentials_file) in record.getMessage()
-    assert "chown 999" in record.getMessage()
+    assert f"chown {os.getuid()}" in record.getMessage()
     assert record.exc_info is None
