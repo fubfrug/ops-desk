@@ -1,7 +1,7 @@
 """The pin file: a TOML file, loaded once at startup, that fixes settings by key.
 
-The environment owner deploys the file (with Ansible, in Floor Watch) and points the core at
-it with the `OPS_DESK_PIN_FILE` environment variable. Each table names one environment by
+The environment owner deploys the file (for example with Ansible) and points the core at it
+with the `OPS_DESK_PIN_FILE` environment variable. Each table names one environment by
 slug:
 
     [environments.production]

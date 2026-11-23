@@ -1,0 +1,75 @@
+# Production install of the ops-desk runner, apart from the core. Run it on a host inside the
+# monitored network: it reaches Prometheus, SSH hosts, and Forgejo there, and holds every
+# credential for them (ADR 0004). It connects out to the core; the core never connects in.
+#
+# Copy this folder to the host, copy `.env.example` to `.env`, and fill in `.env`. Then put
+# the runner's files in `config/`:
+#   config/policy.toml             from policy.example.toml: what the core may ask for
+#   config/held_credentials.toml   from held_credentials.example.toml: the secrets
+# The runner runs as uid 999, so give it the credentials file:
+#   chown 999 config/held_credentials.toml && chmod 600 config/held_credentials.toml
+#
+# Enroll once, with a one-time token. Get the token on the core host from `manage.py setup` or
+# `manage.py create_enrollment_token`, or from "Create enrollment token" on the /runners/ page.
+# Run this, then paste the token at the silent prompt, so it stays out of your shell history:
+#   read -rs OPS_DESK_ENROLLMENT_TOKEN && export OPS_DESK_ENROLLMENT_TOKEN && docker compose run --rm enroll; unset OPS_DESK_ENROLLMENT_TOKEN
+# Then start the runner:
+#   docker compose up -d runner
+name: ops-desk-runner
+
+x-runner-image: &runner-image
+  image: ghcr.io/fubfrug/ops-desk-runner:${OPS_DESK_VERSION:?Set OPS_DESK_VERSION in .env to the release to run, such as 0.1.0}
+
+services:
+  runner:
+    <<: *runner-image
+    command:
+      - python
+      - -m
+      - runner
+      - run
+      - --policy-file
+      - /etc/ops-desk-runner/policy.toml
+      - --credentials-file
+      - /etc/ops-desk-runner/held_credentials.toml
+    volumes:
+      # The runner's identity: its private key and runner ID, written by `enroll`.
+      - runner-home:/var/lib/ops-desk-runner
+      - ./config:/etc/ops-desk-runner:ro
+    restart: unless-stopped
+    # To reach services on another Compose project's network, such as a Prometheus container,
+    # join that network here and declare it under `networks:` below with `external: true`.
+    # networks:
+    #   - default
+    #   - monitoring
+
+  # A one-off enrollment. The core URL and the runner name come from .env. The one-time token
+  # comes from your shell's environment, passed through by name: it never sits in a file, and
+  # the runner reads it from its environment, so it never appears in a process argument list.
+  enroll:
+    <<: *runner-image
+    profiles: ["enroll"]
+    environment:
+      OPS_DESK_CORE_URL: ${OPS_DESK_CORE_URL:-}
+      OPS_DESK_RUNNER_NAME: ${OPS_DESK_RUNNER_NAME:-}
+      # No value: Compose copies the variable from the shell that runs `docker compose`.
+      OPS_DESK_ENROLLMENT_TOKEN:
+    # `$$` hands `$` to the shell in the container, which refuses an empty value by name.
+    # `:` is a shell builtin, so checking the token starts no process that could show it.
+    command:
+      - sh
+      - -c
+      - >-
+        : "$${OPS_DESK_ENROLLMENT_TOKEN:?Export OPS_DESK_ENROLLMENT_TOKEN before the command}" &&
+        exec python -m runner enroll
+        --core-url "$${OPS_DESK_CORE_URL:?Set OPS_DESK_CORE_URL in .env}"
+        --name "$${OPS_DESK_RUNNER_NAME:?Set OPS_DESK_RUNNER_NAME in .env}"
+    volumes:
+      - runner-home:/var/lib/ops-desk-runner
+
+volumes:
+  runner-home:
+
+# networks:
+#   monitoring:
+#     external: true

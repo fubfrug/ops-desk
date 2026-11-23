@@ -10,6 +10,7 @@ from django.contrib.auth.models import User
 from django.test import Client
 
 from ops_desk.tenancy.models import Environment
+from runner import RUNNER_VERSION
 from runner.credentials import RunnerCredentials
 from runner.session import handshake
 from runner_protocol.messages import PROTOCOL_VERSION
@@ -39,7 +40,7 @@ def test_page_shows_a_connected_runner_online_with_its_versions(
     assert "ops-1" in page
     assert "online" in page
     assert f"protocol {PROTOCOL_VERSION}" in page
-    assert "runner 0.1.0" in page
+    assert f"runner {RUNNER_VERSION}" in page
 
 
 def test_page_shows_a_disconnected_runner_offline(
@@ -83,8 +84,11 @@ def test_page_creates_a_token_and_shows_the_enroll_command_once(
 
     page = response.content.decode()
     assert response.status_code == 200
-    assert "python -m runner enroll" in page
-    assert "--token" in page
+    assert "<code>odt_" in page
+    assert "OPS_DESK_ENROLLMENT_TOKEN=odt_" not in page
+    assert "read -rs OPS_DESK_ENROLLMENT_TOKEN" in page
+    assert "docker compose run --rm enroll" in page
+    assert "OPS_DESK_CORE_URL=https://ops.example.com" in page
     assert "expires" in page
 
 

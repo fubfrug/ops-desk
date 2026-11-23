@@ -5,6 +5,7 @@ It calls the same services as the JSON API. `LoginRequiredMiddleware` guards eve
 
 from __future__ import annotations
 
+from django.conf import settings
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET, require_POST
@@ -12,7 +13,7 @@ from django.views.decorators.http import require_GET, require_POST
 from ops_desk import clock
 from ops_desk.runners.access import managed_environment, managed_runner
 from ops_desk.runners.api import runners_in_scope
-from ops_desk.runners.enrollment import IssuedToken, create_enrollment_token
+from ops_desk.runners.enrollment import ENROLL_COMMAND, IssuedToken, create_enrollment_token
 from ops_desk.runners.lifecycle import revoke_runner
 from ops_desk.tenancy.identity import UserIdentity
 from ops_desk.tenancy.models import WRITING_ROLES
@@ -29,7 +30,8 @@ def page_context(request: HttpRequest, issued: IssuedToken | None = None) -> dic
         "runners": runners,
         "managed_environments": managed,
         "issued": issued,
-        "core_url": request.build_absolute_uri("/").rstrip("/"),
+        "enroll_command": ENROLL_COMMAND,
+        "core_url": settings.CORE_URL,
     }
 
 
@@ -42,7 +44,7 @@ def runner_page(request: HttpRequest) -> HttpResponse:
 def enroll_page(request: HttpRequest) -> HttpResponse:
     """Create a token and show it, with the enroll command, on this response only."""
     environment = managed_environment(request.user, request.POST.get("environment", ""))
-    issued = create_enrollment_token(request.user, environment)
+    issued = create_enrollment_token(UserIdentity(request.user), environment, request.user)
     return render(request, "runners/list.html", page_context(request, issued))
 
 

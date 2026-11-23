@@ -2,7 +2,7 @@
 
 Arguments, all strings:
 
-- `repository` (required): `owner/name`, such as `floorwatch/infra`.
+- `repository` (required): `owner/name`, such as `acme/infra`.
 - `path`: a file or directory in the repository. Default: the repository root.
 - `ref`: a branch, tag, or commit. Default: the repository's default branch.
 

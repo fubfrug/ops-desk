@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from django.contrib.auth.decorators import login_not_required
 from django.urls import include, path
+from django.views.generic import RedirectView
 
 from ops_desk import health, metrics
 from ops_desk.audit import api as audit_api
@@ -10,7 +12,12 @@ from ops_desk.audit import web as audit_web
 from ops_desk.settings_store import api as settings_api
 from ops_desk.settings_store import web as settings_web
 
+# `/` opens the case list. It needs no login itself, so a signed-out visitor lands on the sign-in
+# page with `next=/cases/`.
+front_page = login_not_required(RedirectView.as_view(pattern_name="cases"))
+
 urlpatterns = [
+    path("", front_page, name="front-page"),
     path("health/", health.health, name="health"),
     path("metrics/", metrics.metrics, name="metrics"),
     path("accounts/", include("django.contrib.auth.urls")),

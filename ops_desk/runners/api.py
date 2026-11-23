@@ -88,7 +88,7 @@ def create_token(request: HttpRequest) -> JsonResponse:
     except BadRequestError as error:
         return JsonResponse({"error": str(error)}, status=400)
     environment = managed_environment(request.user, fields["environment"])
-    issued = create_enrollment_token(request.user, environment)
+    issued = create_enrollment_token(UserIdentity(request.user), environment, request.user)
     body = {
         "token": issued.token,
         "environment": environment.slug,

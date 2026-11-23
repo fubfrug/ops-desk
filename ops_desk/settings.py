@@ -11,6 +11,8 @@ from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
 
+from ops_desk.core_url import browser_origin
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
@@ -102,12 +104,22 @@ SETTINGS_PIN_FILE = os.environ.get("OPS_DESK_PIN_FILE") or None
 # its own supergroup in the `telegram_chat_id` setting (ADR 0015).
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 
+# The core's public URL, as people and runners reach it through the reverse proxy. Links the
+# core prints or writes start with it, and Django trusts its origin for CSRF. Behind a TLS
+# proxy the core sees plain HTTP, so without this a browser's `https` origin fails the check.
+CORE_URL = os.environ.get("OPS_DESK_CORE_URL", "http://localhost:8000").rstrip("/")
+CSRF_TRUSTED_ORIGINS = [browser_origin(CORE_URL)]
+# Browsers reach the core at CORE_URL, so the cookies are HTTPS-only exactly when it is HTTPS.
+# The core itself may see plain HTTP from the proxy, so its own scheme cannot decide this.
+SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = CORE_URL.startswith("https://")
+
 # Agent sessions (ops_desk/agents/). The worker starts headless Claude Code, which reaches the
-# core's MCP endpoint at CORE_URL. Each environment's Anthropic API key comes from its own
+# core's MCP endpoint at CORE_INTERNAL_URL: inside Compose that is `http://core:8000`, not the
+# public URL. Each environment's Anthropic API key comes from its own
 # `ANTHROPIC_API_KEY_<ORGANIZATION>__<ENVIRONMENT>` variable, read when a session starts
 # (ops_desk/agents/api_keys.py, ADR 0022). The keys are secrets: the deployment sets them,
 # and nothing logs them.
-CORE_URL = os.environ.get("OPS_DESK_CORE_URL", "http://localhost:8000").rstrip("/")
+CORE_INTERNAL_URL = (os.environ.get("OPS_DESK_INTERNAL_URL") or CORE_URL).rstrip("/")
 CLAUDE_CODE_BINARY = os.environ.get("CLAUDE_CODE_BINARY", "claude")
 
 # Agent sessions that may run at once in the whole deployment, across every environment
@@ -150,4 +162,11 @@ LOGGING = {
         "stderr": {"class": "logging.StreamHandler", "formatter": "standard"},
     },
     "root": {"handlers": ["stderr"], "level": os.environ.get("DJANGO_LOG_LEVEL", "INFO")},
+    # Procrastinate logs one INFO line per periodic task each time Django starts. In a setup
+    # command those lines bury the command's own output, so these two loggers keep only
+    # warnings and errors. The worker's job lines come from other Procrastinate loggers.
+    "loggers": {
+        "procrastinate.periodic": {"level": "WARNING"},
+        "procrastinate.blueprints": {"level": "WARNING"},
+    },
 }

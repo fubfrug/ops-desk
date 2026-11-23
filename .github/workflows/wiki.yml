@@ -1,0 +1,38 @@
+# Mirrors the install guides in docs/install/ to the repository's GitHub wiki (issue #17).
+# docs/install/README.md becomes the wiki's Home page, and the script writes a sidebar.
+# The wiki is a generated copy: edit the guides in docs/install/, never in the wiki.
+name: Wiki
+
+on:
+  push:
+    branches: [main]
+    # The wiki pages are built from these files only. A link to a file outside docs/install/
+    # becomes a URL of that file on main, so a change to that file never changes a wiki page.
+    paths:
+      - "docs/install/**"
+      - ".github/scripts/*wiki*.sh"
+      - ".github/workflows/wiki.yml"
+  workflow_dispatch:
+
+# Pushing to the wiki repository needs `contents: write`.
+permissions:
+  contents: write
+
+# Two quick pushes to main must not race each other into the wiki.
+concurrency:
+  group: wiki
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Mirror docs/install/ to the wiki
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: .github/scripts/mirror-install-docs-to-wiki.sh

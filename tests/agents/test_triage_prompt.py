@@ -15,6 +15,7 @@ from cases.alertmanager_payloads import alert, open_case, post_webhook, webhook_
 from django.contrib.auth.models import User
 from django.test import Client
 from fake_clock import FakeClock
+from pytest_django.fixtures import Settings
 from scripted_agent import ScriptedAgentRuntime
 
 from ops_desk.cases.models import Case
@@ -49,6 +50,22 @@ def test_the_prompt_holds_the_alert_its_history_and_the_runbook(
     assert f"Runbook: {RUNBOOK}" in request.prompt
     assert "comment by stella: Backups run at 10:00." in request.prompt
     assert '"runbook_used"' in request.prompt
+
+
+def test_the_session_reaches_the_core_at_its_internal_url(
+    settings: Settings,
+    client: Client,
+    staging_source_token: str,
+    agent_runtime: ScriptedAgentRuntime,
+    run_jobs: Callable[[], None],
+) -> None:
+    settings.CORE_INTERNAL_URL = "http://core:8000"
+    case_id = open_case(client, staging_source_token)
+
+    run_jobs()
+
+    [request] = agent_runtime.requests
+    assert request.mcp_url == f"http://core:8000/mcp/cases/{case_id}/"
 
 
 def test_a_case_without_a_runbook_says_so_in_the_prompt(

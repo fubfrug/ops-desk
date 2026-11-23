@@ -62,8 +62,9 @@ class EnrollmentToken(models.Model):
         "tenancy.Environment", on_delete=models.PROTECT, related_name="enrollment_tokens"
     )
     token_hash = models.CharField(max_length=64, unique=True)
+    # Empty when a setup command made the token. Its audit entry names the command.
     created_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+", null=True, blank=True
     )
     created_at = models.DateTimeField()
     expires_at = models.DateTimeField()

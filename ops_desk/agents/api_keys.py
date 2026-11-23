@@ -3,9 +3,9 @@
 The key for an environment lives in `ANTHROPIC_API_KEY_<ORGANIZATION>__<ENVIRONMENT>`: the
 organization's slug and the environment's slug, each in upper case with every character that
 is not a letter or a digit turned into `_`, joined by `__`. So `production` in the
-`floor-watch` organization reads `ANTHROPIC_API_KEY_FLOOR_WATCH__PRODUCTION`.
+`example-org` organization reads `ANTHROPIC_API_KEY_EXAMPLE_ORG__PRODUCTION`.
 
-Distinct slugs can map to one name, such as `floor-watch` and `floor_watch`. Such an
+Distinct slugs can map to one name, such as `example-org` and `example_org`. Such an
 environment gets no key at all: `api_key_for` raises, so the session fails and says why,
 and no environment ever runs on another's key.
 

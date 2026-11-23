@@ -1,0 +1,74 @@
+"""List what a setup has made: organizations, environments, user roles, runners, alert sources.
+
+It prints names, IDs, and states only. It never prints a token or a token hash.
+"""
+
+from __future__ import annotations
+
+from django.core.management.base import BaseCommand
+
+from ops_desk import clock
+from ops_desk.alerts.models import AlertSource
+from ops_desk.runners.models import Runner
+from ops_desk.setup_commands import setup_step, write_next_step
+from ops_desk.tenancy.identity import CommandLine
+from ops_desk.tenancy.models import EnvironmentRole, Organization
+from ops_desk.tenancy.scoping import readable_environments, scoped
+
+ACTOR = CommandLine("list_setup")
+
+# The setup step to run when a section is empty, in setup order. The first empty section wins.
+MISSING_STEP = {
+    "Organizations": "create_organization",
+    "Environments": "create_environment",
+    "Users and roles": "grant_role",
+    "Runners": "create_enrollment_token",
+    "Alert sources": "create_alert_source",
+}
+
+
+def setup_sections() -> dict[str, list[str]]:
+    environments = readable_environments(ACTOR).select_related("organization")
+    roles = scoped(
+        EnvironmentRole.objects.select_related("user", "environment__organization"), ACTOR
+    )
+    runners = scoped(Runner.objects.select_related("environment__organization"), ACTOR)
+    sources = scoped(AlertSource.objects.select_related("environment__organization"), ACTOR)
+    now = clock.now()
+    return {
+        "Organizations": [
+            f"{organization.slug}  {organization.name}"
+            for organization in Organization.objects.order_by("slug")
+        ],
+        "Environments": [
+            f"{environment}  {environment.name}"
+            for environment in environments.order_by("organization__slug", "slug")
+        ],
+        "Users and roles": [
+            f"{role.user.get_username()}  {role.role} in {role.environment}"
+            for role in roles.order_by("user__username", "environment__slug")
+        ],
+        "Runners": [
+            f"{runner.pk}  {runner.name}  {runner.environment}  {runner.state(now)}"
+            for runner in runners.order_by("pk")
+        ],
+        "Alert sources": [
+            f"{source.pk}  {source.name}  {source.environment}" for source in sources.order_by("pk")
+        ],
+    }
+
+
+class Command(BaseCommand):
+    """`manage.py list_setup`. Reads only."""
+
+    help = "List organizations, environments, user roles, runners, and alert sources."
+
+    def handle(self, *args: object, **options: object) -> None:
+        sections = setup_sections()
+        for title, rows in sections.items():
+            self.stdout.write(title)
+            for row in rows or ["(none)"]:
+                self.stdout.write(f"  {row}")
+        missing = next((title for title, rows in sections.items() if not rows), None)
+        if missing is not None:
+            write_next_step(self.stdout, options, setup_step(MISSING_STEP[missing]))
