@@ -80,10 +80,6 @@ The log shows `Connected to the core as runner 1`.
 | `enrollment token is invalid, used, or expired` | The token was used, is older than one hour, or was copied wrong | Make a new token with `create_enrollment_token` on the core host |
 | `core refused enrollment: HTTP 400` | The core URL's host is not in `DJANGO_ALLOWED_HOSTS` | See [the core answers 400](#the-core-answers-400-bad-request) |
 | `cannot reach the core at ...` | DNS, a firewall, or a wrong URL | Check `curl https://ops.example.com/health/` from the runner host |
-| `error: argument --token: expected one argument` | The token starts with `-` and was passed as `--token TOKEN` | Write `--token=TOKEN`, with the `=` |
-
-The last row applies when you run `python -m runner enroll` by hand. The `enroll` service in
-the runner's `compose.yaml` already uses `--token=`.
 
 ## The runner shows `offline`
 
