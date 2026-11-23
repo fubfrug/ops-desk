@@ -6,11 +6,9 @@ from argparse import ArgumentParser
 
 from django.conf import settings
 from django.core.management.base import BaseCommand
-from django.db import transaction
 from django.urls import reverse
 
-from ops_desk.alerts.models import AlertSource
-from ops_desk.audit.log import record
+from ops_desk.alerts.sources import create_alert_source
 from ops_desk.setup_commands import find_environment, write_next_step
 from ops_desk.tenancy.identity import CommandLine
 
@@ -29,16 +27,7 @@ class Command(BaseCommand):
 
     def handle(self, *args: object, **options: str) -> None:
         environment = find_environment(ACTOR, options["organization"], options["environment"])
-        with transaction.atomic():
-            source, token = AlertSource.issue(environment=environment, name=options["name"])
-            record(
-                actor=ACTOR,
-                environment=environment,
-                action="alert_source.create",
-                target_type="alert_source",
-                target_id=str(source.pk),
-                payload={"name": source.name},
-            )
+        source, token = create_alert_source(ACTOR, environment, options["name"])
         self.stdout.write(f"Created alert source {source.pk} in {environment}.")
         self.stdout.write("Store this bearer token now. It is not shown again:")
         self.stdout.write(token)
