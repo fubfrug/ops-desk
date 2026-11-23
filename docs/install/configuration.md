@@ -23,7 +23,7 @@ These go in `.env` next to the core's `compose.yaml`. The file
 | `DJANGO_SECRET_KEY` | Yes | none | Secret. Django's signing key for sessions and tokens. Changing it signs everyone out |
 | `POSTGRES_PASSWORD` | Yes | none | Secret. The bundled Postgres password. Postgres keeps the value from the first start |
 | `DJANGO_ALLOWED_HOSTS` | Yes | none | The core's public host names, separated by commas. Compose adds `localhost`, `127.0.0.1`, and `core` |
-| `OPS_DESK_CORE_URL` | Yes | none | The core's public URL through the reverse proxy, such as `https://ops.example.com`. Printed links start with it, and sign-in trusts its origin |
+| `OPS_DESK_CORE_URL` | Yes | none | The core's public URL through the reverse proxy, such as `https://ops.example.com`. Printed links start with it, and sign-in trusts its origin. An `https` URL makes the sign-in cookies HTTPS-only |
 | `OPS_DESK_TRUSTED_PROXIES` | No | `127.0.0.1` | Addresses or networks, separated by commas, that may send `X-Forwarded-Proto` and `X-Forwarded-For`. `*` trusts every client. See [trust the proxy's headers](core.md#let-the-core-trust-the-proxys-headers) |
 | `OPS_DESK_BIND_ADDRESS` | No | `127.0.0.1` | The host address the core's HTTP port binds to |
 | `OPS_DESK_HTTP_PORT` | No | `8000` | The host port of the core's plain HTTP |

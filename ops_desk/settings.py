@@ -109,6 +109,9 @@ TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 # proxy the core sees plain HTTP, so without this a browser's `https` origin fails the check.
 CORE_URL = os.environ.get("OPS_DESK_CORE_URL", "http://localhost:8000").rstrip("/")
 CSRF_TRUSTED_ORIGINS = [browser_origin(CORE_URL)]
+# Browsers reach the core at CORE_URL, so the cookies are HTTPS-only exactly when it is HTTPS.
+# The core itself may see plain HTTP from the proxy, so its own scheme cannot decide this.
+SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = CORE_URL.startswith("https://")
 
 # Agent sessions (ops_desk/agents/). The worker starts headless Claude Code, which reaches the
 # core's MCP endpoint at CORE_INTERNAL_URL: inside Compose that is `http://core:8000`, not the

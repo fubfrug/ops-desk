@@ -101,26 +101,31 @@ The core serves plain HTTP. Put a reverse proxy with TLS in front of it. The pro
 - send the `X-Forwarded-Proto` header, so the core knows the request came over HTTPS.
 
 Sign-in through the proxy works with no more settings. The core trusts the origin of
-`OPS_DESK_CORE_URL`, so the browser's `https` origin passes Django's CSRF check.
+`OPS_DESK_CORE_URL`, so the browser's `https` origin passes Django's CSRF check. An `https`
+core URL also makes the sign-in cookies HTTPS-only.
 
 ### Let the core trust the proxy's headers
 
-This step is optional. By default the core ignores `X-Forwarded-Proto` and
-`X-Forwarded-For`, so it sees each request as plain HTTP from the proxy's address. To make
-the core log the real client address and see the request as HTTPS, tell the core which
-proxy to trust:
+This step is optional. By default the core trusts forwarded headers only from `127.0.0.1`
+inside its own container. A proxy on the host reaches the core from the Docker network's
+gateway, so the core ignores its `X-Forwarded-Proto` and `X-Forwarded-For`. The core then
+sees each request as plain HTTP from the proxy's address. To make the core log the real
+client address and see the request as HTTPS, tell the core which proxy to trust:
 
-1. Open `.env` in an editor.
-2. Set `OPS_DESK_TRUSTED_PROXIES` to the address that the proxy's requests come from. If the
-   proxy runs on this host, find that address with this command:
+1. Find the address that the proxy's requests come from. If the proxy runs on this host, run
+   this command in the core folder:
 
    ```bash
-   docker network inspect ops-desk_default --format '{{(index .IPAM.Config 0).Gateway}}'
+   docker inspect --format '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' \
+       "$(docker compose ps --quiet core)"
    ```
 
    The output is an address such as `172.18.0.1`.
 
-3. Restart the core: `docker compose up -d --wait`.
+2. Open `.env` in an editor.
+3. Set `OPS_DESK_TRUSTED_PROXIES` to that address, such as `172.18.0.1`. A network such as
+   `172.18.0.0/16` also works. Separate more than one entry with commas.
+4. Restart the core: `docker compose up -d --wait`.
 
 Warning: do not set `OPS_DESK_TRUSTED_PROXIES=*` while other hosts can reach the core's port.
 Any client could then forge its address and scheme. `*` is safe only while
