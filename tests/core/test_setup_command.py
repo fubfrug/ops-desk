@@ -50,7 +50,7 @@ def test_setup_prints_only_the_last_next_step(monkeypatch: pytest.MonkeyPatch) -
 
     next_steps = [line for line in printed if line.startswith("Next: ")]
     assert len(next_steps) == 1
-    assert next_steps[0].startswith("Next: on the runner host, run python -m runner enroll")
+    assert next_steps[0].startswith("Next: in the runner folder on the runner host")
 
 
 @pytest.mark.django_db

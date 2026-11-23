@@ -31,6 +31,15 @@ def test_an_empty_install_points_at_create_organization() -> None:
     assert printed.splitlines()[-1].startswith("Next: python manage.py create_organization")
 
 
+def test_an_install_without_users_points_at_grant_role(production: Environment) -> None:
+    printed = list_setup()
+
+    assert printed.splitlines()[-1] == (
+        "Next: python manage.py grant_role --organization ORG --environment ENV "
+        "--username USERNAME --role operator"
+    )
+
+
 def test_lists_environments_users_runners_and_alert_sources(
     staging_user: User, production: Environment
 ) -> None:

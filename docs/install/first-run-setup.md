@@ -59,13 +59,12 @@ prints a runner enrollment token.
    Granted olive the approver role in acme/production.
    Created an enrollment token for acme/production. It works once, until 2026-11-22 21:54 UTC.
    Store this enrollment token now. It is not shown again:
-   wARJKC1mPEhfzyaSjzXX9sz7_lbb2t2Ksva6_VDxMxE
-   Next: on the runner host, run python -m runner enroll --core-url https://ops.example.com --token=wARJKC1mPEhfzyaSjzXX9sz7_lbb2t2Ksva6_VDxMxE --name RUNNER-NAME
+   odt_wARJKC1mPEhfzyaSjzXX9sz7_lbb2t2Ksva6_VDxMxE
+   Next: in the runner folder on the runner host, with OPS_DESK_CORE_URL=https://ops.example.com in .env, run OPS_DESK_ENROLLMENT_TOKEN=odt_wARJKC1mPEhfzyaSjzXX9sz7_lbb2t2Ksva6_VDxMxE docker compose run --rm enroll
    ```
 
 3. Copy the enrollment token. You need it within one hour to
-   [install the runner](runner.md). The runner install has its own enroll command, so you
-   do not run the command in the `Next:` line.
+   [install the runner](runner.md). The `Next:` line is the enroll command from that guide.
 4. Clear the password variable: `unset OPS_DESK_PASSWORD`.
 5. Create an alert source for Alertmanager:
 
@@ -79,7 +78,7 @@ prints a runner enrollment token.
    ```text
    Created alert source 1 in acme/production.
    Store this bearer token now. It is not shown again:
-   TACRkz7d135zJO-sBA83uefoLRnOY_M_P7PNe5iD-MY
+   odt_TACRkz7d135zJO-sBA83uefoLRnOY_M_P7PNe5iD-MY
    Next: point Alertmanager's webhook at https://ops.example.com/hooks/alertmanager/ with this token as its bearer token.
    ```
 

@@ -38,7 +38,8 @@ The local runner container restarts until it is enrolled.
        --core-url http://core:8000 --token=TOKEN --name local
    ```
 
-   Keep the `=` in `--token=TOKEN`. A token can start with `-`.
+   The local stack has no `enroll` service, so ignore the `docker compose run --rm enroll`
+   command in the `Next:` line.
 
 3. Open `http://127.0.0.1:8080/runners/` and log in as `dev`. The runner shows `online`.
 

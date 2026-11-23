@@ -26,6 +26,15 @@ from runner_protocol.signing import parse_public_key
 TOKEN_LIFETIME = timedelta(hours=1)
 
 
+def enroll_command(token: str) -> str:
+    """The command that enrolls a runner installed from `deploy/runner/`, run in its folder.
+
+    The runner's `.env` holds the core URL and the runner name. The token goes in the shell
+    only, so it never sits in a file.
+    """
+    return f"OPS_DESK_ENROLLMENT_TOKEN={token} docker compose run --rm enroll"
+
+
 class EnrollmentRefusedError(Exception):
     """The token is unknown, already used, or expired. The message never says which."""
 

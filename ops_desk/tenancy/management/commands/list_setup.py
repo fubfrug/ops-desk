@@ -10,22 +10,20 @@ from django.core.management.base import BaseCommand
 from ops_desk import clock
 from ops_desk.alerts.models import AlertSource
 from ops_desk.runners.models import Runner
-from ops_desk.setup_commands import MANAGE, write_next_step
+from ops_desk.setup_commands import setup_step, write_next_step
 from ops_desk.tenancy.identity import CommandLine
 from ops_desk.tenancy.models import EnvironmentRole, Organization
 from ops_desk.tenancy.scoping import readable_environments, scoped
 
 READER = CommandLine("list_setup")
 
-# The step to run when a section is empty, in setup order. The first empty section wins.
+# The setup step to run when a section is empty, in setup order. The first empty section wins.
 MISSING_STEP = {
-    "Organizations": "create_organization --slug SLUG --name NAME",
-    "Environments": "create_environment --organization ORG --slug SLUG --name NAME",
-    "Users and roles": (
-        "grant_role --organization ORG --environment ENV --username NAME --role operator"
-    ),
-    "Runners": "create_enrollment_token --organization ORG --environment ENV",
-    "Alert sources": "create_alert_source --organization ORG --environment ENV --name NAME",
+    "Organizations": "create_organization",
+    "Environments": "create_environment",
+    "Users and roles": "grant_role",
+    "Runners": "create_enrollment_token",
+    "Alert sources": "create_alert_source",
 }
 
 
@@ -73,4 +71,4 @@ class Command(BaseCommand):
                 self.stdout.write(f"  {row}")
         missing = next((title for title, rows in sections.items() if not rows), None)
         if missing is not None:
-            write_next_step(self.stdout, f"{MANAGE} {MISSING_STEP[missing]}")
+            write_next_step(self.stdout, options, setup_step(MISSING_STEP[missing]))

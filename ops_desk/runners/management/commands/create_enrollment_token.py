@@ -7,9 +7,16 @@ from argparse import ArgumentParser
 from django.conf import settings
 from django.core.management.base import BaseCommand
 
-from ops_desk.runners.enrollment import create_enrollment_token
-from ops_desk.setup_commands import find_environment, write_next_step
+from ops_desk.runners.enrollment import create_enrollment_token, enroll_command
+from ops_desk.setup_commands import (
+    add_environment_arguments,
+    add_next_step_argument,
+    find_environment,
+    write_next_step,
+)
 from ops_desk.tenancy.identity import CommandLine
+
+ACTOR = CommandLine("create_enrollment_token")
 
 
 class Command(BaseCommand):
@@ -18,13 +25,12 @@ class Command(BaseCommand):
     help = "Create a runner enrollment token. The token works once and is shown only once."
 
     def add_arguments(self, parser: ArgumentParser) -> None:
-        parser.add_argument("--organization", required=True, help="Organization slug.")
-        parser.add_argument("--environment", required=True, help="Environment slug.")
+        add_environment_arguments(parser)
+        add_next_step_argument(parser)
 
     def handle(self, *args: object, **options: str) -> None:
-        actor = CommandLine("create_enrollment_token")
-        environment = find_environment(actor, options["organization"], options["environment"])
-        issued = create_enrollment_token(actor, environment)
+        environment = find_environment(ACTOR, options["organization"], options["environment"])
+        issued = create_enrollment_token(ACTOR, environment)
         expires = f"{issued.expires_at:%Y-%m-%d %H:%M %Z}"
         self.stdout.write(
             f"Created an enrollment token for {environment}. It works once, until {expires}."
@@ -33,6 +39,7 @@ class Command(BaseCommand):
         self.stdout.write(issued.token)
         write_next_step(
             self.stdout,
-            f"on the runner host, run python -m runner enroll --core-url {settings.CORE_URL} "
-            f"--token={issued.token} --name RUNNER-NAME",
+            options,
+            f"in the runner folder on the runner host, with OPS_DESK_CORE_URL={settings.CORE_URL} "
+            f"in .env, run {enroll_command(issued.token)}",
         )

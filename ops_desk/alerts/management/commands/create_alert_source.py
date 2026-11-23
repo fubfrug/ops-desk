@@ -9,7 +9,7 @@ from django.core.management.base import BaseCommand
 from django.urls import reverse
 
 from ops_desk.alerts.sources import create_alert_source
-from ops_desk.setup_commands import find_environment, write_next_step
+from ops_desk.setup_commands import add_environment_arguments, find_environment, write_next_step
 from ops_desk.tenancy.identity import CommandLine
 
 ACTOR = CommandLine("create_alert_source")
@@ -21,8 +21,7 @@ class Command(BaseCommand):
     help = "Create an alert source and print its bearer token. The token is shown only once."
 
     def add_arguments(self, parser: ArgumentParser) -> None:
-        parser.add_argument("--organization", required=True, help="Organization slug.")
-        parser.add_argument("--environment", required=True, help="Environment slug.")
+        add_environment_arguments(parser)
         parser.add_argument("--name", required=True, help="A name for the sender.")
 
     def handle(self, *args: object, **options: str) -> None:
@@ -34,5 +33,6 @@ class Command(BaseCommand):
         webhook_url = f"{settings.CORE_URL}{reverse('alertmanager-webhook')}"
         write_next_step(
             self.stdout,
+            options,
             f"point Alertmanager's webhook at {webhook_url} with this token as its bearer token.",
         )

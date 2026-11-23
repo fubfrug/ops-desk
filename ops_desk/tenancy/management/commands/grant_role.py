@@ -19,7 +19,14 @@ from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from ops_desk.setup_commands import MANAGE, find_environment, write_next_step
+from ops_desk.setup_commands import (
+    add_environment_arguments,
+    add_new_user_arguments,
+    add_next_step_argument,
+    find_environment,
+    setup_step,
+    write_next_step,
+)
 from ops_desk.tenancy.identity import CommandLine
 from ops_desk.tenancy.models import Environment, Role
 from ops_desk.tenancy.provisioning import RoleChange, grant_role
@@ -45,16 +52,11 @@ class Command(BaseCommand):
     help = "Give a user a role in an environment. Creates the user if needed."
 
     def add_arguments(self, parser: ArgumentParser) -> None:
-        parser.add_argument("--organization", required=True, help="Organization slug.")
-        parser.add_argument("--environment", required=True, help="Environment slug.")
+        add_environment_arguments(parser)
         parser.add_argument("--username", required=True, help="Sign-in name of the user.")
         parser.add_argument("--role", required=True, choices=Role.values)
-        parser.add_argument("--email", default="", help="Email of a new user. Optional.")
-        parser.add_argument(
-            "--password-stdin",
-            action="store_true",
-            help="Read a new user's password from the first line of stdin instead of a prompt.",
-        )
+        add_new_user_arguments(parser)
+        add_next_step_argument(parser)
 
     def handle(self, *args: object, **options: str | bool) -> None:
         environment = find_environment(ACTOR, options["organization"], options["environment"])
@@ -62,11 +64,13 @@ class Command(BaseCommand):
             user = self.existing_or_new_user(options)
             change, previous = grant_role(ACTOR, user, environment, Role(options["role"]))
         self.report_role(user.get_username(), environment, change, previous, options["role"])
+        enrollment_step = setup_step(
+            "create_enrollment_token", environment.organization.slug, environment.slug
+        )
         write_next_step(
             self.stdout,
-            f"sign in at {settings.CORE_URL}/ as {user.get_username()}, or run "
-            f"{MANAGE} create_enrollment_token --organization {environment.organization.slug} "
-            f"--environment {environment.slug}",
+            options,
+            f"sign in at {settings.CORE_URL}/ as {user.get_username()}, or run {enrollment_step}",
         )
 
     def existing_or_new_user(self, options: dict[str, str | bool]) -> AbstractBaseUser:
