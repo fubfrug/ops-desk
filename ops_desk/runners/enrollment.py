@@ -19,7 +19,7 @@ from ops_desk.audit.log import record
 from ops_desk.runners.lifecycle import audit_runner_event
 from ops_desk.runners.models import EnrollmentToken, Runner
 from ops_desk.stored_tokens import new_token, token_hash
-from ops_desk.tenancy.identity import CommandLine, UserIdentity
+from ops_desk.tenancy.identity import Actor
 from ops_desk.tenancy.models import Environment
 from runner_protocol.signing import parse_public_key
 
@@ -40,24 +40,20 @@ class IssuedToken:
 
 
 def create_enrollment_token(
-    creator: AbstractBaseUser | CommandLine, environment: Environment
+    actor: Actor, environment: Environment, created_by: AbstractBaseUser | None = None
 ) -> IssuedToken:
-    """Create a token. The caller has already checked that the creator may manage runners.
+    """Create a token. The caller has already checked that the actor may manage runners.
 
-    A token made by a setup command has no `created_by` user; its audit entry names the
-    command (ADR 0023).
+    `created_by` is the user who asked for the token. A setup command leaves it empty; its
+    audit entry names the command (ADR 0023).
     """
-    if isinstance(creator, CommandLine):
-        actor, user = creator, None
-    else:
-        actor, user = UserIdentity(creator), creator
     token = new_token()
     now = clock.now()
     with transaction.atomic():
         stored = EnrollmentToken.objects.create(
             environment=environment,
             token_hash=token_hash(token),
-            created_by=user,
+            created_by=created_by,
             created_at=now,
             expires_at=now + TOKEN_LIFETIME,
         )

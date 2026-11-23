@@ -42,7 +42,7 @@ def runner_page(request: HttpRequest) -> HttpResponse:
 def enroll_page(request: HttpRequest) -> HttpResponse:
     """Create a token and show it, with the enroll command, on this response only."""
     environment = managed_environment(request.user, request.POST.get("environment", ""))
-    issued = create_enrollment_token(request.user, environment)
+    issued = create_enrollment_token(UserIdentity(request.user), environment, request.user)
     return render(request, "runners/list.html", page_context(request, issued))
 
 
