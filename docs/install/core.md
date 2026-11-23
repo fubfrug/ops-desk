@@ -92,6 +92,47 @@ its volume, and a later change in `.env` locks the core out of the database.
 The core listens on `127.0.0.1:8000` on the host. To change that, set `OPS_DESK_BIND_ADDRESS`
 and `OPS_DESK_HTTP_PORT` in `.env`.
 
+### Compose project name
+
+The core's `compose.yaml` sets the Compose project name `ops-desk`. Container names, such as
+`ops-desk-core-1`, and the default network, `ops-desk_default`, start with it. Two cores on
+one host would share the name and replace each other. To run a second core on the same host:
+
+1. Pick a project name for the second core, such as `ops-desk-test`.
+2. Pass `-p ops-desk-test` to every `docker compose` command in the second core's folder.
+3. Set a different `OPS_DESK_HTTP_PORT` in the second core's `.env`.
+
+The container names then start with `ops-desk-test-` instead of `ops-desk-`.
+
+## Try it on one host without a proxy
+
+Use this section to test ops-desk on one machine, with the core and the runner on the same
+host. Plain `http` is fine for a test: the runner then connects with `ws://`, not `wss://`,
+and the sign-in cookies are not limited to HTTPS. Do not use these values in production.
+
+The runner runs in its own container, where `127.0.0.1` is the runner itself. So the core URL
+must be an address that a container can use to reach the host:
+
+| Host | `OPS_DESK_CORE_URL` | `DJANGO_ALLOWED_HOSTS` | Also set |
+|---|---|---|---|
+| Docker Desktop (macOS, Windows) | `http://host.docker.internal:8000` | `host.docker.internal` | Nothing |
+| Linux | `http://192.0.2.10:8000`, with the host's own address | `192.0.2.10` | `OPS_DESK_BIND_ADDRESS=192.0.2.10` |
+
+Warning: on Linux, the core then answers plain HTTP to every host that can reach that
+address. Test only on a network you trust.
+
+1. Put the values from the table in the core's `.env`. If you changed `OPS_DESK_HTTP_PORT`,
+   use that port in `OPS_DESK_CORE_URL`.
+2. Start the core: `docker compose up -d --wait`.
+3. On Docker Desktop, sign in from a browser on the host at `http://127.0.0.1:8000/`. Compose
+   always allows `127.0.0.1`.
+4. On Linux, sign in at the core URL, such as `http://192.0.2.10:8000/`. Use that address
+   instead of `127.0.0.1` in every `curl` command too, because the core no longer listens on
+   `127.0.0.1`.
+5. In the runner's `.env`, set `OPS_DESK_CORE_URL` to the same core URL.
+
+Skip [put a reverse proxy in front](#put-a-reverse-proxy-in-front).
+
 ## Put a reverse proxy in front
 
 The core serves plain HTTP. Put a reverse proxy with TLS in front of it. The proxy must:

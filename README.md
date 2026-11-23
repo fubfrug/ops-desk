@@ -28,7 +28,7 @@ You install `ops-desk` from published container images. You do not build it from
 
 ## Requirements
 
-- A Linux host with Docker Engine 24 or later and Docker Compose 2.24 or later.
+- A Linux host with Docker Engine 25 or later and Docker Compose 2.24 or later.
 - 2 CPU cores and 2 GB of memory for the core host. The runner needs much less.
 - A reverse proxy with TLS in front of the core, if anything outside the host reaches the core.
 
@@ -38,6 +38,8 @@ See [requirements](docs/install/requirements.md) for network paths and private i
 
 This quickstart starts a core on one host and checks its health. It takes about five minutes.
 Replace `1.0.0` with the release you want, and `ops.example.com` with the core's host name.
+To try ops-desk on one machine with no reverse proxy and no host name, use the values in
+[try it on one host](docs/install/core.md#try-it-on-one-host-without-a-proxy) in step 3.
 
 1. If the images are private, log in to GHCR first. See
    [pulling private images](docs/install/requirements.md#pull-private-images).
@@ -62,13 +64,17 @@ Replace `1.0.0` with the release you want, and `ops.example.com` with the core's
    chmod 600 .env
    ```
 
+   If port 8000 is in use on this host, add `OPS_DESK_HTTP_PORT=8010` to `.env`. Then use
+   port 8010 in step 5.
+
 4. Start the core:
 
    ```bash
    docker compose up -d --wait
    ```
 
-   The output shows `Container ops-desk-core-1 Healthy`.
+   The output shows `Container ops-desk-core-1 Healthy`. The core's `compose.yaml` fixes the
+   Compose project name to `ops-desk`, so the container names start with `ops-desk-`.
 
 5. Check the health endpoint:
 

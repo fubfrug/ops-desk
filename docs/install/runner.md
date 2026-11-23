@@ -9,7 +9,9 @@ WebSocket, and the core never connects in. When a triage session asks for eviden
 runner checks the request against its local policy file and runs it with its own credentials.
 
 You need an enrollment token from [first-run setup](first-run-setup.md). A token works once
-and expires after one hour. To get a new one, run `create_enrollment_token` on the core host.
+and expires after one hour. To get a new one, run `create_enrollment_token` on the core host,
+or sign in as an operator or approver and click **Create enrollment token** on the core's
+`/runners/` page.
 
 ## Get the deploy files
 
@@ -33,13 +35,18 @@ The folder holds [`compose.yaml`](../../deploy/runner/compose.yaml),
 [`held_credentials.example.toml`](../../deploy/runner/held_credentials.example.toml). Run
 every `docker compose` command in this guide from this folder.
 
+The runner's `compose.yaml` sets the Compose project name `ops-desk-runner`. To run a second
+runner on the same host, copy the folder again and pass a different project name, such as
+`-p ops-desk-runner-2`, to every `docker compose` command in the second folder.
+
 ## Write the settings file
 
 1. Copy the example settings file: `cp .env.example .env`.
 2. Open `.env` in an editor.
 3. Set `OPS_DESK_VERSION` to the core's release, such as `1.0.0`.
 4. Set `OPS_DESK_CORE_URL` to the core's URL as this host reaches it, such as
-   `https://ops.example.com`.
+   `https://ops.example.com`. For a test with the core on the same host, see
+   [try it on one host](core.md#try-it-on-one-host-without-a-proxy).
 5. Set `OPS_DESK_RUNNER_NAME` to a name for this runner, such as `site-a`.
 
 The host in `OPS_DESK_CORE_URL` must be in the core's `DJANGO_ALLOWED_HOSTS`, or enrollment
@@ -86,6 +93,10 @@ repositories = ["example-org/infra"]
 | `forgejo_pr_state` | Reads the state of a pull request | `forgejo` |
 | `open_runbook_pr` | Opens a draft runbook pull request with a signed commit | `forgejo_pr` |
 
+A runner with no tools is valid, for example to test enrollment. Its policy file is the one
+line `allowed_tools = []`, and it needs no held credentials file. The runner connects and
+shows `online`, and it refuses every tool call.
+
 For details, see [ADR 0014](../adr/0014-evidence-tool-calls-and-the-runner-policy-file.md),
 [ADR 0018](../adr/0018-read-only-ssh-and-forgejo-tools.md), and
 [ADR 0020](../adr/0020-draft-runbook-prs-and-merge-polling.md).
@@ -108,7 +119,8 @@ from its output and never logs one. A missing file means the runner holds no cre
 
    The runner runs as uid 999. If the runner cannot read the file, it logs
    `Cannot start: cannot read /etc/ops-desk-runner/held_credentials.toml` and restarts in a
-   loop.
+   loop. Docker Desktop ignores file ownership on bind mounts, so on macOS or Windows the
+   runner reads the file without `chown`. Linux is the production target.
 
 The file has one table for each credential:
 

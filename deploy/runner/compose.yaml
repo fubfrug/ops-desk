@@ -9,7 +9,8 @@
 # The runner runs as uid 999, so give it the credentials file:
 #   chown 999 config/held_credentials.toml && chmod 600 config/held_credentials.toml
 #
-# Enroll once, with a one-time token from the core's runner page:
+# Enroll once, with a one-time token. Get the token on the core host from `manage.py setup` or
+# `manage.py create_enrollment_token`, or from "Create enrollment token" on the /runners/ page:
 #   OPS_DESK_ENROLLMENT_TOKEN=<token> docker compose run --rm enroll
 # Then start the runner:
 #   docker compose up -d runner

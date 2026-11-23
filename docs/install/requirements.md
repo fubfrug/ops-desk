@@ -21,7 +21,7 @@ before you raise `OPS_DESK_MAX_CONCURRENT_AGENT_SESSIONS`.
 
 | Software | Version | Check it with |
 |---|---|---|
-| Docker Engine | 24 or later | `docker version --format '{{.Server.Version}}'` |
+| Docker Engine | 25 or later | `docker version --format '{{.Server.Version}}'` |
 | Docker Compose plugin | 2.24 or later | `docker compose version --short` |
 | `git` | Any | `git --version` |
 | `openssl` | Any, to make secrets | `openssl version` |
