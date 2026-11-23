@@ -6,9 +6,12 @@
   {% if issued %}
     <section>
       <h2>Enroll a runner in {{ issued.environment.slug }}</h2>
-      <p>In the runner folder on the runner host, set <code>OPS_DESK_CORE_URL={{ core_url }}</code>
-        in <code>.env</code>, then run this command. The token works once and expires
+      <p>This is the enrollment token. It works once and expires
         {{ issued.expires_at|date:"Y-m-d H:i:s e" }}. This page shows it only now.</p>
+      <pre><code>{{ issued.token }}</code></pre>
+      <p>In the runner folder on the runner host, set <code>OPS_DESK_CORE_URL={{ core_url }}</code>
+        in <code>.env</code>. Then run this command and paste the token at the silent prompt.
+        The token stays out of your shell history.</p>
       <pre><code>{{ enroll_command }}</code></pre>
     </section>
   {% endif %}

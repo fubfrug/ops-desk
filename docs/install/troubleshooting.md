@@ -75,7 +75,7 @@ The log shows `Connected to the core as runner 1`.
 
 | Message | Cause | Fix |
 |---|---|---|
-| `Pass OPS_DESK_ENROLLMENT_TOKEN=<token> before the command` | No token in the shell | Run `OPS_DESK_ENROLLMENT_TOKEN='TOKEN' docker compose run --rm enroll` |
+| `Export OPS_DESK_ENROLLMENT_TOKEN before the command` | No token in the shell | Run the enroll command in [Enroll the runner](runner.md#enroll-the-runner) and paste the token at the silent prompt |
 | `Set OPS_DESK_CORE_URL in .env` or `Set OPS_DESK_RUNNER_NAME in .env` | A setting is empty | Set it in the runner's `.env` |
 | `enrollment token is invalid, used, or expired` | The token was used, is older than one hour, or was copied wrong | Make a new token with `create_enrollment_token` on the core host |
 | `core refused enrollment: HTTP 400` | The core URL's host is not in `DJANGO_ALLOWED_HOSTS` | See [the core answers 400](#the-core-answers-400-bad-request) |

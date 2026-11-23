@@ -7,7 +7,7 @@ from argparse import ArgumentParser
 from django.conf import settings
 from django.core.management.base import BaseCommand
 
-from ops_desk.runners.enrollment import create_enrollment_token, enroll_command
+from ops_desk.runners.enrollment import ENROLL_COMMAND, create_enrollment_token
 from ops_desk.setup_commands import (
     add_environment_arguments,
     add_next_step_argument,
@@ -41,5 +41,5 @@ class Command(BaseCommand):
             self.stdout,
             options,
             f"in the runner folder on the runner host, with OPS_DESK_CORE_URL={settings.CORE_URL} "
-            f"in .env, run {enroll_command(issued.token)}",
+            f"in .env, run {ENROLL_COMMAND} and paste the token at the silent prompt",
         )

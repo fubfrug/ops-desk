@@ -38,16 +38,20 @@ def test_printed_token_enrolls_a_runner(client: Client, staging: Environment) ->
     assert reply.status_code == 201
 
 
-def test_next_step_is_the_compose_enroll_command(staging: Environment) -> None:
+def test_next_step_reads_the_token_without_putting_it_in_the_command(
+    staging: Environment,
+) -> None:
     printed = create_token()
 
-    token = token_from(printed)
     assert printed[0].startswith("Created an enrollment token for floor-watch/staging.")
     assert printed[-1] == (
         "Next: in the runner folder on the runner host, with "
         "OPS_DESK_CORE_URL=https://ops.example.com in .env, run "
-        f"OPS_DESK_ENROLLMENT_TOKEN={token} docker compose run --rm enroll"
+        "read -rs OPS_DESK_ENROLLMENT_TOKEN && export OPS_DESK_ENROLLMENT_TOKEN"
+        " && docker compose run --rm enroll; unset OPS_DESK_ENROLLMENT_TOKEN"
+        " and paste the token at the silent prompt"
     )
+    assert token_from(printed) not in printed[-1]
 
 
 def test_token_creation_is_audited_with_the_command_line_as_actor(staging: Environment) -> None:

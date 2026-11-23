@@ -84,7 +84,9 @@ def test_page_creates_a_token_and_shows_the_enroll_command_once(
 
     page = response.content.decode()
     assert response.status_code == 200
-    assert "OPS_DESK_ENROLLMENT_TOKEN=odt_" in page
+    assert "<code>odt_" in page
+    assert "OPS_DESK_ENROLLMENT_TOKEN=odt_" not in page
+    assert "read -rs OPS_DESK_ENROLLMENT_TOKEN" in page
     assert "docker compose run --rm enroll" in page
     assert "OPS_DESK_CORE_URL=https://ops.example.com" in page
     assert "expires" in page

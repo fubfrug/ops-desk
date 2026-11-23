@@ -60,7 +60,7 @@ prints a runner enrollment token.
    Created an enrollment token for acme/production. It works once, until 2026-11-22 21:54 UTC.
    Store this enrollment token now. It is not shown again:
    odt_wARJKC1mPEhfzyaSjzXX9sz7_lbb2t2Ksva6_VDxMxE
-   Next: in the runner folder on the runner host, with OPS_DESK_CORE_URL=https://ops.example.com in .env, run OPS_DESK_ENROLLMENT_TOKEN=odt_wARJKC1mPEhfzyaSjzXX9sz7_lbb2t2Ksva6_VDxMxE docker compose run --rm enroll
+   Next: in the runner folder on the runner host, with OPS_DESK_CORE_URL=https://ops.example.com in .env, run read -rs OPS_DESK_ENROLLMENT_TOKEN && export OPS_DESK_ENROLLMENT_TOKEN && docker compose run --rm enroll; unset OPS_DESK_ENROLLMENT_TOKEN and paste the token at the silent prompt
    ```
 
 3. Copy the enrollment token. You need it within one hour to

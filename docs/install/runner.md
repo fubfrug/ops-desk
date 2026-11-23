@@ -153,14 +153,15 @@ read-only commands. See [ADR 0018](../adr/0018-read-only-ssh-and-forgejo-tools.m
 
 ## Enroll the runner
 
-1. Run the enroll service with the token from first-run setup. The token stays in your shell
-   and never sits in a file:
+1. Run the enroll service with the token from first-run setup. Run this command, then paste
+   the token at the silent prompt and press Enter:
 
    ```bash
-   OPS_DESK_ENROLLMENT_TOKEN='TOKEN' docker compose run --rm enroll
+   read -rs OPS_DESK_ENROLLMENT_TOKEN && export OPS_DESK_ENROLLMENT_TOKEN && docker compose run --rm enroll; unset OPS_DESK_ENROLLMENT_TOKEN
    ```
 
-   The output ends with `Enrolled as runner 1 in production`.
+   The output ends with `Enrolled as runner 1 in production`. The token never lands in your
+   shell history, in a file, or in the process list.
 
 2. Start the runner:
 

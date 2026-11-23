@@ -1,6 +1,8 @@
 """Entry point for `python -m runner`.
 
-- `python -m runner enroll --core-url URL --token=TOKEN --name NAME` enrolls once.
+- `python -m runner enroll --core-url URL --name NAME` enrolls once. It reads the one-time
+  token from `OPS_DESK_ENROLLMENT_TOKEN`, so the token never sits in the process list.
+  `--token=TOKEN` still works, for older instructions.
 - `python -m runner run` connects to the core and stays connected. It is the default.
 
 The runner home (`--home`, or `OPS_DESK_RUNNER_HOME`) holds the private key and the runner ID.
@@ -32,6 +34,7 @@ DEFAULT_HOME = "/var/lib/ops-desk-runner"
 POLICY_FILE = "policy.toml"
 HELD_CREDENTIALS_FILE = "held_credentials.toml"
 LOG_FORMAT = "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
+TOKEN_VARIABLE = "OPS_DESK_ENROLLMENT_TOKEN"
 
 
 def parse_arguments(argv: list[str]) -> argparse.Namespace:
@@ -44,7 +47,7 @@ def parse_arguments(argv: list[str]) -> argparse.Namespace:
     commands = parser.add_subparsers(dest="command")
     enroll_command = commands.add_parser("enroll", help="enroll with a one-time token")
     enroll_command.add_argument("--core-url", required=True)
-    enroll_command.add_argument("--token", required=True)
+    enroll_command.add_argument("--token", help=f"Deprecated. Set {TOKEN_VARIABLE} instead.")
     enroll_command.add_argument("--name", required=True)
     run_command = commands.add_parser("run", help="connect to the core and stay connected")
     run_command.add_argument("--policy-file", type=Path)
@@ -60,8 +63,12 @@ def configure_logging(level: str, log_file: Path | None) -> None:
 
 
 def run_enroll(arguments: argparse.Namespace) -> int:
+    token = arguments.token or os.environ.get(TOKEN_VARIABLE, "")
+    if not token:
+        logger.critical(f"No enrollment token. Set {TOKEN_VARIABLE} to the one-time token.")
+        return 1
     try:
-        enroll(arguments.core_url, arguments.token, arguments.home, arguments.name)
+        enroll(arguments.core_url, token, arguments.home, arguments.name)
     except EnrollmentFailedError as error:
         logger.critical(f"Enrollment failed: {error}")
         return 1

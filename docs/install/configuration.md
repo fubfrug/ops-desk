@@ -59,7 +59,7 @@ These go in `.env` next to the runner's `compose.yaml`. The file
 | `OPS_DESK_VERSION` | Yes | The release to run. Use the core's release |
 | `OPS_DESK_CORE_URL` | To enroll | The core's URL as the runner reaches it, such as `https://ops.example.com`. The runner saves it at enrollment |
 | `OPS_DESK_RUNNER_NAME` | To enroll | The runner's name on the runner page, such as `site-a` |
-| `OPS_DESK_ENROLLMENT_TOKEN` | To enroll | The one-time token. Pass it in the shell for one command. Never write it in `.env` |
+| `OPS_DESK_ENROLLMENT_TOKEN` | To enroll | The one-time token. Read it at a silent prompt for one command, as [Enroll the runner](runner.md#enroll-the-runner) shows. Never write it in `.env` |
 
 The runner also reads two files from `config/`, mounted read-only at `/etc/ops-desk-runner/`:
 

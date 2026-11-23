@@ -31,11 +31,15 @@ The local runner container restarts until it is enrolled.
 
    The output ends with an enrollment token and a `Next:` line.
 
-2. Enroll the local runner with that token:
+2. Enroll the local runner with that token. Run this command, then paste the token at the
+   silent prompt. `-e` with no value passes the variable from your shell, so the token stays
+   out of your shell history and out of the process list:
 
    ```bash
-   docker compose run --rm runner python -m runner enroll \
-       --core-url http://core:8000 --token=TOKEN --name local
+   read -rs OPS_DESK_ENROLLMENT_TOKEN && export OPS_DESK_ENROLLMENT_TOKEN
+   docker compose run --rm -e OPS_DESK_ENROLLMENT_TOKEN runner \
+       python -m runner enroll --core-url http://core:8000 --name local
+   unset OPS_DESK_ENROLLMENT_TOKEN
    ```
 
    The local stack has no `enroll` service, so ignore the `docker compose run --rm enroll`

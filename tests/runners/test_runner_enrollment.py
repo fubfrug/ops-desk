@@ -11,6 +11,8 @@ from django.test import Client
 
 from ops_desk.tenancy.models import Environment
 from runner import enrollment
+from runner.__main__ import TOKEN_VARIABLE
+from runner.__main__ import main as runner_main
 from runner.credentials import load_credentials
 from runner_protocol.signing import hello_signature_is_valid, public_key_text, sign_hello
 
@@ -60,3 +62,34 @@ def test_enrolling_twice_into_one_home_is_refused(tmp_path: Path) -> None:
 
     with pytest.raises(enrollment.EnrollmentFailedError, match="already holds a key"):
         enrollment.enroll("http://core.invalid", "token", tmp_path, name="ops-1")
+
+
+@pytest.mark.django_db(transaction=True)
+def test_enroll_command_reads_the_token_from_the_environment(
+    live_server: object,
+    client: Client,
+    staging: Environment,
+    staging_user: User,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(TOKEN_VARIABLE, issue_token(client, staging_user))
+    arguments = ["--home", str(tmp_path), "enroll", "--core-url", live_server.url]
+
+    exit_code = runner_main([*arguments, "--name", "ops-1"])
+
+    assert exit_code == 0
+    assert load_credentials(tmp_path).core_url == live_server.url
+
+
+def test_enroll_command_without_a_token_names_the_variable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.delenv(TOKEN_VARIABLE, raising=False)
+    arguments = ["--home", str(tmp_path), "enroll", "--core-url", "http://core.invalid"]
+
+    exit_code = runner_main([*arguments, "--name", "ops-1"])
+
+    assert exit_code == 1
+    assert TOKEN_VARIABLE in caplog.text
+    assert not (tmp_path / "private_key.pem").exists()

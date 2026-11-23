@@ -1,9 +1,9 @@
 """One-time enrollment tokens, and enrolling a runner with one.
 
 An operator or approver creates a token in the UI, or an operator on the core host runs
-`manage.py create_enrollment_token`. The runner host runs
-`python -m runner enroll`, which generates the key pair locally and sends only the public key
-and the token. The token works once and expires after `TOKEN_LIFETIME`.
+`manage.py create_enrollment_token`. The runner host runs `python -m runner enroll` (see
+`ENROLL_COMMAND`), which generates the key pair locally and sends only the public key and the
+token. The token works once and expires after `TOKEN_LIFETIME`.
 """
 
 from __future__ import annotations
@@ -26,13 +26,13 @@ from runner_protocol.signing import parse_public_key
 TOKEN_LIFETIME = timedelta(hours=1)
 
 
-def enroll_command(token: str) -> str:
-    """The command that enrolls a runner installed from `deploy/runner/`, run in its folder.
-
-    The runner's `.env` holds the core URL and the runner name. The token goes in the shell
-    only, so it never sits in a file.
-    """
-    return f"OPS_DESK_ENROLLMENT_TOKEN={token} docker compose run --rm enroll"
+# The command that enrolls a runner installed from `deploy/runner/`, run in its folder. The
+# runner's `.env` holds the core URL and the runner name. `read -s` takes the token at a silent
+# prompt, so it never lands in shell history, a file, or a process argument list.
+ENROLL_COMMAND = (
+    "read -rs OPS_DESK_ENROLLMENT_TOKEN && export OPS_DESK_ENROLLMENT_TOKEN"
+    " && docker compose run --rm enroll; unset OPS_DESK_ENROLLMENT_TOKEN"
+)
 
 
 class EnrollmentRefusedError(Exception):
