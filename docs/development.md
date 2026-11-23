@@ -97,10 +97,9 @@ The core's `/health/` reports `"version": "0.1.0"`.
 
 ## Edit the install guides
 
-The guides in [`install/`](install/) are mirrored to the GitHub wiki on each push to `main`
-by the [wiki workflow](../.github/workflows/wiki.yml). Edit them here, never in the wiki.
+The guides live in [`install/`](install/), and GitHub renders them on the repository page.
 Link to another guide by its file name, such as `[runner](runner.md)`. Link to any other file
-in the repository by its relative path. The workflow rewrites both kinds of link for the wiki.
+in the repository by its relative path.
 
 ## Documents
 

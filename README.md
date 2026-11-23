@@ -152,8 +152,6 @@ Next, [connect Alertmanager](docs/install/alertmanager.md) and
 | [Back up and restore](docs/install/backup-and-restore.md) | Postgres dumps |
 | [Troubleshooting](docs/install/troubleshooting.md) | Common errors and their fixes |
 
-The same guides are on the [project wiki](https://github.com/fubfrug/ops-desk/wiki).
-
 ## Develop ops-desk
 
 To run the stack from source, run the checks, or read the design decisions, see
