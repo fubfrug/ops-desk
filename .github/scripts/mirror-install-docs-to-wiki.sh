@@ -21,12 +21,14 @@ use_token_for_git() {
   export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${basic_auth}"
 }
 
-require_wiki() {
-  if git ls-remote --quiet "$WIKI_URL" >/dev/null 2>&1; then
+# Only the latest wiki commit is needed: every page is replaced, and the push adds one commit.
+clone_wiki() {
+  if git clone --quiet --depth 1 "$WIKI_URL" "$WIKI_DIR"; then
     return
   fi
   cat >&2 <<EOF
-error: the wiki repository ${WIKI_URL} does not exist yet.
+error: cannot clone the wiki repository ${WIKI_URL}.
+If git said the repository was not found, the wiki does not exist yet.
 GitHub creates it only when the wiki has its first page. To create it:
   1. Open ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/settings and turn on Wikis under Features.
   2. Open ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/wiki and click "Create the first page".
@@ -92,8 +94,7 @@ publish() {
 }
 
 use_token_for_git
-require_wiki
-git clone --quiet "$WIKI_URL" "$WIKI_DIR"
+clone_wiki
 # Replace every page, so a guide removed from docs/install/ leaves the wiki too.
 find "$WIKI_DIR" -mindepth 1 -maxdepth 1 -name '*.md' -delete
 write_pages
