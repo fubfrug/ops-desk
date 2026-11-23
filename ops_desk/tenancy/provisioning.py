@@ -70,10 +70,13 @@ def grant_role(
         ).first()
         if held is not None and held.role == role:
             return RoleChange.UNCHANGED, held.role
-        previous = held.role if held is not None else None
-        EnvironmentRole.objects.update_or_create(
-            user=user, environment=environment, defaults={"role": role}
-        )
+        if held is None:
+            previous = None
+            EnvironmentRole.objects.create(user=user, environment=environment, role=role)
+        else:
+            previous = held.role
+            held.role = role
+            held.save(update_fields=["role"])
         record(
             actor=actor,
             environment=environment,
