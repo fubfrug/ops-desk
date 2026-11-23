@@ -36,7 +36,8 @@ See [requirements](docs/install/requirements.md) for network paths and private i
 
 ## Quickstart
 
-This quickstart starts a core on one host and checks its health. It takes about five minutes.
+This quickstart starts a core, enrolls a runner, and sends a test alert that opens a case.
+It takes about fifteen minutes. Each step links to the guide with the details.
 Replace `0.1.0` with the release you want, and `ops.example.com` with the core's host name.
 To try ops-desk on one machine with no reverse proxy and no host name, use the values in
 [try it on one host](docs/install/core.md#try-it-on-one-host-without-a-proxy) in step 3.
@@ -84,8 +85,55 @@ To try ops-desk on one machine with no reverse proxy and no host name, use the v
 
    The output is `{"status": "ok", "version": "0.1.0"}`.
 
-Next, do [first-run setup](docs/install/first-run-setup.md) to create an organization, an
-environment, a user, and a runner enrollment token.
+6. Create an organization, an environment, and your user. Type the new password at the
+   silent prompt. See [first-run setup](docs/install/first-run-setup.md):
+
+   ```bash
+   read -rs OPS_DESK_PASSWORD
+   printf '%s\n' "$OPS_DESK_PASSWORD" | docker compose exec -T core python manage.py setup \
+       --organization acme --organization-name Acme \
+       --environment production --environment-name Production \
+       --username olive --role approver --password-stdin
+   unset OPS_DESK_PASSWORD
+   ```
+
+   The output ends with an enrollment token. Copy the token. It works once, for one hour.
+
+7. Get the runner folder and set its release, core URL, and name. Run these commands in the
+   folder that holds `ops-desk-src`. On a separate runner host, clone it first, as in step 2.
+   See [install the runner](docs/install/runner.md):
+
+   ```bash
+   cp -r ops-desk-src/deploy/runner ops-desk-runner
+   cd ops-desk-runner
+   printf '%s\n' OPS_DESK_VERSION=0.1.0 OPS_DESK_CORE_URL=https://ops.example.com \
+       OPS_DESK_RUNNER_NAME=site-a > .env
+   ```
+
+8. Enroll the runner. Paste the enrollment token at the silent prompt, then start the runner:
+
+   ```bash
+   read -rs OPS_DESK_ENROLLMENT_TOKEN && export OPS_DESK_ENROLLMENT_TOKEN && docker compose run --rm enroll; unset OPS_DESK_ENROLLMENT_TOKEN
+   docker compose up -d runner
+   ```
+
+   The output of the first command ends with `Enrolled as runner 1 in production`.
+
+9. Go back to the core folder and create an alert source. The output prints its bearer
+   token once:
+
+   ```bash
+   docker compose exec core python manage.py create_alert_source \
+       --organization acme --environment production --name alertmanager
+   ```
+
+10. Send a test alert with that token, as
+    [send a test alert](docs/install/alertmanager.md#send-a-test-alert) shows. The output is
+    `{"opened": [1], "updated": []}`. Sign in at `https://ops.example.com/` as `olive`. The
+    case list shows the new case.
+
+Next, [connect Alertmanager](docs/install/alertmanager.md) and
+[add the Anthropic API key](docs/install/api-keys.md), so triage runs on each new case.
 
 ## Install guides
 
