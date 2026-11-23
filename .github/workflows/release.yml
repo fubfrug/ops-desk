@@ -30,6 +30,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # QEMU runs the arm64 build steps on this amd64 runner. The core's npm stage runs
+      # natively and fetches the arm64 binary (docker/core.Dockerfile). Native arm runners
+      # would be faster, but they cost money on a private repository.
       - uses: docker/setup-qemu-action@v3
 
       - uses: docker/setup-buildx-action@v3

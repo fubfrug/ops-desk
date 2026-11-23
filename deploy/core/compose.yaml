@@ -18,12 +18,16 @@ name: ops-desk
 x-core-image: &core-image
   image: ghcr.io/fubfrug/ops-desk-core:${OPS_DESK_VERSION:?Set OPS_DESK_VERSION in .env to the release to run, such as 1.0.0}
 
-x-database-env: &database-env
-  POSTGRES_HOST: db
-  POSTGRES_PORT: "5432"
+# Postgres creates its database with these, and the core processes connect with them.
+x-postgres-credentials: &postgres-credentials
   POSTGRES_DB: ops_desk
   POSTGRES_USER: ops_desk
   POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env to a long random value}
+
+x-database-env: &database-env
+  <<: *postgres-credentials
+  POSTGRES_HOST: db
+  POSTGRES_PORT: "5432"
 
 # Every core process reads these.
 x-django-env: &django-env
@@ -52,9 +56,7 @@ services:
     image: postgres:18
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ops_desk
-      POSTGRES_USER: ops_desk
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env to a long random value}
+      <<: *postgres-credentials
     volumes:
       - db-data:/var/lib/postgresql
     healthcheck:
@@ -84,9 +86,12 @@ services:
         - python
         - -c
         - "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/')"
-      interval: 5s
+      # Check every 2 seconds while the core starts, so `up --wait` returns soon, then every 30.
+      interval: 30s
       timeout: 3s
-      retries: 10
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
 
   # Runs the job queue: triage sessions, topic posts, the email fallback, and periodic jobs
   # such as autoclose (ADR 0006).
