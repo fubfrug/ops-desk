@@ -83,7 +83,7 @@ prints a runner enrollment token.
    ```
 
 6. Store the bearer token for [Connect Alertmanager](alertmanager.md).
-7. Sign in to `https://ops.example.com/` as `olive`. The audit log page opens.
+7. Open `https://ops.example.com/` and sign in as `olive`. The case list opens.
 
 You can run `setup` again safely. It reports what already exists and changes nothing, but it
 prints a new enrollment token each time.
