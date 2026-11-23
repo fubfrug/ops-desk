@@ -17,7 +17,7 @@ call outside it, whatever the core says. The file is TOML:
     # The repositories the runbook PR credential may open pull requests in, as owner/name.
     [credentials.forgejo_pr]
     endpoints = ["https://git.example.internal"]
-    repositories = ["example-org/infra"]
+    repositories = ["acme/infra"]
 
 A missing file means an empty policy, which refuses everything. A malformed file stops the
 runner from starting, so an owner's mistake is loud instead of silently permissive.

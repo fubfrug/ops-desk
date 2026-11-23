@@ -9,7 +9,7 @@ container create them. You do not need the Django admin.
 
 | Term | Meaning |
 |---|---|
-| Organization | The top tenant: your company, or one client of an MSP |
+| Organization | The top tenant: your company, or one client of a managed service provider |
 | Environment | One unit of infrastructure inside an organization, such as `production` |
 | Role | What a user may do in one environment: `viewer`, `operator`, or `approver` |
 | Enrollment token | A one-time secret that lets one runner join one environment |

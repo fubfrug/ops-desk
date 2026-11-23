@@ -75,7 +75,7 @@ An alert rule that gives `ops-desk` everything it reads:
     service: nginx
   annotations:
     summary: "nginx is down on {{ $labels.instance }}"
-    runbook_url: "https://git.example.internal/example-org/infra/src/branch/main/runbooks/nginx-down.md"
+    runbook_url: "https://git.example.internal/acme/infra/src/branch/main/runbooks/nginx-down.md"
 ```
 
 ## Send a test alert

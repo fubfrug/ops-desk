@@ -82,7 +82,7 @@ endpoints = ["https://git.example.internal"]
 # The draft runbook PR tool may write only to these repositories, as owner/name.
 [credentials.forgejo_pr]
 endpoints = ["https://git.example.internal"]
-repositories = ["example-org/infra"]
+repositories = ["acme/infra"]
 ```
 
 | Tool | What it does | Credential it uses |

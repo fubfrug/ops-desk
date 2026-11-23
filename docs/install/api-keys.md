@@ -22,13 +22,13 @@ Each key is one variable named `ANTHROPIC_API_KEY_<ORGANIZATION>__<ENVIRONMENT>`
 | Organization | Environment | Variable |
 |---|---|---|
 | `acme` | `production` | `ANTHROPIC_API_KEY_ACME__PRODUCTION` |
-| `example-org` | `staging` | `ANTHROPIC_API_KEY_EXAMPLE_ORG__STAGING` |
+| `acme-west` | `staging` | `ANTHROPIC_API_KEY_ACME_WEST__STAGING` |
 | `acme` | `site-2` | `ANTHROPIC_API_KEY_ACME__SITE_2` |
 
 `create_environment` and `setup` print the variable name for each new environment:
 `Triage reads this environment's Anthropic API key from ANTHROPIC_API_KEY_ACME__PRODUCTION.`
 
-If two environments map to the same name, such as `example-org` and `example_org`, neither
+If two environments map to the same name, such as `acme-west` and `acme_west`, neither
 gets a key. Each triage fails and names the clash. Rename one slug.
 
 ## Add a key

@@ -23,4 +23,4 @@ endpoints = ["https://git.example.internal"]
 # (ADR 0020).
 [credentials.forgejo_pr]
 endpoints = ["https://git.example.internal"]
-repositories = ["example-org/infra"]
+repositories = ["acme/infra"]
