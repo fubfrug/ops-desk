@@ -4,7 +4,7 @@
   <h1>Runners</h1>
 
   {% if issued %}
-    <section>
+    <section class="notice">
       <h2>Enroll a runner in {{ issued.environment.slug }}</h2>
       <p>This is the enrollment token. It works once and expires
         {{ issued.expires_at|date:"Y-m-d H:i:s e" }}. This page shows it only now.</p>
@@ -17,6 +17,7 @@
   {% endif %}
 
   {% if runners %}
+    <div class="table-wrap">
     <table>
       <thead>
         <tr>
@@ -33,7 +34,7 @@
           <tr>
             <td>{{ runner.name }}</td>
             <td>{{ runner.environment.slug }}</td>
-            <td>{{ state }}</td>
+            <td><span class="badge badge-{{ state }}">{{ state }}</span></td>
             <td>
               {% if runner.protocol_version %}protocol {{ runner.protocol_version }}, runner {{ runner.runner_version }}{% else %}unknown{% endif %}
             </td>
@@ -42,7 +43,7 @@
               {% if state != "revoked" %}
                 <form method="post" action="{% url 'runner-revoke' runner.pk %}">
                   {% csrf_token %}
-                  <button type="submit">Revoke</button>
+                  <button type="submit" class="danger">Revoke</button>
                 </form>
               {% endif %}
             </td>
@@ -50,12 +51,14 @@
         {% endfor %}
       </tbody>
     </table>
+    </div>
   {% else %}
-    <p>No runners in your environments.</p>
+    <p class="muted">No runners in your environments.</p>
   {% endif %}
 
   {% if managed_environments %}
-    <form method="post" action="{% url 'runner-enroll' %}">
+    <h2>Enroll a new runner</h2>
+    <form class="card inline-form" method="post" action="{% url 'runner-enroll' %}">
       {% csrf_token %}
       <label>Environment
         <select name="environment">

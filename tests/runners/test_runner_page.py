@@ -56,7 +56,7 @@ def test_page_shows_a_disconnected_runner_offline(
 
     page = async_to_sync(scenario)()
 
-    assert "<td>offline</td>" in page
+    assert ">offline</span></td>" in page
 
 
 def test_page_hides_runners_from_other_environments(

@@ -8,6 +8,7 @@
   {% for section in sections %}
     <section>
       <h2>{{ section.environment.name }} ({{ section.environment.slug }})</h2>
+      <div class="table-wrap">
       <table>
         <thead>
           <tr>
@@ -20,13 +21,13 @@
         <tbody>
           {% for setting in section.settings %}
             <tr id="setting-{{ section.environment.slug }}-{{ setting.definition.key }}">
-              <td><code>{{ setting.definition.key }}</code></td>
+              <td class="nowrap"><code>{{ setting.definition.key }}</code></td>
               <td>
                 {% if setting.pinned %}
                   <span>{{ setting.value }}</span>
-                  <small>managed by code: <code>{{ setting.pin_source }}</code></small>
+                  <br><small class="muted">managed by code: <code>{{ setting.pin_source }}</code></small>
                 {% elif section.can_change %}
-                  <form method="post" action="{% url 'settings' %}">
+                  <form class="inline-form" method="post" action="{% url 'settings' %}">
                     {% csrf_token %}
                     <input type="hidden" name="environment" value="{{ section.environment.slug }}">
                     <input type="hidden" name="key" value="{{ setting.definition.key }}">
@@ -40,13 +41,14 @@
                 {% endif %}
               </td>
               <td>{{ setting.definition.default }}</td>
-              <td>{{ setting.definition.description }}</td>
+              <td class="muted">{{ setting.definition.description }}</td>
             </tr>
           {% endfor %}
         </tbody>
       </table>
+      </div>
     </section>
   {% empty %}
-    <p>You hold no role in any environment.</p>
+    <p class="muted">You hold no role in any environment.</p>
   {% endfor %}
 {% endblock %}

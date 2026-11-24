@@ -1,0 +1,495 @@
+/* The ops-desk web UI stylesheet: layout, tables, badges, forms, and the case timeline. */
+
+:root {
+  --background: #f6f7f9;
+  --surface: #ffffff;
+  --text: #1d2330;
+  --muted: #5d6677;
+  --border: #dde1e8;
+  --accent: #2f5fd0;
+  --accent-text: #ffffff;
+  --code-background: #eef1f5;
+  --danger: #b42318;
+  --danger-background: #fdecea;
+  --warning: #9a5b00;
+  --warning-background: #fff4e0;
+  --success: #1f7a3d;
+  --success-background: #e6f4ea;
+  --info: #2f5fd0;
+  --info-background: #e8eefc;
+  --neutral-background: #eceef2;
+  --radius: 6px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #14171d;
+    --surface: #1c2028;
+    --text: #e4e7ec;
+    --muted: #98a1b2;
+    --border: #2e3440;
+    --accent: #6b93f0;
+    --accent-text: #0d1017;
+    --code-background: #262b35;
+    --danger: #f97066;
+    --danger-background: #3a1d1b;
+    --warning: #f5b453;
+    --warning-background: #3a2c14;
+    --success: #5fcf86;
+    --success-background: #16301f;
+    --info: #8eaaf5;
+    --info-background: #1d2740;
+    --neutral-background: #2a2f39;
+  }
+}
+
+/* Page */
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font: 15px/1.5 var(--font);
+}
+
+main {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 4rem;
+}
+
+a {
+  color: var(--accent);
+}
+
+h1 {
+  font-size: 1.5rem;
+  margin: 0 0 1rem;
+}
+
+h2 {
+  font-size: 1.15rem;
+  margin: 2rem 0 0.75rem;
+}
+
+h3 {
+  font-size: 1rem;
+  margin: 0 0 0.5rem;
+}
+
+/* Header and navigation */
+
+.site-header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.site-header-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0.6rem 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+}
+
+.brand {
+  font-weight: 700;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.site-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  flex: 1;
+}
+
+.site-nav a {
+  color: var(--muted);
+  text-decoration: none;
+  padding: 0.3rem 0.6rem;
+  border-radius: var(--radius);
+}
+
+.site-nav a:hover {
+  background: var(--neutral-background);
+  color: var(--text);
+}
+
+.site-nav a[aria-current="page"] {
+  background: var(--info-background);
+  color: var(--info);
+  font-weight: 600;
+}
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--muted);
+}
+
+/* Cards and sections */
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.back-link {
+  margin: 0 0 0.5rem;
+}
+
+/* Tables */
+
+.table-wrap {
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+th {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+  background: var(--neutral-background);
+  white-space: nowrap;
+}
+
+tbody tr:last-child td {
+  border-bottom: none;
+}
+
+tbody tr:hover {
+  background: var(--background);
+}
+
+td a {
+  text-decoration: none;
+}
+
+td a:hover {
+  text-decoration: underline;
+}
+
+td.nowrap {
+  white-space: nowrap;
+}
+
+td.nowrap code {
+  overflow-wrap: normal;
+}
+
+/* Fixed columns, so the payload takes the space left and wraps inside it. */
+.audit-table {
+  table-layout: fixed;
+  min-width: 900px;
+}
+
+.audit-table .col-time {
+  width: 10.5rem;
+}
+
+.audit-table .col-environment,
+.audit-table .col-target {
+  width: 7rem;
+}
+
+.audit-table .col-actor {
+  width: 10rem;
+}
+
+.audit-table .col-action {
+  width: 12rem;
+}
+
+td .inline-form {
+  flex-wrap: nowrap;
+}
+
+/* Badges for case state, severity, and runner state */
+
+.badge {
+  display: inline-block;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--neutral-background);
+  color: var(--muted);
+}
+
+.badge-open,
+.badge-page,
+.badge-offline {
+  background: var(--danger-background);
+  color: var(--danger);
+}
+
+.badge-triaging,
+.badge-remediating,
+.badge-ticket {
+  background: var(--info-background);
+  color: var(--info);
+}
+
+.badge-awaiting-human {
+  background: var(--warning-background);
+  color: var(--warning);
+}
+
+.badge-resolved,
+.badge-online {
+  background: var(--success-background);
+  color: var(--success);
+}
+
+/* Description lists: label beside value on wide screens, stacked on phones */
+
+dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.4rem 1.25rem;
+  margin: 0;
+}
+
+dt {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+dd ul {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+@media (max-width: 600px) {
+  dl {
+    grid-template-columns: 1fr;
+    gap: 0.1rem;
+  }
+
+  dd {
+    margin-bottom: 0.5rem;
+  }
+}
+
+/* Code */
+
+code,
+pre {
+  font-family: var(--mono);
+  font-size: 0.85em;
+}
+
+code {
+  background: var(--code-background);
+  padding: 0.1rem 0.3rem;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+
+pre {
+  background: var(--code-background);
+  padding: 0.75rem;
+  border-radius: var(--radius);
+  overflow-x: auto;
+  max-height: 30rem;
+  margin: 0.5rem 0;
+}
+
+pre code {
+  background: none;
+  padding: 0;
+}
+
+/* Case timeline */
+
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.timeline > li {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.75rem 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.timeline > li.timeline-comment {
+  border-left-color: var(--accent);
+}
+
+.timeline > li.timeline-tool_call {
+  border-left-color: var(--muted);
+}
+
+.timeline > li.timeline-triage_result {
+  border-left-color: var(--success);
+}
+
+.timeline time {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.timeline dl {
+  margin-top: 0.5rem;
+}
+
+.comment-body {
+  white-space: pre-wrap;
+  margin: 0.25rem 0 0;
+}
+
+details summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+
+/* Forms and buttons */
+
+button {
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 0.35rem 0.85rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+  cursor: pointer;
+}
+
+button:hover {
+  filter: brightness(1.1);
+}
+
+button.secondary {
+  background: transparent;
+  color: var(--text);
+  border-color: var(--border);
+}
+
+button.danger {
+  background: transparent;
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.35rem 0.5rem;
+}
+
+textarea {
+  width: 100%;
+  display: block;
+  margin: 0.25rem 0 0.5rem;
+}
+
+label {
+  font-weight: 600;
+}
+
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
+/* Login page */
+
+.login {
+  max-width: 360px;
+  margin: 3rem auto;
+}
+
+.login p {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.login input {
+  width: 100%;
+}
+
+/* Alerts on the page */
+
+[role="alert"] {
+  background: var(--danger-background);
+  color: var(--danger);
+  border-radius: var(--radius);
+  padding: 0.5rem 0.75rem;
+}
+
+dd[role="alert"] {
+  padding: 0.25rem 0.5rem;
+}
+
+.notice {
+  background: var(--warning-background);
+  border: 1px solid var(--warning);
+  border-radius: var(--radius);
+  padding: 1rem;
+  margin-bottom: 1rem;
+}

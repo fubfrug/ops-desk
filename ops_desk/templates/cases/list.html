@@ -3,6 +3,7 @@
 {% block content %}
   <h1>Cases</h1>
   {% if cases %}
+    <div class="table-wrap">
     <table>
       <thead>
         <tr>
@@ -17,17 +18,18 @@
       <tbody>
         {% for case in cases %}
           <tr>
-            <td><a href="{% url 'case' case.pk %}">#{{ case.pk }}</a></td>
+            <td class="nowrap"><a href="{% url 'case' case.pk %}">#{{ case.pk }}</a></td>
             <td><a href="{% url 'case' case.pk %}">{{ case.title }}</a></td>
-            <td>{{ case.state }}</td>
-            <td>{{ case.severity|default:"none" }}</td>
+            <td><span class="badge badge-{{ case.state }}">{{ case.state }}</span></td>
+            <td>{% if case.severity %}<span class="badge badge-{{ case.severity }}">{{ case.severity }}</span>{% else %}<span class="muted">none</span>{% endif %}</td>
             <td>{{ case.environment.slug }}</td>
-            <td>{{ case.opened_at|date:"Y-m-d H:i:s" }}</td>
+            <td class="nowrap">{{ case.opened_at|date:"Y-m-d H:i:s" }}</td>
           </tr>
         {% endfor %}
       </tbody>
     </table>
+    </div>
   {% else %}
-    <p>No cases in your environments.</p>
+    <p class="muted">No cases in your environments.</p>
   {% endif %}
 {% endblock %}

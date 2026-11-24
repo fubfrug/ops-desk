@@ -4,25 +4,32 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}ops-desk{% endblock %}</title>
+  {# Inline, so the core needs no static file server. A sync middleware such as WhiteNoise #}
+  {# would push the async runner paths onto threads, and the runner tests fail with it. #}
+  <style>{% include "app.css" %}</style>
 </head>
 <body>
-  <header>
-    <strong>ops-desk</strong>
-    {% if user.is_authenticated %}
-      <nav>
-        <a href="{% url 'cases' %}">Cases</a>
-        <a href="{% url 'audit' %}">Audit log</a>
-        <a href="{% url 'settings' %}">Settings</a>
-        <a href="{% url 'runners' %}">Runners</a>
-        <a href="{% url 'chat-links' %}">Chat links</a>
-        <form method="post" action="{% url 'logout' %}" style="display:inline">
+  {% with current=request.resolver_match.url_name %}
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="brand" href="/">ops-desk</a>
+      {% if user.is_authenticated %}
+        <nav class="site-nav">
+          <a href="{% url 'cases' %}"{% if current == 'cases' or current == 'case' %} aria-current="page"{% endif %}>Cases</a>
+          <a href="{% url 'audit' %}"{% if current == 'audit' %} aria-current="page"{% endif %}>Audit log</a>
+          <a href="{% url 'settings' %}"{% if current == 'settings' %} aria-current="page"{% endif %}>Settings</a>
+          <a href="{% url 'runners' %}"{% if current == 'runners' %} aria-current="page"{% endif %}>Runners</a>
+          <a href="{% url 'chat-links' %}"{% if current == 'chat-links' %} aria-current="page"{% endif %}>Chat links</a>
+        </nav>
+        <form class="account" method="post" action="{% url 'logout' %}">
           {% csrf_token %}
           <span>{{ user.get_username }}</span>
-          <button type="submit">Log out</button>
+          <button type="submit" class="secondary">Log out</button>
         </form>
-      </nav>
-    {% endif %}
+      {% endif %}
+    </div>
   </header>
+  {% endwith %}
   <main>
     {% block content %}{% endblock %}
   </main>
