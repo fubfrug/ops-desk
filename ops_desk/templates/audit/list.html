@@ -3,7 +3,12 @@
 {% block content %}
   <h1>Audit log</h1>
   {% if entries %}
-    <table>
+    <div class="table-wrap">
+    <table class="audit-table">
+      <colgroup>
+        <col class="col-time"><col class="col-environment"><col class="col-actor">
+        <col class="col-action"><col class="col-target"><col>
+      </colgroup>
       <thead>
         <tr>
           <th>Time</th>
@@ -17,17 +22,18 @@
       <tbody>
         {% for entry in entries %}
           <tr>
-            <td>{{ entry.at|date:"Y-m-d H:i:s" }}</td>
+            <td class="nowrap">{{ entry.at|date:"Y-m-d H:i:s" }}</td>
             <td>{{ entry.environment.slug }}</td>
             <td>{{ entry.actor_type }}:{{ entry.actor_id }}</td>
-            <td>{{ entry.action }}</td>
+            <td class="nowrap"><code>{{ entry.action }}</code></td>
             <td>{{ entry.target_type }} {{ entry.target_id }}</td>
             <td><code>{{ entry.payload }}</code></td>
           </tr>
         {% endfor %}
       </tbody>
     </table>
+    </div>
   {% else %}
-    <p>No audit entries in your environments.</p>
+    <p class="muted">No audit entries in your environments.</p>
   {% endif %}
 {% endblock %}
