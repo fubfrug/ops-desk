@@ -30,7 +30,7 @@ how an SSH key is held, and what the Forgejo tool returns.
 
   ```toml
   [credentials.ssh]
-  hosts = ["web-1.floorwatch.internal"]
+  hosts = ["web-1.example.internal"]
   ```
 
 - A host must look like a host name or address and may not start with `-`, so it can never

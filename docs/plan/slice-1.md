@@ -65,19 +65,10 @@ Write tests first for the steps marked **test-first**.
 
 ## Floor Watch deployment work
 
-This work lives in the Floor Watch infrastructure repo, not in this repo. Make every change
-through OpenTofu and Ansible.
-
-1. Add `ops-1` to `hosts.yml` and create the VM with OpenTofu.
-2. Write an Ansible role that deploys the Compose stack, the pin file, and the runner policy
-   file. Secrets come from SOPS.
-3. Create a read-only SSH key restricted by `ForceCommand`, and deploy its public half to the
-   hosts.
-4. Add the Alertmanager webhook receiver for `ops-desk`. Keep the Postmark email receiver for
-   `page` alerts.
-5. Add `runbook_url` annotations to the alert rules in `floorwatch.yml`.
-6. Add `OpsDeskDown` and `RunnerDisconnected` alert rules that route to email only.
-7. Add the `ops-desk` database to the dump job, with a `DatabaseDumpMissing` check.
+The Floor Watch deployment lives in the Floor Watch infrastructure repo, not in this repo. It
+deploys the Compose stack, the pin file, and the runner policy file through infrastructure as
+code. It also adds the Alertmanager webhook receiver, `runbook_url` annotations on the alert
+rules, the `OpsDeskDown` and `RunnerDisconnected` email alerts, and a database backup check.
 
 ## Not in slice 1
 

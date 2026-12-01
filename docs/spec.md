@@ -349,16 +349,16 @@ UI and adapter glue get ordinary coverage.
 ## First deployment: Floor Watch
 
 Floor Watch is the first deployment. The rule for that environment is that every server change
-goes through Ansible or OpenTofu.
+goes through infrastructure as code, so the `ops-desk` deployment lives in the Floor Watch
+infrastructure repo.
 
-- A new `ops-1` VM is listed in `hosts.yml`, built by OpenTofu, configured by Ansible, and
-  reachable only over the tailnet. The core and the runner run there as separate containers.
-- Ansible deploys the Compose stack, the runner's local policy file, and the pinned settings.
-  Secrets come from SOPS.
-- Alertmanager gets a webhook receiver for `ops-desk` with a bearer token. The existing Postmark
-  email receiver stays for `page` alerts and for `OpsDeskDown`.
-- Each alert rule in `floorwatch.yml` gets a `runbook_url` annotation.
-- The existing database dump job backs up the `ops-desk` Postgres, with its own
+- The core and the runner run as separate containers on a private network.
+- The deployment ships the Compose stack, the runner's local policy file, and the pinned
+  settings. Secrets come from an encrypted secrets store, never from the repo.
+- Alertmanager gets a webhook receiver for `ops-desk` with a bearer token. The existing email
+  receiver stays for `page` alerts and for `OpsDeskDown`.
+- Each alert rule gets a `runbook_url` annotation.
+- The existing database backup job covers the `ops-desk` Postgres, with its own
   `DatabaseDumpMissing` check.
-- Agent PRs to the infrastructure repo use the existing agent signing key. Only the operator
+- Agent PRs to the infrastructure repo use a signing key for the agent. Only the operator
   merges them.
