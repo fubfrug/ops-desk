@@ -1,11 +1,38 @@
 # ops-desk
 
+[![CI](https://github.com/fubfrug/ops-desk/actions/workflows/ci.yml/badge.svg)](https://github.com/fubfrug/ops-desk/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+![Python 3.14](https://img.shields.io/badge/python-3.14-blue.svg)
+![Status: early](https://img.shields.io/badge/status-early-orange.svg)
+
 `ops-desk` is an operations ticketing service built for agents first and people second.
 Monitoring opens a case, an agent triages it with read-only tools, and a person approves
 changes or takes over from a phone over Telegram. A runner inside your network holds every
 credential, so the service itself never does.
 
 You install `ops-desk` from published container images. You do not build it from source.
+
+## What it does
+
+- **Alerts become cases.** Alertmanager posts to a webhook. Repeat alerts join the open case,
+  recoveries add a comment, and quiet cases close on their own.
+- **An agent triages each case.** Headless Claude Code reads the runbook, gathers evidence, and
+  records findings and a recommendation. It has no right to approve anything.
+- **Evidence stays read-only.** The agent can run PromQL queries, read-only SSH commands, and
+  Forgejo reads, and only through the runner. Each call is logged on the case.
+- **Missing runbooks get drafted.** If an alert has no runbook, the agent opens a draft pull
+  request for one and links it on the case.
+- **People stay in the loop.** Each case gets its own Telegram forum topic, and comments flow
+  both ways. Email is the fallback when Telegram is down.
+- **Every write is audited.** An append-only audit log names the actor behind every change.
+- **Tenants stay apart.** Organizations and environments scope every query, and each
+  environment has its own approvers, settings, and Anthropic API key.
+
+## Project status
+
+`ops-desk` is early. Release `0.1.0` covers slice 1 of the [spec](docs/spec.md): alert to case
+to read-only triage. Approved changes, allowlisted actions, and break-glass access come in later
+slices. Expect breaking changes before `1.0`.
 
 ## How it fits together
 
@@ -155,4 +182,16 @@ Next, [connect Alertmanager](docs/install/alertmanager.md) and
 ## Develop ops-desk
 
 To run the stack from source, run the checks, or read the design decisions, see
-[developing ops-desk](docs/development.md).
+[developing ops-desk](docs/development.md). The [spec](docs/spec.md) describes the whole
+design, the [decision records](docs/adr/) explain each choice, and the
+[glossary](GLOSSARY.md) defines the terms.
+
+Bug reports and ideas are welcome in [GitHub Issues](https://github.com/fubfrug/ops-desk/issues).
+
+## Security
+
+To report a vulnerability, do not open a public issue. See [SECURITY.md](SECURITY.md).
+
+## License
+
+`ops-desk` is licensed under the [Apache License 2.0](LICENSE).

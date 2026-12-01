@@ -59,7 +59,7 @@ prints a runner enrollment token.
    Granted olive the approver role in acme/production.
    Created an enrollment token for acme/production. It works once, until 2026-11-22 21:54 UTC.
    Store this enrollment token now. It is not shown again:
-   odt_wARJKC1mPEhfzyaSjzXX9sz7_lbb2t2Ksva6_VDxMxE
+   odt_EXAMPLE-not-a-real-token-0000000000000
    Next: in the runner folder on the runner host, with OPS_DESK_CORE_URL=https://ops.example.com in .env, run read -rs OPS_DESK_ENROLLMENT_TOKEN && export OPS_DESK_ENROLLMENT_TOKEN && docker compose run --rm enroll; unset OPS_DESK_ENROLLMENT_TOKEN and paste the token at the silent prompt
    ```
 
@@ -78,7 +78,7 @@ prints a runner enrollment token.
    ```text
    Created alert source 1 in acme/production.
    Store this bearer token now. It is not shown again:
-   odt_TACRkz7d135zJO-sBA83uefoLRnOY_M_P7PNe5iD-MY
+   odt_EXAMPLE-not-a-real-token-1111111111111
    Next: point Alertmanager's webhook at https://ops.example.com/hooks/alertmanager/ with this token as its bearer token.
    ```
 
