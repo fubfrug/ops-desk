@@ -80,7 +80,7 @@ services:
     # Each environment's Anthropic API key, one
     # `ANTHROPIC_API_KEY_<ORGANIZATION>__<ENVIRONMENT>=...` line each (ADR 0022).
     # Git ignores this file. With no key for an environment, its triage records a
-    # failed session and hands the case on.
+    # failed session and hands the alert on.
     env_file:
       - path: agent-keys.env
         required: false

@@ -28,16 +28,16 @@ def test_staging_user_lists_staging_entries_and_nothing_from_production(
     record(
         actor=UserIdentity(staging_user),
         environment=staging,
-        action="case.comment",
-        target_type="case",
+        action="alert.comment",
+        target_type="alert",
         target_id="17",
         payload={"text": "checked disk"},
     )
     record(
         actor=UserIdentity(production_user),
         environment=production,
-        action="case.resolve",
-        target_type="case",
+        action="alert.resolve",
+        target_type="alert",
         target_id="18",
         payload={},
     )
@@ -52,8 +52,8 @@ def test_staging_user_lists_staging_entries_and_nothing_from_production(
     assert entry["environment"] == "staging"
     assert entry["actor_type"] == "user"
     assert entry["actor_id"] == str(staging_user.pk)
-    assert entry["action"] == "case.comment"
-    assert entry["target"] == {"type": "case", "id": "17"}
+    assert entry["action"] == "alert.comment"
+    assert entry["target"] == {"type": "alert", "id": "17"}
     assert entry["payload"] == {"text": "checked disk"}
     assert entry["at"]
 
@@ -62,8 +62,8 @@ def record_comment(actor: User, environment: Environment) -> int:
     entry = record(
         actor=UserIdentity(actor),
         environment=environment,
-        action="case.comment",
-        target_type="case",
+        action="alert.comment",
+        target_type="alert",
         target_id="1",
         payload={},
     )

@@ -1,7 +1,7 @@
 """Each environment's Anthropic API key, read from the deployment's environment variables.
 
 The key for an environment lives in `ANTHROPIC_API_KEY_<ORGANIZATION>__<ENVIRONMENT>`: the
-organization's slug and the environment's slug, each in upper case with every character that
+organization's slug and the environment's slug, each in uppercase with every character that
 is not a letter or a digit turned into `_`, joined by `__`. So `production` in the
 `example-org` organization reads `ANTHROPIC_API_KEY_EXAMPLE_ORG__PRODUCTION`.
 

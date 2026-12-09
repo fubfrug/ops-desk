@@ -13,9 +13,9 @@ from ops_desk.tenancy.models import Environment
 
 @dataclass(frozen=True)
 class AgentSessionIdentity:
-    """One agent session. It reads only its case's environment.
+    """One agent session. It reads only its alert's environment.
 
-    Its token reaches only its own case's MCP endpoint; `ops_desk.evidence.mcp` checks that.
+    Its token reaches only its own alert's MCP endpoint; `ops_desk.evidence.mcp` checks that.
     """
 
     session: AgentSession

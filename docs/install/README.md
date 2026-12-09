@@ -12,9 +12,9 @@ agent told to install it.
 | 2 | [Install the core](core.md) | A healthy core behind your reverse proxy |
 | 3 | [First-run setup](first-run-setup.md) | An organization, an environment, a user, and tokens |
 | 4 | [Install the runner](runner.md) | An enrolled runner that shows `online` |
-| 5 | [Connect Alertmanager](alertmanager.md) | Alerts open cases |
+| 5 | [Connect Alertmanager](alertmanager.md) | Events from Alertmanager open alerts |
 | 6 | [Anthropic API keys](api-keys.md) | Triage runs for each environment |
-| 7 | [Telegram](telegram.md) | Case topics on your phone |
+| 7 | [Telegram](telegram.md) | Alert topics on your phone |
 | 8 | [Email fallback and metrics](email-and-metrics.md) | Pages reach you when Telegram is down, and Prometheus watches `ops-desk` |
 
 Steps 1 to 5 give a working install. Steps 6 to 8 are optional, and you can do them in any

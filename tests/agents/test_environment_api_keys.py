@@ -11,8 +11,8 @@ import logging
 from collections.abc import Callable
 
 import pytest
-from case_reads import case_as_operator, items_of_kind
-from cases.alertmanager_payloads import open_case
+from alert_reads import alert_as_operator, items_of_kind
+from alerts.alertmanager_payloads import open_alert
 from django.contrib.auth.models import User
 from django.test import Client
 from scripted_agent import ScriptedAgentRuntime
@@ -39,17 +39,17 @@ def test_each_environment_triage_gets_only_its_own_api_key(
     monkeypatch.setenv("ANTHROPIC_API_KEY_FLOOR_WATCH__STAGING", STAGING_KEY)
     monkeypatch.setenv("ANTHROPIC_API_KEY_FLOOR_WATCH__PRODUCTION", PRODUCTION_KEY)
     _source, production_token = AlertSource.issue(environment=production, name="prod am")
-    staging_case = open_case(client, staging_source_token)
-    production_case = open_case(client, production_token, host="db-1")
+    staging_alert = open_alert(client, staging_source_token)
+    production_alert = open_alert(client, production_token, host="db-1")
     caplog.set_level(logging.DEBUG)
 
     run_jobs()
 
-    keys_by_case = {
+    keys_by_alert = {
         int(request.mcp_url.rstrip("/").rsplit("/", 1)[1]): request.api_key
         for request in agent_runtime.requests
     }
-    assert keys_by_case == {staging_case: STAGING_KEY, production_case: PRODUCTION_KEY}
+    assert keys_by_alert == {staging_alert: STAGING_KEY, production_alert: PRODUCTION_KEY}
     assert STAGING_KEY not in caplog.text
     assert PRODUCTION_KEY not in caplog.text
     for session in AgentSession.objects.all():
@@ -67,7 +67,7 @@ def test_an_environment_without_a_key_gets_an_empty_key(
     """The real runtime refuses an empty key; see `test_claude_code_adapter`."""
     monkeypatch.setenv("ANTHROPIC_API_KEY_FLOOR_WATCH__PRODUCTION", PRODUCTION_KEY)
     monkeypatch.delenv("ANTHROPIC_API_KEY_FLOOR_WATCH__STAGING", raising=False)
-    open_case(client, staging_source_token)
+    open_alert(client, staging_source_token)
 
     run_jobs()
 
@@ -81,7 +81,7 @@ def operator_of(environment: Environment) -> User:
     return user
 
 
-def keys_by_case(agent_runtime: ScriptedAgentRuntime) -> dict[int, str]:
+def keys_by_alert(agent_runtime: ScriptedAgentRuntime) -> dict[int, str]:
     return {
         int(request.mcp_url.rstrip("/").rsplit("/", 1)[1]): request.api_key
         for request in agent_runtime.requests
@@ -104,14 +104,14 @@ def test_two_environments_that_share_a_variable_get_no_key(
     )
     monkeypatch.setenv("ANTHROPIC_API_KEY_FLOOR_WATCH__FLOOR_WATCH", STAGING_KEY)
     _source, token = AlertSource.issue(environment=underscored, name="floor am")
-    case_id = open_case(client, token)
+    alert_id = open_alert(client, token)
 
     run_jobs()
 
-    assert STAGING_KEY not in keys_by_case(agent_runtime).values()
-    case = case_as_operator(client, operator_of(underscored), case_id)
-    assert case["agent_sessions"][0]["state"] == "failed"
-    [result_item] = items_of_kind(case, "triage_result")
+    assert STAGING_KEY not in keys_by_alert(agent_runtime).values()
+    alert = alert_as_operator(client, operator_of(underscored), alert_id)
+    assert alert["agent_sessions"][0]["state"] == "failed"
+    [result_item] = items_of_kind(alert, "triage_result")
     problem = result_item["result"]["problem"]
     assert "ANTHROPIC_API_KEY_FLOOR_WATCH__FLOOR_WATCH" in problem
     assert str(dashed) in problem
@@ -133,9 +133,12 @@ def test_the_same_slug_in_two_organizations_gets_two_keys(
     monkeypatch.setenv("ANTHROPIC_API_KEY_FLOOR_WATCH__STAGING", STAGING_KEY)
     monkeypatch.setenv("ANTHROPIC_API_KEY_ACME__STAGING", PRODUCTION_KEY)
     _source, other_token = AlertSource.issue(environment=other_staging, name="acme am")
-    floor_watch_case = open_case(client, staging_source_token)
-    acme_case = open_case(client, other_token, host="db-1")
+    floor_watch_alert = open_alert(client, staging_source_token)
+    acme_alert = open_alert(client, other_token, host="db-1")
 
     run_jobs()
 
-    assert keys_by_case(agent_runtime) == {floor_watch_case: STAGING_KEY, acme_case: PRODUCTION_KEY}
+    assert keys_by_alert(agent_runtime) == {
+        floor_watch_alert: STAGING_KEY,
+        acme_alert: PRODUCTION_KEY,
+    }

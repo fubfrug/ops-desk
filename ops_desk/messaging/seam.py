@@ -1,7 +1,7 @@
 """The messaging seam: how the core talks to the operator's chat app (ADR 0003).
 
 Telegram is the only adapter in slice 1. A conversation is an opaque string the adapter
-gives out and reads back: a case topic, or a direct chat with the bot. The core stores it
+gives out and reads back: an alert topic, or a direct chat with the bot. The core stores it
 and never looks inside it.
 """
 
@@ -32,7 +32,7 @@ class IncomingMessage:
 
 
 class Messenger(Protocol):
-    """A chat app the core posts case timelines to and reads operator messages from."""
+    """A chat app the core posts alert timelines to and reads operator messages from."""
 
     @property
     def provider(self) -> str:
@@ -40,9 +40,9 @@ class Messenger(Protocol):
         ...
 
     def create_topic(self, title: str, group: str) -> str:
-        """Create a topic for one case in the chat group `group`, and return its conversation.
+        """Create a topic for one alert in the chat group `group`, and return its conversation.
 
-        `group` is the adapter's ID for the case's environment's group, from the
+        `group` is the adapter's ID for the alert's environment's group, from the
         `telegram_chat_id` setting. Each environment has its own group (ADR 0015).
         """
         ...

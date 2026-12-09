@@ -1,4 +1,4 @@
-/* The ops-desk web UI stylesheet: layout, tables, badges, forms, and the case timeline. */
+/* The ops-desk web UI stylesheet: layout, tables, badges, forms, and the alert timeline. */
 
 :root {
   --background: #f6f7f9;
@@ -240,7 +240,7 @@ td .inline-form {
   flex-wrap: nowrap;
 }
 
-/* Badges for case state, severity, and runner state */
+/* Badges for alert state, severity, and runner state */
 
 .badge {
   display: inline-block;
@@ -343,7 +343,7 @@ pre code {
   padding: 0;
 }
 
-/* Case timeline */
+/* Alert timeline */
 
 .timeline {
   list-style: none;

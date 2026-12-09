@@ -16,10 +16,10 @@ class DraftState(models.TextChoices):
 
 
 class RunbookDraft(models.Model):
-    """A draft runbook on a pull request branch, opened from `case` through the runner.
+    """A draft runbook on a pull request branch, opened from `alert` through the runner.
 
-    `alert_name` lets later cases of the same alert find the draft, so the agent opens one PR
-    per alert, not one per case. `draft_url` is the runbook on the PR branch, and `main_url`
+    `alert_name` lets later alerts of the same alert find the draft, so the agent opens one PR
+    per alert, not one per alert. `draft_url` is the runbook on the PR branch, and `main_url`
     is where it will be on the base branch once the PR merges. `settled_at` is when the
     state left `open`. The `runbook_url` annotations the draft replaces as dead are its
     `dead_links`.
@@ -28,7 +28,9 @@ class RunbookDraft(models.Model):
     environment = models.ForeignKey(
         "tenancy.Environment", on_delete=models.PROTECT, related_name="runbook_drafts"
     )
-    case = models.ForeignKey("cases.Case", on_delete=models.PROTECT, related_name="runbook_drafts")
+    alert = models.ForeignKey(
+        "alerts.Alert", on_delete=models.PROTECT, related_name="runbook_drafts"
+    )
     alert_name = models.CharField(max_length=200, blank=True)
     repository = models.CharField(max_length=200)
     path = models.CharField(max_length=500)
@@ -58,17 +60,17 @@ class RunbookDraft(models.Model):
 class DeadRunbookLink(models.Model):
     """An alert's `runbook_url` annotation the agent found dead, and the draft that replaces it.
 
-    The agent finds the link dead on `case`. That case's draft replaces it, or, when the alert
+    The agent finds the link dead on `alert`. That alert's draft replaces it, or, when the alert
     already had an open or merged draft, that existing draft does. While `draft` is open or
-    merged, a case of the same alert annotated with `url` shows the draft instead.
+    merged, an alert of the same alert annotated with `url` shows the draft instead.
     """
 
     environment = models.ForeignKey(
         "tenancy.Environment", on_delete=models.PROTECT, related_name="dead_runbook_links"
     )
     draft = models.ForeignKey(RunbookDraft, on_delete=models.PROTECT, related_name="dead_links")
-    case = models.ForeignKey(
-        "cases.Case", on_delete=models.PROTECT, related_name="dead_runbook_links"
+    alert = models.ForeignKey(
+        "alerts.Alert", on_delete=models.PROTECT, related_name="dead_runbook_links"
     )
     url = models.URLField(max_length=1000)
     recorded_at = models.DateTimeField(default=clock.now)

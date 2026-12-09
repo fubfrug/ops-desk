@@ -1,4 +1,4 @@
-"""A scripted fake agent runtime: it calls the case's MCP tools and returns a fixed result.
+"""A scripted fake agent runtime: it calls the alert's MCP tools and returns a fixed result.
 
 It stands in for headless Claude Code at the agent runtime seam (ADR 0003). Each session
 runs a script against the core's MCP endpoint over the Django test client, with the

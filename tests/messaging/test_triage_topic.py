@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from cases.alertmanager_payloads import open_case
+from alerts.alertmanager_payloads import open_alert
 from django.test import Client
 from fake_messenger import FakeMessenger
 from scripted_agent import ScriptedAgentRuntime
@@ -17,11 +17,11 @@ def test_an_alert_is_triaged_and_the_result_is_posted_in_its_topic(
     run_jobs: Callable[[], None],
     staging_source_token: str,
 ) -> None:
-    case_id = open_case(client, staging_source_token, severity="page")
+    alert_id = open_alert(client, staging_source_token, severity="page")
 
     run_jobs()
 
-    texts = [post.text for post in messenger.posts_to(messenger.topic_titled(f"#{case_id} "))]
+    texts = [post.text for post in messenger.posts_to(messenger.topic_titled(f"#{alert_id} "))]
     [result] = [text for text in texts if text.startswith("Triage result")]
     assert "Recommendation: Rotate the logs on web-1" in result
     assert "Confidence: medium" in result

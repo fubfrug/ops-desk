@@ -11,10 +11,10 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from ops_desk.alerts.alertmanager import FingerprintLabels, MalformedPayloadError, parse_webhook
+from ops_desk.alerts.ingestion import ingest
 from ops_desk.alerts.models import AlertSource
 from ops_desk.audit.log import audit_refused_request
 from ops_desk.bearer_auth import bearer_token
-from ops_desk.cases.ingestion import ingest
 from ops_desk.settings_store.store import current_value
 from ops_desk.tenancy.models import Environment
 
@@ -39,22 +39,22 @@ def refuse(request: HttpRequest, token: str) -> JsonResponse:
 @login_not_required
 @require_POST
 def alertmanager_webhook(request: HttpRequest) -> JsonResponse:
-    """Ingest each alert. Answer 200 only after every case and comment is stored.
+    """Ingest each event. Answer 200 only after every alert and comment is stored.
 
-    The body lists the cases opened and the cases that got a repeat or recovery comment.
+    The body lists the alerts opened and the alerts that got a repeat or recovery comment.
     """
     token = bearer_token(request)
     source = AlertSource.authenticate(token)
     if source is None:
         return refuse(request, token)
     try:
-        alerts = parse_webhook(request.body, fingerprint_labels(source.environment))
+        events = parse_webhook(request.body, fingerprint_labels(source.environment))
     except MalformedPayloadError as error:
         logger.warning(f"Alert source {source.pk} sent a malformed body: {error}")
         return JsonResponse({"error": str(error)}, status=400)
     with transaction.atomic():
-        outcomes = [ingest(alert, source.environment, source) for alert in alerts]
+        outcomes = [ingest(event, source.environment, source) for event in events]
     done = [outcome for outcome in outcomes if outcome is not None]
-    opened = [outcome.case.pk for outcome in done if outcome.opened]
-    updated = [outcome.case.pk for outcome in done if not outcome.opened]
+    opened = [outcome.alert.pk for outcome in done if outcome.opened]
+    updated = [outcome.alert.pk for outcome in done if not outcome.opened]
     return JsonResponse({"opened": opened, "updated": list(dict.fromkeys(updated))})

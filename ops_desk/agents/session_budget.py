@@ -1,4 +1,4 @@
-"""The per-case budget: watch a running session and stop it when it goes over.
+"""The per-alert budget: watch a running session and stop it when it goes over.
 
 The core enforces the budget itself, not the queue and not the runtime (ADR 0006). It checks
 the session's token count and the time on the core's clock every few seconds. An overrun
@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 CHECK_INTERVAL_SECONDS = 5
 
-# Every overrun note starts with this, so the case page and the result show it plainly.
+# Every overrun note starts with this, so the alert page and the result show it plainly.
 BUDGET_EXCEEDED = "budget exceeded"
 
 

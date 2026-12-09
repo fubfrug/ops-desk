@@ -10,7 +10,7 @@ your team and the runner can reach. The runner runs inside the network that you 
 | Operating system | Linux, `amd64` or `arm64` | Linux, `amd64` or `arm64` |
 | CPU | 2 cores | 1 core |
 | Memory | 2 GB | 256 MB |
-| Disk | 10 GB for images and Postgres, plus room for case history | 2 GB for the image |
+| Disk | 10 GB for images and Postgres, plus room for alert history | 2 GB for the image |
 | Runs | `core`, `worker`, `db` (Postgres 18), and the optional `bot` | `runner` |
 
 These sizes are starting points, not measured limits. Each agent session is a Claude Code

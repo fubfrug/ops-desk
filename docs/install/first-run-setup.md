@@ -13,7 +13,7 @@ container create them. You do not need the Django admin.
 | Environment | One unit of infrastructure inside an organization, such as `production` |
 | Role | What a user may do in one environment: `viewer`, `operator`, or `approver` |
 | Enrollment token | A one-time secret that lets one runner join one environment |
-| Alert source | A bearer token that lets Alertmanager open cases in one environment |
+| Alert source | A bearer token that lets Alertmanager open alerts in one environment |
 
 Each runner, alert source, Telegram group, and API key belongs to one environment.
 
@@ -83,7 +83,7 @@ prints a runner enrollment token.
    ```
 
 6. Store the bearer token for [Connect Alertmanager](alertmanager.md).
-7. Open `https://ops.example.com/` and sign in as `olive`. The case list opens.
+7. Open `https://ops.example.com/` and sign in as `olive`. The alert list opens.
 
 You can run `setup` again safely. It reports what already exists and changes nothing, but it
 prints a new enrollment token each time.
@@ -132,7 +132,7 @@ The roles are:
 
 | Role | May do |
 |---|---|
-| `viewer` | Read cases, the audit log, and settings |
+| `viewer` | Read alerts, the audit log, and settings |
 | `operator` | Everything a viewer may, plus comment, resolve, change settings, and create tokens |
 | `approver` | Everything an operator may. Approving changes is reserved for this role, but no release has that feature yet |
 

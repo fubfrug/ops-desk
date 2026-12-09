@@ -9,9 +9,9 @@ from __future__ import annotations
 
 from django.contrib.auth.models import User
 from django.test import Client
-from mcp_scenarios import tool_calls_on_case
+from mcp_scenarios import tool_calls_on_alert
 
-from ops_desk.cases.models import Case
+from ops_desk.alerts.models import Alert
 from ops_desk.evidence.models import ToolCallRecord, ToolCallStatus
 from ops_desk.evidence.tool_runs import finish_tool_call, record_late_reply, start_tool_call
 from ops_desk.runners.models import Runner
@@ -23,11 +23,11 @@ from runner_protocol.messages import ToolResult
 def test_a_stale_timeout_does_not_replace_a_reply_that_landed_first(
     client: Client,
     staging_user: User,
-    staging_case: Case,
+    staging_alert: Alert,
     staging_runner: RunnerCredentials,
 ) -> None:
     identity = UserIdentity(staging_user)
-    tool_call = start_tool_call(identity, staging_case, "ssh", {"host": "web-1"})
+    tool_call = start_tool_call(identity, staging_alert, "ssh", {"host": "web-1"})
     runner = Runner.objects.get(pk=staging_runner.runner_id)
     # The runner was connected when the call went out.
     ToolCallRecord.objects.filter(pk=tool_call.pk).update(runner=runner)
@@ -37,5 +37,5 @@ def test_a_stale_timeout_does_not_replace_a_reply_that_landed_first(
     assert record_late_reply(runner, reply)
     finish_tool_call(tool_call, identity, ToolCallStatus.TIMED_OUT, "no reply within 60 s")
 
-    logged = tool_calls_on_case(client, staging_user, staging_case)
+    logged = tool_calls_on_alert(client, staging_user, staging_alert)
     assert [(item["status"], item["output"]) for item in logged] == [("completed", "up 3 days")]
