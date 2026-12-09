@@ -45,10 +45,25 @@ concept that ITIL defines, it uses the ITIL word with the ITIL meaning.
   change: a change made inside it is often an emergency change, and a read-only look is not a
   change at all.
 
-### One incident links one or more alerts
+### One incident links any number of alerts
 
 An incident can follow from several alerts, such as disk full and replication lag on one
-database host. An incident links one or more alerts. An alert belongs to at most one incident.
+database host. An alert belongs to at most one incident. An incident that a person declares
+directly may link no alert at all.
+
+### Work that a person starts
+
+The [spec](../spec.md) lets a person open work from the web UI, the CLI, or Telegram with no
+monitoring event behind it.
+
+| What the person brings | What ops-desk records |
+|---|---|
+| A service that is down or degraded | An incident, declared directly |
+| A problem they noticed, such as "backups on db-02 look slow" | A manual event that raises an alert. The person is the detector, and the agent triages the alert. |
+| Planned work, such as "rotate the certificates on api-gw" | A manual alert, until ops-desk adopts the ITIL service request |
+
+Filing planned work as an alert stretches the word "alert". The service request removes the
+stretch when someone asks for it.
 
 ### Comments and the merged timeline
 
