@@ -62,20 +62,18 @@ one hour.
 _Avoid_: registration key, join token
 
 **Alert source**:
-A sender of events, such as Alertmanager, with its own bearer token, in one environment. It
-keeps the name "alert source" because Alertmanager calls what it sends alerts.
+A sender of events, such as Alertmanager, with its own bearer token, in one environment.
 _Avoid_: integration, webhook
 
 ### Records
 
 **Event**:
-A change of state detected in the operated environment, by monitoring or by a person, such
-as an alert from an alert source starting to fire or resolving. A resend of the same state is
-not a new event.
-_Avoid_: alert (for an event that needs no attention), signal, notification
+A change of state that monitoring or a person detects in the operated environment, such as
+an alert from an alert source starting to fire or resolving.
+_Avoid_: signal, notification
 
 **Alert**:
-An event that needs attention, together with the repeat events that share its fingerprint.
+An event that needs attention, and the record that gathers the events that repeat it.
 _Avoid_: case, ticket, alarm
 
 **Incident**:
@@ -88,9 +86,13 @@ A configured condition that declares an incident when it matches, without waitin
 triage agent.
 _Avoid_: escalation rule, auto-incident
 
+**Ticket**:
+The copy of an incident that a ticket store keeps, such as a record in a PSA system.
+_Avoid_: case
+
 **Timeline**:
-What happened on an event, alert, or incident, in time order, merged with the timelines of its
-children: an incident's alerts, and an alert's events.
+The time-ordered entries of an event, alert, or incident, including those of the records it
+holds.
 _Avoid_: history, activity feed, log
 
 **Audit entry**:
