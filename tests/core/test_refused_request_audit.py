@@ -20,7 +20,7 @@ from ops_desk.tenancy.identity import ActorType
 def test_database_refuses_a_user_entry_with_no_environment() -> None:
     with pytest.raises(IntegrityError), transaction.atomic():
         AuditEntry.objects.create(
-            environment=None, actor_type=ActorType.USER, actor_id="1", action="case.comment"
+            environment=None, actor_type=ActorType.USER, actor_id="1", action="alert.comment"
         )
 
 

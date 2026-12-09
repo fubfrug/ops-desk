@@ -1,12 +1,12 @@
-"""The MCP endpoint for one case: `POST /mcp/cases/<id>/`, JSON-RPC 2.0 over HTTP.
+"""The MCP endpoint for one alert: `POST /mcp/alerts/<id>/`, JSON-RPC 2.0 over HTTP.
 
 It implements the subset of MCP's Streamable HTTP transport that tools need, in stateless
 mode: each POST carries one JSON-RPC message and gets one JSON answer, with no SSE stream and
-no session ID. The case is in the URL, so every tool call is scoped to that case and its
-environment, and a caller who may not read the case gets 404 before any method runs.
+no session ID. The alert is in the URL, so every tool call is scoped to that alert and its
+environment, and a caller who may not read the alert gets 404 before any method runs.
 
 Two kinds of caller may use it. An agent session sends its session token as a bearer token;
-the token reaches only its own case, works only while the session runs, and needs no CSRF
+the token reaches only its own alert, works only while the session runs, and needs no CSRF
 token, because a browser never sends it on its own. A logged-in user keeps Django's CSRF
 check, which this view runs by hand, since the view as a whole is CSRF-exempt.
 """
@@ -25,13 +25,13 @@ from django.views.decorators.http import require_POST
 
 from ops_desk.agents.identity import AgentSessionIdentity
 from ops_desk.agents.models import AgentSession, SessionScope
+from ops_desk.alerts.models import Alert
+from ops_desk.alerts.scoped_reads import alert_in_scope
 from ops_desk.audit.log import audit_refused_request
 from ops_desk.bearer_auth import bearer_token
-from ops_desk.cases.models import Case
-from ops_desk.cases.scoped_reads import case_in_scope
 from ops_desk.evidence.models import ToolCallStatus
-from ops_desk.evidence.tool_catalogue import CASE_TOOLS
-from ops_desk.evidence.tool_runs import run_tool_on_case
+from ops_desk.evidence.tool_catalogue import ALERT_TOOLS
+from ops_desk.evidence.tool_runs import run_tool_on_alert
 from ops_desk.runbooks.drafts import live_draft, record_dead_link_behind
 from ops_desk.runbooks.models import RunbookDraft
 from ops_desk.tenancy.identity import Identity, UserIdentity
@@ -64,10 +64,10 @@ class CallerRefusedError(Exception):
 @csrf_exempt
 @login_not_required
 @require_POST
-async def case_mcp_endpoint(request: HttpRequest, case_id: int) -> HttpResponse:
+async def alert_mcp_endpoint(request: HttpRequest, alert_id: int) -> HttpResponse:
     try:
-        identity = await caller_identity(request, case_id)
-        case = await sync_to_async(case_in_scope)(identity, case_id)
+        identity = await caller_identity(request, alert_id)
+        alert = await sync_to_async(alert_in_scope)(identity, alert_id)
     except CallerRefusedError as error:
         return JsonResponse({"error": str(error)}, status=401)
     except Http404:
@@ -76,15 +76,15 @@ async def case_mcp_endpoint(request: HttpRequest, case_id: int) -> HttpResponse:
         refusal = csrf_refusal(request)
         if refusal is not None:
             return refusal
-    return await answer(request, identity, case)
+    return await answer(request, identity, alert)
 
 
-async def caller_identity(request: HttpRequest, case_id: int) -> Identity:
+async def caller_identity(request: HttpRequest, alert_id: int) -> Identity:
     """The agent session that owns the bearer token, or else the logged-in user.
 
     Raises:
         CallerRefusedError: the token is not a running session's, or nobody is logged in.
-        Http404: the token belongs to a session on another case.
+        Http404: the token belongs to a session on another alert.
     """
     token = bearer_token(request)
     if token:
@@ -92,7 +92,7 @@ async def caller_identity(request: HttpRequest, case_id: int) -> Identity:
         if session is None:
             await sync_to_async(refuse_token)(request)
             raise CallerRefusedError("invalid or expired session token")
-        if session.case_id != case_id:
+        if session.alert_id != alert_id:
             raise Http404("not found")
         return AgentSessionIdentity(session)
     user = await request.auser()
@@ -121,7 +121,7 @@ def csrf_checked_view(request: HttpRequest) -> HttpResponse:
     raise NotImplementedError
 
 
-async def answer(request: HttpRequest, identity: Identity, case: Case) -> HttpResponse:
+async def answer(request: HttpRequest, identity: Identity, alert: Alert) -> HttpResponse:
     try:
         message = parse_message(request.body)
     except JsonRpcError as error:
@@ -129,7 +129,7 @@ async def answer(request: HttpRequest, identity: Identity, case: Case) -> HttpRe
     if "id" not in message:
         return HttpResponse(status=202)  # A notification, such as `notifications/initialized`.
     try:
-        result = await handle(message, identity, case)
+        result = await handle(message, identity, alert)
     except JsonRpcError as error:
         return error_response(message["id"], error)
     return JsonResponse({"jsonrpc": "2.0", "id": message["id"], "result": result})
@@ -150,7 +150,7 @@ def error_response(message_id: object, error: JsonRpcError) -> JsonResponse:
     return JsonResponse({"jsonrpc": "2.0", "id": message_id, "error": body})
 
 
-async def handle(message: dict[str, object], identity: Identity, case: Case) -> dict[str, object]:
+async def handle(message: dict[str, object], identity: Identity, alert: Alert) -> dict[str, object]:
     params = message.get("params") or {}
     if not isinstance(params, dict):
         raise JsonRpcError(INVALID_PARAMS, "params must be an object")
@@ -160,9 +160,9 @@ async def handle(message: dict[str, object], identity: Identity, case: Case) -> 
         case "ping":
             return {}
         case "tools/list":
-            return {"tools": list(CASE_TOOLS.values())}
+            return {"tools": list(ALERT_TOOLS.values())}
         case "tools/call":
-            return await call_tool(params, identity, case)
+            return await call_tool(params, identity, alert)
     raise JsonRpcError(METHOD_NOT_FOUND, f"unknown method {message['method']!r}")
 
 
@@ -176,36 +176,38 @@ def initialize_result(params: dict[str, object]) -> dict[str, object]:
     }
 
 
-async def call_tool(params: dict[str, object], identity: Identity, case: Case) -> dict[str, object]:
+async def call_tool(
+    params: dict[str, object], identity: Identity, alert: Alert
+) -> dict[str, object]:
     name = params.get("name")
     arguments = params.get("arguments") or {}
-    if name not in CASE_TOOLS:
+    if name not in ALERT_TOOLS:
         raise JsonRpcError(INVALID_PARAMS, f"unknown tool {name!r}")
     if not isinstance(arguments, dict):
         raise JsonRpcError(INVALID_PARAMS, "arguments must be an object")
-    if not await sync_to_async(may_call)(identity, str(name), case):
+    if not await sync_to_async(may_call)(identity, str(name), alert):
         raise JsonRpcError(INVALID_REQUEST, f"this session may not call {name}")
     if name == OPEN_RUNBOOK_PR_TOOL:
-        draft = await sync_to_async(live_draft)(case)
+        draft = await sync_to_async(live_draft)(alert)
         if draft is not None:
-            return await answer_with_existing_draft(identity, case, draft)
-    tool_call = await run_tool_on_case(identity, case, str(name), arguments)
+            return await answer_with_existing_draft(identity, alert, draft)
+    tool_call = await run_tool_on_alert(identity, alert, str(name), arguments)
     text = text_for_agent(tool_call.status, tool_call.output)
     return tool_answer(text, tool_call.status != ToolCallStatus.COMPLETED)
 
 
 async def answer_with_existing_draft(
-    identity: Identity, case: Case, draft: RunbookDraft
+    identity: Identity, alert: Alert, draft: RunbookDraft
 ) -> dict[str, object]:
     """Open no second PR for the alert, but record a dead annotation against `draft`.
 
-    One PR per alert stays the rule. A case whose own `runbook_url` is dead still needs the
+    One PR per alert stays the rule. An alert whose own `runbook_url` is dead still needs the
     existing draft to replace that link, so the agent's call records it (ADR 0020).
     """
     exists = f"A draft runbook already exists: {draft.draft_url}"
-    if not await sync_to_async(record_dead_link_behind)(identity, case, draft):
+    if not await sync_to_async(record_dead_link_behind)(identity, alert, draft):
         return tool_answer(exists, True)
-    recorded = f"{exists}. Recorded {case.runbook_url} as dead; the case now links this draft."
+    recorded = f"{exists}. Recorded {alert.runbook_url} as dead; the alert now links this draft."
     return tool_answer(recorded, False)
 
 
@@ -213,15 +215,15 @@ def tool_answer(text: str, is_error: bool) -> dict[str, object]:
     return {"content": [{"type": "text", "text": text}], "isError": is_error}
 
 
-def may_call(identity: Identity, tool: str, case: Case) -> bool:
-    """An agent session needs the tool's scope. A user needs a writing role in the case's
+def may_call(identity: Identity, tool: str, alert: Alert) -> bool:
+    """An agent session needs the tool's scope. A user needs a writing role in the alert's
     environment to call an evidence tool, so a viewer cannot run tools (ADR 0014).
 
     Only an agent drafts runbooks, so a user may not call `open_runbook_pr`.
     """
     opens_pr = tool == OPEN_RUNBOOK_PR_TOOL
     if isinstance(identity, UserIdentity):
-        return not opens_pr and may_write(identity.user, case.environment_id)
+        return not opens_pr and may_write(identity.user, alert.environment_id)
     if not isinstance(identity, AgentSessionIdentity):
         return False
     needed = SessionScope.OPEN_RUNBOOK_PR if opens_pr else SessionScope.CALL_EVIDENCE_TOOLS
@@ -234,5 +236,5 @@ def text_for_agent(status: str, output: str) -> str:
     if status == ToolCallStatus.FAILED:
         return f"The call failed: {output}"
     if status == ToolCallStatus.TIMED_OUT:
-        return f"The call timed out: {output}. A late answer will appear on the case."
+        return f"The call timed out: {output}. A late answer will appear on the alert."
     return output

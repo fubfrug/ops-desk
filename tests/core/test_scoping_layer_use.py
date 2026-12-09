@@ -24,7 +24,7 @@ WRITE_METHODS = {"create", "bulk_create", "update", "get_or_create", "update_or_
 # (file, function): why the function may read without an identity.
 EXEMPT_FUNCTIONS = {
     ("alerts/models.py", "authenticate"): "an alert source proves its identity here (ADR 0008)",
-    ("cases/ingestion.py", "*"): "the alert source write path is exempt (ADR 0008)",
+    ("alerts/ingestion.py", "*"): "the alert source write path is exempt (ADR 0008)",
     ("runners/gateway.py", "*"): "a runner proves its identity on hello",
     ("runners/enrollment.py", "*"): "a one-time token proves an enrollment request",
     ("tenancy/models.py", "*"): "role lookups are part of the identity layer",

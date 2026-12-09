@@ -1,4 +1,4 @@
-"""Case topics, chat account links, and the one-time codes that create links."""
+"""Alert topics, chat account links, and the one-time codes that create links."""
 
 from __future__ import annotations
 
@@ -6,18 +6,18 @@ from django.conf import settings
 from django.db import models
 
 from ops_desk import clock
-from ops_desk.cases.models import Case
+from ops_desk.alerts.models import Alert
 from ops_desk.tenancy.models import Environment
 
 
-class CaseTopic(models.Model):
-    """The chat conversation that mirrors one case's timeline.
+class AlertTopic(models.Model):
+    """The chat conversation that mirrors one alert's timeline.
 
     `conversation` is the messenger's own reference (see `ops_desk.messaging.seam`).
     """
 
     environment = models.ForeignKey(Environment, on_delete=models.PROTECT, related_name="+")
-    case = models.OneToOneField(Case, on_delete=models.PROTECT, related_name="topic")
+    alert = models.OneToOneField(Alert, on_delete=models.PROTECT, related_name="topic")
     provider = models.CharField(max_length=50)
     conversation = models.CharField(max_length=200)
     created_at = models.DateTimeField(default=clock.now)
@@ -25,12 +25,12 @@ class CaseTopic(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=["provider", "conversation"], name="case_topic_conversation_unique"
+                fields=["provider", "conversation"], name="alert_topic_conversation_unique"
             ),
         ]
 
     def __str__(self) -> str:
-        return f"{self.provider} topic {self.conversation} for case {self.case_id}"
+        return f"{self.provider} topic {self.conversation} for alert {self.alert_id}"
 
 
 class ChatAccountLink(models.Model):

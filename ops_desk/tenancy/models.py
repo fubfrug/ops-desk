@@ -49,7 +49,7 @@ class Role(models.TextChoices):
     APPROVER = "approver"
 
 
-# Roles that may change an environment's records: work cases, change settings, manage runners.
+# Roles that may change an environment's records: work alerts, change settings, manage runners.
 # A viewer may only read.
 WRITING_ROLES = (Role.OPERATOR, Role.APPROVER)
 

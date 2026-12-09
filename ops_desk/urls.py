@@ -12,9 +12,9 @@ from ops_desk.audit import web as audit_web
 from ops_desk.settings_store import api as settings_api
 from ops_desk.settings_store import web as settings_web
 
-# `/` opens the case list. It needs no login itself, so a signed-out visitor lands on the sign-in
-# page with `next=/cases/`.
-front_page = login_not_required(RedirectView.as_view(pattern_name="cases"))
+# `/` opens the alert list. It needs no login itself, so a signed-out visitor lands on the
+# sign-in page with `next=/alerts/`.
+front_page = login_not_required(RedirectView.as_view(pattern_name="alerts"))
 
 urlpatterns = [
     path("", front_page, name="front-page"),
@@ -35,7 +35,6 @@ urlpatterns = [
         settings_api.setting_update,
         name="api-setting-update",
     ),
-    path("", include("ops_desk.cases.urls")),
     path("", include("ops_desk.alerts.urls")),
     path("", include("ops_desk.runners.urls")),
     path("", include("ops_desk.evidence.urls")),

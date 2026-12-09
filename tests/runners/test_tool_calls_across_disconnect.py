@@ -2,7 +2,7 @@
 
 The agent's MCP call is in flight when the link drops. The runner finishes the step, holds the
 reply, and reconnects. The core shows the runner offline meanwhile, and records the reply on
-the case when it arrives: on the waiting call if it still waits, or later on the record.
+the alert when it arrives: on the waiting call if it still waits, or later on the record.
 """
 
 from __future__ import annotations
@@ -16,9 +16,9 @@ import pytest
 from asgiref.sync import async_to_sync, sync_to_async
 from django.contrib.auth.models import User
 from django.test import Client
-from mcp_scenarios import post_as, tool_call_request, tool_calls_on_case, wait_for_runner_state
+from mcp_scenarios import post_as, tool_call_request, tool_calls_on_alert, wait_for_runner_state
 
-from ops_desk.cases.models import Case
+from ops_desk.alerts.models import Alert
 from runner.credentials import RunnerCredentials
 from runner.outbox import Outbox
 from runner.session import run_session
@@ -81,11 +81,11 @@ class DroppingRunner:
 
         return drop
 
-    async def call_then_drop(self, user: User, case: Case) -> asyncio.Task[object]:
+    async def call_then_drop(self, user: User, alert: Alert) -> asyncio.Task[object]:
         """Start the agent's MCP call, and drop the link once the SSH step is running."""
         drop = await self.connect()
         await wait_for_runner_state(user, "online")
-        mcp_call = asyncio.create_task(post_as(user, f"/mcp/cases/{case.pk}/", UPTIME_CALL))
+        mcp_call = asyncio.create_task(post_as(user, f"/mcp/alerts/{alert.pk}/", UPTIME_CALL))
         await asyncio.to_thread(self.ssh.started.wait, 5)
         await drop()
         return mcp_call
@@ -98,8 +98,8 @@ class DroppingRunner:
         return await self.connect()
 
 
-async def case_tool_calls(client: Client, case: Case) -> list[dict[str, object]]:
-    response = await sync_to_async(client.get)(f"/api/cases/{case.pk}/")
+async def alert_tool_calls(client: Client, alert: Alert) -> list[dict[str, object]]:
+    response = await sync_to_async(client.get)(f"/api/alerts/{alert.pk}/")
     return [item for item in response.json()["timeline"] if item["kind"] == "tool_call"]
 
 
@@ -107,7 +107,7 @@ def test_reply_held_across_a_drop_completes_the_waiting_call_and_the_runner_show
     core_link: Callable,
     staging_runner: RunnerCredentials,
     staging_user: User,
-    staging_case: Case,
+    staging_alert: Alert,
     client: Client,
     ssh: SlowSsh,
     toolbox: Toolbox,
@@ -115,7 +115,7 @@ def test_reply_held_across_a_drop_completes_the_waiting_call_and_the_runner_show
     runner = DroppingRunner(core_link, staging_runner, ssh, toolbox)
 
     async def scenario() -> object:
-        mcp_call = await runner.call_then_drop(staging_user, staging_case)
+        mcp_call = await runner.call_then_drop(staging_user, staging_alert)
         await wait_for_runner_state(staging_user, "offline")
         drop = await runner.finish_step_and_reconnect()
         try:
@@ -129,7 +129,7 @@ def test_reply_held_across_a_drop_completes_the_waiting_call_and_the_runner_show
         "content": [{"type": "text", "text": "up 3 days"}],
         "isError": False,
     }
-    [logged] = tool_calls_on_case(client, staging_user, staging_case)
+    [logged] = tool_calls_on_alert(client, staging_user, staging_alert)
     assert (logged["tool"], logged["status"], logged["output"]) == ("ssh", "completed", "up 3 days")
 
 
@@ -137,7 +137,7 @@ def test_reply_after_the_core_stopped_waiting_replaces_the_timed_out_record(
     core_link: Callable,
     staging_runner: RunnerCredentials,
     staging_user: User,
-    staging_case: Case,
+    staging_alert: Alert,
     client: Client,
     ssh: SlowSsh,
     toolbox: Toolbox,
@@ -148,12 +148,12 @@ def test_reply_after_the_core_stopped_waiting_replaces_the_timed_out_record(
     runner = DroppingRunner(core_link, staging_runner, ssh, toolbox)
 
     async def scenario() -> tuple[object, list[dict[str, object]]]:
-        response = await (await runner.call_then_drop(staging_user, staging_case))
-        timed_out = await case_tool_calls(client, staging_case)
+        response = await (await runner.call_then_drop(staging_user, staging_alert))
+        timed_out = await alert_tool_calls(client, staging_alert)
         drop = await runner.finish_step_and_reconnect()
         try:
             async with asyncio.timeout(5):
-                while (await case_tool_calls(client, staging_case))[0]["status"] != "completed":
+                while (await alert_tool_calls(client, staging_alert))[0]["status"] != "completed":
                     await asyncio.sleep(0.01)
         finally:
             await drop()
@@ -164,9 +164,9 @@ def test_reply_after_the_core_stopped_waiting_replaces_the_timed_out_record(
     result = response.json()["result"]
     assert "did not answer" in result["content"][0]["text"]
     assert timed_out[0]["status"] == "timed_out"
-    [logged] = tool_calls_on_case(client, staging_user, staging_case)
+    [logged] = tool_calls_on_alert(client, staging_user, staging_alert)
     assert (logged["status"], logged["output"]) == ("completed", "up 3 days")
     entries = client.get("/api/audit/").json()["entries"]
     [late] = [entry for entry in entries if entry["payload"].get("late")]
-    assert late["action"] == "case.tool_result"
+    assert late["action"] == "alert.tool_result"
     assert (late["actor_type"], late["actor_id"]) == ("runner", staging_runner.runner_id)

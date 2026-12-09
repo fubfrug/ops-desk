@@ -68,47 +68,47 @@ SETTING_DEFINITIONS = [
         "autoclose_window_days",
         SettingType.INT,
         7,
-        "Days a resolved case stays resolved before it closes on its own.",
+        "Days a resolved alert stays resolved before it closes on its own.",
         minimum=1,
     ),
     SettingDefinition(
         "alert_host_label",
         SettingType.STR,
         "instance",
-        "The Alertmanager label that names the host in a case fingerprint.",
+        "The Alertmanager label that names the host in an alert fingerprint.",
     ),
     SettingDefinition(
         "alert_service_label",
         SettingType.STR,
         "service",
-        "The Alertmanager label that names the service in a case fingerprint.",
+        "The Alertmanager label that names the service in an alert fingerprint.",
     ),
     SettingDefinition(
-        "case_token_budget",
+        "alert_token_budget",
         SettingType.INT,
         200_000,
-        "Model tokens one case may use before its session stops.",
+        "Model tokens one alert may use before its session stops.",
         minimum=1,
     ),
     SettingDefinition(
-        "case_time_budget_minutes",
+        "alert_time_budget_minutes",
         SettingType.INT,
         15,
-        "Minutes one case's agent session may run before it stops.",
+        "Minutes one alert's agent session may run before it stops.",
         minimum=1,
     ),
     SettingDefinition(
-        "storm_case_threshold",
+        "storm_alert_threshold",
         SettingType.INT,
         5,
-        "More than this many new cases inside the storm window counts as a storm.",
+        "More than this many new alerts inside the storm window counts as a storm.",
         minimum=1,
     ),
     SettingDefinition(
         "storm_window_seconds",
         SettingType.INT,
         120,
-        "The window, in seconds, for counting new cases toward a storm.",
+        "The window, in seconds, for counting new alerts toward a storm.",
         minimum=1,
     ),
     SettingDefinition(
@@ -121,7 +121,7 @@ SETTING_DEFINITIONS = [
         "telegram_chat_id",
         SettingType.STR,
         "",
-        "The Telegram supergroup that holds this environment's case topics. Empty posts nothing.",
+        "The Telegram supergroup that holds this environment's alert topics. Empty posts nothing.",
     ),
     SettingDefinition(
         "transcript_retention_days",
@@ -134,4 +134,12 @@ SETTING_DEFINITIONS = [
 
 REGISTRY: dict[str, SettingDefinition] = {
     definition.key: definition for definition in SETTING_DEFINITIONS
+}
+
+# Keys that release 0.1.0 named after cases, and the key each one is now (ADR 0024). The pin
+# file still accepts an old key, with a warning. A migration moved the stored values.
+RENAMED_KEYS: dict[str, str] = {
+    "case_token_budget": "alert_token_budget",
+    "case_time_budget_minutes": "alert_time_budget_minutes",
+    "storm_case_threshold": "storm_alert_threshold",
 }

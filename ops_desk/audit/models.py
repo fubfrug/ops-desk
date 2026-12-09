@@ -34,7 +34,7 @@ class AuditEntry(models.Model):
         ordering = ["-at", "-id"]
         indexes = [
             models.Index(fields=["environment", "-at"], name="audit_environment_time"),
-            # The case timeline and the chat topic find a case's events by target.
+            # The alert timeline and the chat topic find an alert's events by target.
             models.Index(fields=["target_type", "target_id", "at"], name="audit_target_time"),
         ]
         constraints = [

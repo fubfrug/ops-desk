@@ -15,29 +15,54 @@ from ops_desk.tenancy.models import Environment
 from ops_desk.tenancy.scoping import environment_in_scope, scoped
 
 if TYPE_CHECKING:
-    from ops_desk.cases.models import Case
+    from ops_desk.alerts.models import Alert
 
 logger = logging.getLogger(__name__)
 
-# Case events are audit entries with this target type and the case's primary key as the target
-# ID. The timeline and the chat topic find case events by this pair.
-CASE_TARGET = "case"
+# An alert's timeline entries are audit entries with this target type and the alert's primary
+# key as the target ID. The timeline and the chat topic find them by this pair.
+ALERT_TARGET = "alert"
+
+# Release 0.1.0 wrote the same entries with target type `case` and actions such as
+# `case.transition`. The audit log is never rewritten, so those entries keep their names, and
+# every reader matches both target types and both action names (ADR 0024).
+OLD_ALERT_TARGET = "case"
+ALERT_TARGETS = (ALERT_TARGET, OLD_ALERT_TARGET)
+OLD_ACTION_PREFIX = "case."
+ACTION_PREFIX = "alert."
 
 
-class CaseAction(StrEnum):
-    """The actions of case events. Writers record them, and the timeline and chat read them."""
+class AlertAction(StrEnum):
+    """The actions of an alert's entries. Writers record them; the timeline and chat read them."""
 
-    OPEN = "case.open"
-    TRANSITION = "case.transition"
-    COMMENT = "case.comment"
-    TOOL_CALL = "case.tool_call"
-    TOOL_RESULT = "case.tool_result"
-    TRIAGE_RESULT = "case.triage_result"
-    RUNBOOK_DRAFT_OPENED = "case.runbook_draft_opened"
-    RUNBOOK_DRAFT_MERGED = "case.runbook_draft_merged"
-    RUNBOOK_DRAFT_CLOSED = "case.runbook_draft_closed"
-    RUNBOOK_LINK_DEAD = "case.runbook_link_dead"
+    OPEN = "alert.open"
+    TRANSITION = "alert.transition"
+    COMMENT = "alert.comment"
+    TOOL_CALL = "alert.tool_call"
+    TOOL_RESULT = "alert.tool_result"
+    TRIAGE_RESULT = "alert.triage_result"
+    RUNBOOK_DRAFT_OPENED = "alert.runbook_draft_opened"
+    RUNBOOK_DRAFT_MERGED = "alert.runbook_draft_merged"
+    RUNBOOK_DRAFT_CLOSED = "alert.runbook_draft_closed"
+    RUNBOOK_LINK_DEAD = "alert.runbook_link_dead"
     AGENT_SESSION_START = "agent_session.start"
+
+
+def current_action(action: str) -> str:
+    """The action under this release's name, so an old `case.comment` reads as `alert.comment`."""
+    if action.startswith(OLD_ACTION_PREFIX):
+        return ACTION_PREFIX + action.removeprefix(OLD_ACTION_PREFIX)
+    return action
+
+
+def both_spellings(actions: tuple[AlertAction, ...]) -> list[str]:
+    """Each action's name, plus the `case.*` name release 0.1.0 wrote for it, for filters."""
+    old_names = [
+        OLD_ACTION_PREFIX + action.removeprefix(ACTION_PREFIX)
+        for action in actions
+        if action.startswith(ACTION_PREFIX)
+    ]
+    return [*actions, *old_names]
 
 
 class MissingActorError(ValueError):
@@ -74,14 +99,16 @@ def record(
     )
 
 
-def record_on_case(actor: Actor, case: Case, action: str, payload: dict[str, object]) -> AuditEntry:
-    """Append one audit entry about `case`, in the case's environment. See `record`."""
+def record_on_alert(
+    actor: Actor, alert: Alert, action: str, payload: dict[str, object]
+) -> AuditEntry:
+    """Append one audit entry about `alert`, in the alert's environment. See `record`."""
     return record(
         actor=actor,
-        environment=case.environment,
+        environment=alert.environment,
         action=action,
-        target_type=CASE_TARGET,
-        target_id=str(case.pk),
+        target_type=ALERT_TARGET,
+        target_id=str(alert.pk),
         payload=payload,
     )
 

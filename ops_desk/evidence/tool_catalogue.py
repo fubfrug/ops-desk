@@ -17,7 +17,7 @@ PROMQL_ENTRY = {
     "name": PROMQL_TOOL,
     "title": "PromQL query",
     "description": (
-        "Run a read-only PromQL query against the Prometheus of this case's environment, "
+        "Run a read-only PromQL query against the Prometheus of this alert's environment, "
         "through the environment's runner. Give `time` for an instant query, or `start`, "
         "`end`, and `step` together for a range query. Secrets in the output are replaced "
         "with [REDACTED:...] markers."
@@ -44,7 +44,7 @@ SSH_ENTRY = {
     "name": SSH_TOOL,
     "title": "Read-only SSH",
     "description": (
-        "Ask a host of this case's environment to run one read-only command, through the "
+        "Ask a host of this alert's environment to run one read-only command, through the "
         "environment's runner. The runner's key is limited by a ForceCommand on the host, so "
         "the host decides which read-only commands it answers. The runner's local policy lists "
         "the hosts it may reach. Secrets in the output are replaced with [REDACTED:...] markers."
@@ -67,7 +67,7 @@ FORGEJO_READ_ENTRY = {
     "name": FORGEJO_READ_TOOL,
     "title": "Read a Forgejo repository",
     "description": (
-        "Read a file, or list a directory, in a Forgejo repository of this case's environment, "
+        "Read a file, or list a directory, in a Forgejo repository of this alert's environment, "
         "through the environment's runner. Use it for runbooks and infrastructure code. "
         "Secrets in the output are replaced with [REDACTED:...] markers."
     ),
@@ -89,7 +89,7 @@ OPEN_RUNBOOK_PR_ENTRY = {
     "description": (
         "Use only when the alert has no runbook and no draft runbook exists. Opens a pull "
         "request that adds one new Markdown runbook to the infrastructure repository, "
-        "through the environment's runner. It cannot change existing files. The case links "
+        "through the environment's runner. It cannot change existing files. The alert links "
         "the draft at once, labeled 'draft, unreviewed'. Only the operator merges it."
     ),
     "inputSchema": {
@@ -113,8 +113,8 @@ EVIDENCE_TOOLS: dict[str, dict[str, object]] = {
     str(tool["name"]): tool for tool in (PROMQL_ENTRY, SSH_ENTRY, FORGEJO_READ_ENTRY)
 }
 
-# Every tool on a case's MCP endpoint: the read-only evidence tools and the one write, the
+# Every tool on an alert's MCP endpoint: the read-only evidence tools and the one write, the
 # draft runbook PR.
-CASE_TOOLS: dict[str, dict[str, object]] = EVIDENCE_TOOLS | {
+ALERT_TOOLS: dict[str, dict[str, object]] = EVIDENCE_TOOLS | {
     OPEN_RUNBOOK_PR_TOOL: OPEN_RUNBOOK_PR_ENTRY
 }

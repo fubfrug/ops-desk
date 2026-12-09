@@ -34,6 +34,8 @@ INSTALLED_APPS = [
     "ops_desk.tenancy",
     "ops_desk.audit",
     "ops_desk.settings_store",
+    # Holds only the migrations that built the case tables of release 0.1.0. Other apps'
+    # migrations depend on them, so the app stays installed (ADR 0024).
     "ops_desk.cases",
     "ops_desk.tickets",
     "ops_desk.alerts",
