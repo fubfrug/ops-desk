@@ -18,11 +18,15 @@ concept that ITIL defines, it uses the ITIL word with the ITIL meaning.
 
 | Term | Meaning | ITIL 4 |
 |---|---|---|
-| **Event** | Anything detected in the operated environment, such as one Alertmanager delivery, firing or resolved. | Event: a change of state that matters to a service or configuration item. |
+| **Event** | A change of state detected in the operated environment, such as an Alertmanager alert starting to fire or resolving. | Event: a change of state that matters to a service or configuration item. |
 | **Alert** | An event that needs attention. Repeat events with the same fingerprint join the open alert. | Alert: a notification that a threshold was reached, something changed, or a failure occurred. ops-desk keeps it as a record. |
 | **Incident** | An unplanned interruption to a service, or a drop in its quality. | Incident: the same definition. |
 
-- ops-desk stores every event.
+- ops-desk stores every event. An event is a state change, not a delivery: the delivery
+  identity and idempotency rules in
+  [ADR 0012](./0012-case-lifecycle-dedup-and-ticket-store.md#dedup-and-idempotency) still
+  decide what is new. A resend of a still-firing alert, or a second copy of one delivery, is
+  not a new event and stores nothing.
 - The triage agent starts work at the alert stage. Its triage decides whether an incident
   exists.
 - The triage agent is the authority to declare an incident. A configured incident rule
@@ -35,8 +39,11 @@ concept that ITIL defines, it uses the ITIL word with the ITIL meaning.
 - **Priority** as impact × urgency. Severity stays until someone asks for priority.
 - **Problem**, **change**, **standard change**, **emergency change**, and **service request**.
   ops-desk does not use these words for anything else. When later slices build these features,
-  they use the ITIL words: an allowlisted action that runs on timeout is a standard change, and
-  break-glass is an emergency change.
+  they use the ITIL words and the ITIL criteria. Each change is classified on its own merits,
+  not by the mechanism that runs it. An allowlisted action can qualify as a standard change
+  only if it is low risk, well understood, and documented. Break-glass is a session, not a
+  change: a change made inside it is often an emergency change, and a read-only look is not a
+  change at all.
 
 ### One incident links one or more alerts
 
@@ -72,6 +79,15 @@ Alerts are far more frequent than incidents, so a Telegram topic per alert is no
 | Event | None | Not mirrored |
 | Alert | One shared alerts topic per environment | Not mirrored |
 | Incident | One topic per incident | Mirrored with its merged timeline, as a PSA incident record would be |
+
+This replaces the inbound rule in
+[ADR 0015](./0015-messaging-seam-and-telegram-topics.md#inbound-a-separate-long-poll-process)
+that one topic maps to one record:
+
+- A message in an incident topic is a comment on that incident.
+- In the shared alerts topic, a Telegram reply to an alert's post is a comment on that alert.
+- A message in the shared alerts topic that replies to no alert post is not stored. The bot
+  answers that the person must reply to an alert's post.
 
 ### Lifecycle states
 

@@ -69,8 +69,8 @@ _Avoid_: integration, webhook
 ### Records
 
 **Event**:
-Anything detected in the operated environment, such as one firing or resolved alert from an
-alert source.
+A change of state detected in the operated environment, such as an alert from an alert
+source starting to fire or resolving. A resend of the same state is not a new event.
 _Avoid_: alert (for an event that needs no attention), signal, notification
 
 **Alert**:
