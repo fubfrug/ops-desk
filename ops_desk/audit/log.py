@@ -24,12 +24,12 @@ logger = logging.getLogger(__name__)
 ALERT_TARGET = "alert"
 
 # Release 0.1.0 wrote the same entries with target type `case` and actions such as
-# `case.transition`. The audit log is never rewritten, so those entries keep their names, and
-# every reader matches both target types and both action names (ADR 0024).
-OLD_ALERT_TARGET = "case"
-ALERT_TARGETS = (ALERT_TARGET, OLD_ALERT_TARGET)
-OLD_ACTION_PREFIX = "case."
-ACTION_PREFIX = "alert."
+# `case.transition`. The audit log is never rewritten, so those entries keep their names.
+# Readers go through `alert_entries`, `is_alert_entry`, and `alert_action`, which accept both,
+# so no reader handles the old names itself (ADR 0024).
+_ALERT_TARGETS = (ALERT_TARGET, "case")
+_OLD_ACTION_PREFIX = "case."
+_ACTION_PREFIX = "alert."
 
 
 class AlertAction(StrEnum):
@@ -48,21 +48,27 @@ class AlertAction(StrEnum):
     AGENT_SESSION_START = "agent_session.start"
 
 
-def current_action(action: str) -> str:
-    """The action under this release's name, so an old `case.comment` reads as `alert.comment`."""
-    if action.startswith(OLD_ACTION_PREFIX):
-        return ACTION_PREFIX + action.removeprefix(OLD_ACTION_PREFIX)
-    return action
+def alert_entries(
+    entries: QuerySet[AuditEntry], alert_pk: int, actions: tuple[AlertAction, ...]
+) -> QuerySet[AuditEntry]:
+    """The entries about one alert with one of `actions`, including those release 0.1.0 wrote."""
+    old_names = [action.replace(_ACTION_PREFIX, _OLD_ACTION_PREFIX, 1) for action in actions]
+    return entries.filter(
+        target_type__in=_ALERT_TARGETS,
+        target_id=str(alert_pk),
+        action__in={*actions, *old_names},
+    )
 
 
-def both_spellings(actions: tuple[AlertAction, ...]) -> list[str]:
-    """Each action's name, plus the `case.*` name release 0.1.0 wrote for it, for filters."""
-    old_names = [
-        OLD_ACTION_PREFIX + action.removeprefix(ACTION_PREFIX)
-        for action in actions
-        if action.startswith(ACTION_PREFIX)
-    ]
-    return [*actions, *old_names]
+def is_alert_entry(entry: AuditEntry) -> bool:
+    return entry.target_type in _ALERT_TARGETS
+
+
+def alert_action(entry: AuditEntry) -> str:
+    """The entry's action under this release's name, so `case.comment` reads as `alert.comment`."""
+    if entry.action.startswith(_OLD_ACTION_PREFIX):
+        return _ACTION_PREFIX + entry.action.removeprefix(_OLD_ACTION_PREFIX)
+    return entry.action
 
 
 class MissingActorError(ValueError):

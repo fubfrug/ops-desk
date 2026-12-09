@@ -14,7 +14,7 @@ import json
 from django.contrib.auth import get_user_model
 
 from ops_desk.alerts.models import Alert, AlertSource
-from ops_desk.audit.log import AlertAction, current_action
+from ops_desk.audit.log import AlertAction, alert_action
 from ops_desk.audit.models import AuditEntry
 from ops_desk.tenancy.identity import ActorType
 from ops_desk.tenancy.scoping import within
@@ -36,7 +36,7 @@ def topic_title(alert: Alert) -> str:
 
 
 def event_text(entry: AuditEntry, alert: Alert) -> str:
-    action = current_action(entry.action)
+    action = alert_action(entry)
     if action == AlertAction.OPEN:
         return opening_text(alert)
     if action == AlertAction.TRANSITION:
@@ -54,7 +54,7 @@ def event_text(entry: AuditEntry, alert: Alert) -> str:
 
 def other_event_text(entry: AuditEntry) -> str:
     """A draft runbook event, or else the action name and its payload."""
-    lead = RUNBOOK_DRAFT_TEXTS.get(current_action(entry.action))
+    lead = RUNBOOK_DRAFT_TEXTS.get(alert_action(entry))
     if lead is not None:
         return f"{lead} at {entry.payload['url']}\nPR: {entry.payload['pull_request_url']}"
     return f"{entry.action} ({actor_label(entry)}): {json.dumps(entry.payload, sort_keys=True)}"

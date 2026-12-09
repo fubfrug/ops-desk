@@ -12,7 +12,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 
 from ops_desk import jobs
-from ops_desk.audit.log import ALERT_TARGETS, current_action
+from ops_desk.audit.log import alert_action, is_alert_entry
 from ops_desk.audit.models import AuditEntry
 from ops_desk.messaging import configured
 from ops_desk.messaging.alert_event_text import UNPOSTED_ACTIONS
@@ -34,9 +34,9 @@ def written_from_chat() -> Iterator[None]:
 
 def queue_alert_event(sender: type, instance: AuditEntry, created: bool, **kwargs: object) -> None:
     """The `post_save` receiver for audit entries. The job runs only if the entry commits."""
-    if not created or instance.target_type not in ALERT_TARGETS or _from_chat.get():
+    if not created or not is_alert_entry(instance) or _from_chat.get():
         return
-    if current_action(instance.action) in UNPOSTED_ACTIONS:
+    if alert_action(instance) in UNPOSTED_ACTIONS:
         return
     if configured.messenger() is None:
         return

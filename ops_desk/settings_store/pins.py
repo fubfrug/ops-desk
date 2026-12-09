@@ -98,14 +98,11 @@ def read_toml(path: str) -> dict[str, object]:
 def pins_for_environment(path: str, slug: str, table: object) -> dict[str, Pin]:
     if not isinstance(table, dict):
         raise ImproperlyConfigured(f"{path}: [environments.{slug}] must be a table")
-    return {
-        current_key(path, slug, key, table): checked_pin(path, slug, current_key_of(key), raw)
-        for key, raw in table.items()
-    }
-
-
-def current_key_of(key: str) -> str:
-    return RENAMED_KEYS.get(key, key)
+    pins = {}
+    for key, raw in table.items():
+        new_key = current_key(path, slug, key, table)
+        pins[new_key] = checked_pin(path, slug, new_key, raw)
+    return pins
 
 
 def current_key(path: str, slug: str, key: str, table: dict[str, object]) -> str:

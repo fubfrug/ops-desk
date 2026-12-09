@@ -14,21 +14,14 @@ from __future__ import annotations
 from datetime import datetime
 
 from ops_desk.alerts.models import Alert, AlertState
-from ops_desk.audit.log import (
-    ALERT_TARGETS,
-    AlertAction,
-    both_spellings,
-    current_action,
-    entries_in_scope,
-)
+from ops_desk.audit.log import AlertAction, alert_action, alert_entries, entries_in_scope
 from ops_desk.audit.models import AuditEntry
 from ops_desk.evidence.models import ToolCallRecord
 from ops_desk.tenancy.identity import Identity
 from ops_desk.tickets.configured import ticket_store
 from ops_desk.tickets.seam import TicketComment
 
-STATE_ACTIONS = (AlertAction.OPEN, AlertAction.TRANSITION)
-TRIAGE_RESULT_ACTION = AlertAction.TRIAGE_RESULT
+TIMELINE_ACTIONS = (AlertAction.OPEN, AlertAction.TRANSITION, AlertAction.TRIAGE_RESULT)
 
 
 def timeline_for(alert: Alert, identity: Identity) -> list[dict[str, object]]:
@@ -45,11 +38,7 @@ def timeline_for(alert: Alert, identity: Identity) -> list[dict[str, object]]:
     when the agent gave no usable result.
     """
     comments = [comment_item(comment) for comment in ticket_store().comments(alert)]
-    entries = entries_in_scope(identity).filter(
-        target_type__in=ALERT_TARGETS,
-        target_id=str(alert.pk),
-        action__in=both_spellings((*STATE_ACTIONS, TRIAGE_RESULT_ACTION)),
-    )
+    entries = alert_entries(entries_in_scope(identity), alert.pk, TIMELINE_ACTIONS)
     changes = [audit_item(entry) for entry in entries]
     tool_calls = [tool_call_item(tool_call) for tool_call in alert.tool_calls.all()]
     return sorted(
@@ -67,7 +56,7 @@ def comment_item(comment: TicketComment) -> dict[str, object]:
 
 
 def audit_item(entry: AuditEntry) -> dict[str, object]:
-    if current_action(entry.action) == TRIAGE_RESULT_ACTION:
+    if alert_action(entry) == AlertAction.TRIAGE_RESULT:
         return triage_result_item(entry)
     return state_change_item(entry)
 
@@ -82,7 +71,7 @@ def triage_result_item(entry: AuditEntry) -> dict[str, object]:
 
 
 def state_change_item(entry: AuditEntry) -> dict[str, object]:
-    opened = current_action(entry.action) == AlertAction.OPEN
+    opened = alert_action(entry) == AlertAction.OPEN
     return {
         "kind": "state_change",
         "at": entry.at.isoformat(),

@@ -10,7 +10,7 @@ import logging
 
 from ops_desk.alerts.models import Alert, AlertState
 from ops_desk.alerts.scoped_reads import alert_in_scope
-from ops_desk.audit.log import AlertAction, current_action
+from ops_desk.audit.log import AlertAction, alert_action
 from ops_desk.audit.models import AuditEntry
 from ops_desk.messaging import configured
 from ops_desk.messaging.alert_event_text import event_text, topic_title
@@ -92,13 +92,13 @@ def rings_operator(entry: AuditEntry, alert: Alert) -> bool:
     """
     if alert.severity not in NOTIFYING_SEVERITIES:
         return False
-    return current_action(entry.action) == AlertAction.OPEN or is_reopen(entry)
+    return alert_action(entry) == AlertAction.OPEN or is_reopen(entry)
 
 
 def is_reopen(entry: AuditEntry) -> bool:
     payload = entry.payload
     return (
-        current_action(entry.action) == AlertAction.TRANSITION
+        alert_action(entry) == AlertAction.TRANSITION
         and payload.get("from") == AlertState.RESOLVED
         and payload.get("to") == AlertState.OPEN
     )
