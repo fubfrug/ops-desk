@@ -1,6 +1,7 @@
 # ADR 0015: The messaging seam, topic posts from the audit log, and chat account links
 
-Status: accepted, 2026-11-22
+Status: accepted, 2026-11-22. Partly superseded by
+[ADR 0024](./0024-events-alerts-and-incidents-replace-cases.md).
 
 ## Context
 
@@ -55,6 +56,9 @@ direct chat. `configured.messenger()` returns the Telegram adapter, or None when
 - The comment is already in the topic, so a context flag stops the receiver from posting
   it back.
 - Messages outside case topics are ignored in slice 1 (the General topic is slice 2).
+- Partly superseded by [ADR 0024](./0024-events-alerts-and-incidents-replace-cases.md#telegram-and-the-ticket-store):
+  a topic no longer always maps to one record. In the shared alerts topic, a reply to an
+  alert's post is a comment on that alert.
 
 ### Chat account links
 

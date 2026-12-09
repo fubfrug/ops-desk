@@ -1,6 +1,7 @@
 # ADR 0012: Case lifecycle table, dedup identity, and the ticket store shape
 
-Status: accepted, 2026-11-22
+Status: accepted, 2026-11-22. Partly superseded by
+[ADR 0024](./0024-events-alerts-and-incidents-replace-cases.md).
 
 ## Context
 
@@ -62,8 +63,10 @@ status, and severity, `add_comment`, `comments`, and `ticket`. The built-in adap
 
 - The case stays the source of truth for title, state, and severity. The ticket is a copy, as
   a PSA ticket would be.
-- Comments live only in the ticket store. The timeline reads comments from the store and state
-  changes from the audit log.
+- Superseded by [ADR 0024](./0024-events-alerts-and-incidents-replace-cases.md#comments-and-the-merged-timeline):
+  comments live in the core, and the ticket store mirrors incidents only. The first version
+  read: comments live only in the ticket store. The timeline reads comments from the store
+  and state changes from the audit log.
 - Every comment also writes a `case.comment` audit entry with its text. The audit log never
   goes through the seam.
 

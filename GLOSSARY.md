@@ -1,17 +1,19 @@
 # ops-desk
 
-ops-desk turns monitoring alerts into cases, triages them with an agent, and acts on the
-operated environment only through a runner that holds every credential. This glossary holds
-the terms the install guides and the code share. The [spec's glossary](docs/spec.md#glossary)
-holds the rest, such as triage outcomes and break-glass.
+ops-desk turns events from monitoring into alerts and incidents, triages alerts with an
+agent, and acts on the operated environment only through a runner that holds every
+credential. This glossary holds the terms the install guides and the code share. The
+[spec's glossary](docs/spec.md#glossary) holds the rest, such as triage outcomes and
+break-glass. Record names follow ITIL 4
+([ADR 0024](docs/adr/0024-events-alerts-and-incidents-replace-cases.md)).
 
 ## Language
 
 ### Deployables
 
 **Core**:
-The service that holds cases, triage, approvals, messaging, and the audit log. It never holds
-a credential for the operated environment.
+The service that holds events, alerts, incidents, triage, approvals, messaging, and the
+audit log. It never holds a credential for the operated environment.
 _Avoid_: server, backend, hub
 
 **Runner**:
@@ -32,8 +34,8 @@ The top tenant: one company, one client of a managed service provider, or one op
 _Avoid_: tenant, account, customer
 
 **Environment**:
-A unit of operated infrastructure inside an organization, such as `production`. Every case,
-runner, alert source, and audit entry belongs to exactly one environment.
+A unit of operated infrastructure inside an organization, such as `production`. Every event,
+alert, incident, runner, alert source, and audit entry belongs to exactly one environment.
 _Avoid_: site, cluster, project
 
 **Role**:
@@ -60,15 +62,38 @@ one hour.
 _Avoid_: registration key, join token
 
 **Alert source**:
-A sender of alerts, such as Alertmanager, with its own bearer token, in one environment.
+A sender of events, such as Alertmanager, with its own bearer token, in one environment.
 _Avoid_: integration, webhook
 
 ### Records
 
-**Case**:
-The core's record of one incident or task. An alert from an alert source opens a case, or
-updates the open case with the same fingerprint.
-_Avoid_: ticket (a ticket is the view people see), incident
+**Event**:
+A change of state that monitoring or a person detects in the operated environment, such as
+an alert from an alert source starting to fire or resolving.
+_Avoid_: signal, notification
+
+**Alert**:
+An event that needs attention, and the record that gathers the events that repeat it.
+_Avoid_: case, ticket, alarm
+
+**Incident**:
+An unplanned interruption to a service, or a drop in its quality, declared by the triage
+agent, by an incident rule, or by a person.
+_Avoid_: case, outage, ticket
+
+**Incident rule**:
+A configured condition that declares an incident when it matches, without waiting for the
+triage agent.
+_Avoid_: escalation rule, auto-incident
+
+**Ticket**:
+The copy of an incident that a ticket store keeps, such as a record in a PSA system.
+_Avoid_: case
+
+**Timeline**:
+The time-ordered entries of an event, alert, or incident, including those of the records it
+holds.
+_Avoid_: history, activity feed, log
 
 **Audit entry**:
 One append-only record of a write: who did it (the actor), in which environment, and what
