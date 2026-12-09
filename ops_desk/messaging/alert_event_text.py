@@ -57,7 +57,8 @@ def other_event_text(entry: AuditEntry) -> str:
     lead = RUNBOOK_DRAFT_TEXTS.get(alert_action(entry))
     if lead is not None:
         return f"{lead} at {entry.payload['url']}\nPR: {entry.payload['pull_request_url']}"
-    return f"{entry.action} ({actor_label(entry)}): {json.dumps(entry.payload, sort_keys=True)}"
+    payload = json.dumps(entry.payload, sort_keys=True)
+    return f"{alert_action(entry)} ({actor_label(entry)}): {payload}"
 
 
 def triage_result_text(entry: AuditEntry) -> str:

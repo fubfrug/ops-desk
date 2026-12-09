@@ -50,10 +50,13 @@ SELECT indexname FROM pg_indexes
 WHERE schemaname = current_schema() AND tablename = ANY(%s) AND indexname LIKE '%%case%%'
 """
 
+# Only sequences that a column of these tables owns: serial (`a`) or identity (`i`).
 SEQUENCES = """
-SELECT relname FROM pg_class
-WHERE relkind = 'S' AND relnamespace = current_schema()::regnamespace
-    AND relname LIKE '%%case%%'
+SELECT DISTINCT sequence.relname FROM pg_class AS sequence
+JOIN pg_depend AS dependency
+    ON dependency.objid = sequence.oid AND dependency.deptype IN ('a', 'i')
+WHERE sequence.relkind = 'S' AND dependency.refobjid = ANY(%s::regclass[])
+    AND sequence.relname LIKE '%%case%%'
 """
 
 
@@ -78,7 +81,7 @@ def rename_database_names(apps: Apps, schema_editor: BaseDatabaseSchemaEditor) -
         cursor.execute(INDEXES, [TABLES])
         for (name,) in cursor.fetchall():
             schema_editor.execute(f"ALTER INDEX {quote(name)} RENAME TO {quote(new_name(name))}")
-        cursor.execute(SEQUENCES)
+        cursor.execute(SEQUENCES, [TABLES])
         for (name,) in cursor.fetchall():
             schema_editor.execute(f"ALTER SEQUENCE {quote(name)} RENAME TO {quote(new_name(name))}")
 

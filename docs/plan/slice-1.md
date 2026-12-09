@@ -1,5 +1,9 @@
 # Slice 1 plan: alert to case to read-only triage
 
+> **History:** this plan was written before
+> [ADR 0024](../adr/0024-events-alerts-and-incidents-replace-cases.md) replaced "case" with
+> event, alert, and incident. It keeps its original words. Read "case" here as "alert".
+
 Slice 1 replaces alert email with cases that an agent triages, read-only, and posts to
 Telegram. It changes nothing on any server. It runs in production on Floor Watch before slice 3
 starts. The design is in [`../spec.md`](../spec.md).

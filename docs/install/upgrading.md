@@ -101,9 +101,14 @@ sessions, and Telegram topic.
 
 ### Settings
 
-The migrations move stored values to the new keys. Rename the keys in your pin file too. Until
-you do, the core logs a warning that names each new key. A pin file that sets both the old and
-the new key stops the core at startup.
+The migrations move stored values to the new keys. Your pin file still works with the old
+keys, and the core logs a warning that names each new key.
+
+1. Rename each old key in `pins.toml` to its new key in the table below.
+2. Restart the core. The log shows no warning about renamed keys.
+
+Warning: if a pin file sets both the old and the new key, the core stops at startup. Remove
+the old key.
 
 | Old key | New key |
 |---|---|
@@ -147,8 +152,9 @@ its name.
 Entries written before the upgrade keep target type `case` and actions such as
 `case.transition`. New entries use target type `alert` and actions such as
 `alert.transition`, and their payloads say `earlier_alert` and `covered_alerts`. The timeline,
-the Telegram topics, and the audit page show both. If you filter the audit API by action,
-match both names.
+the Telegram topics, and the audit page show both. The audit API returns each entry as it was
+written. If a script filters the audit API by action, match both names, such as
+`case.transition` and `alert.transition`.
 
 The migrations rename jobs that are queued or running at the upgrade, so none is lost:
 `triage_case` becomes `triage_alert`, `post_case_event` becomes `post_alert_event`, and
