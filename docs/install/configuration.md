@@ -29,7 +29,7 @@ These go in `.env` next to the core's `compose.yaml`. The file
 | `OPS_DESK_HTTP_PORT` | No | `8000` | The host port of the core's plain HTTP |
 | `OPS_DESK_MAX_CONCURRENT_AGENT_SESSIONS` | No | `2` | Agent sessions that may run at once in the whole deployment. At least 1 |
 | `TELEGRAM_BOT_TOKEN` | No | empty | Secret. The bot token from BotFather. Empty turns messaging off |
-| `FALLBACK_EMAIL_TO` | No | empty | Addresses, separated by commas, for `page` cases when Telegram is down. Empty turns the email fallback off |
+| `FALLBACK_EMAIL_TO` | No | empty | Addresses, separated by commas, for `page` alerts when Telegram is down. Empty turns the email fallback off |
 | `EMAIL_HOST` | No | `localhost` | The SMTP server host name |
 | `EMAIL_PORT` | No | `587` | The SMTP server port |
 | `EMAIL_HOST_USER` | No | empty | The SMTP login user. Empty means no login |
@@ -78,15 +78,15 @@ audit log.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `telegram_chat_id` | empty | The Telegram supergroup for this environment's case topics. Empty posts nothing |
-| `alert_host_label` | `instance` | The Alertmanager label that names the host in a case fingerprint |
-| `alert_service_label` | `service` | The Alertmanager label that names the service in a case fingerprint |
+| `telegram_chat_id` | empty | The Telegram supergroup for this environment's alert topics. Empty posts nothing |
+| `alert_host_label` | `instance` | The Alertmanager label that names the host in an alert fingerprint |
+| `alert_service_label` | `service` | The Alertmanager label that names the service in an alert fingerprint |
 | `triage_model` | `sonnet` | The model that runs triage |
-| `case_token_budget` | `200000` | Model tokens one case may use before its session stops |
-| `case_time_budget_minutes` | `15` | Minutes one case's agent session may run before it stops |
-| `storm_case_threshold` | `5` | More than this many new cases inside the storm window counts as a storm |
-| `storm_window_seconds` | `120` | The window, in seconds, for counting new cases toward a storm |
-| `autoclose_window_days` | `7` | Days a resolved case stays resolved before it closes on its own |
+| `alert_token_budget` | `200000` | Model tokens one alert may use before its session stops |
+| `alert_time_budget_minutes` | `15` | Minutes one alert's agent session may run before it stops |
+| `storm_alert_threshold` | `5` | More than this many new alerts inside the storm window counts as a storm |
+| `storm_window_seconds` | `120` | The window, in seconds, for counting new alerts toward a storm |
+| `autoclose_window_days` | `7` | Days a resolved alert stays resolved before it closes on its own |
 | `transcript_retention_days` | `365` | Days to keep agent transcripts before the purge job empties them |
 
 ## Pin settings with a file

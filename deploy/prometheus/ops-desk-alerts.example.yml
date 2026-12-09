@@ -16,7 +16,7 @@ groups:
           summary: "ops-desk is down"
           description: >-
             The ops-desk core at {{ $labels.instance }} has not answered a scrape, or could
-            not query its database, for 2 minutes. Alerts are not opening cases.
+            not query its database, for 2 minutes. Events are not opening alerts.
 
       # A runner that is not revoked has been offline for 5 minutes. Triage in its
       # environment cannot gather evidence until it reconnects.

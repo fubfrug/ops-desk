@@ -91,6 +91,69 @@ to steps 7 and 8.
 
 The runner keeps its identity in the `runner-home` volume, so it does not enroll again.
 
+## Upgrade from 0.1.0: cases become alerts
+
+Release `0.1.0` called its central record a **case**. Later releases call it an **alert**, and
+call each Alertmanager alert that reaches the core an **event**
+([ADR 0024](../adr/0024-events-alerts-and-incidents-replace-cases.md)). The upgrade renames
+everything in place. Every case keeps its ID and its comments, tool calls, ticket, agent
+sessions, and Telegram topic.
+
+### Settings
+
+The migrations move stored values to the new keys. Rename the keys in your pin file too. Until
+you do, the core logs a warning that names each new key. A pin file that sets both the old and
+the new key stops the core at startup.
+
+| Old key | New key |
+|---|---|
+| `case_token_budget` | `alert_token_budget` |
+| `case_time_budget_minutes` | `alert_time_budget_minutes` |
+| `storm_case_threshold` | `storm_alert_threshold` |
+
+### Paths
+
+The old paths answer `308 Permanent Redirect` to the new ones until `1.0`. A `308` keeps the
+method and the body, so a script that posts to an old path still works. Change your scripts
+and bookmarks to the new paths.
+
+| Old path | New path |
+|---|---|
+| `/cases/` | `/alerts/` |
+| `/cases/<id>/` | `/alerts/<id>/` |
+| `/api/cases/` | `/api/alerts/` |
+| `/api/cases/<id>/` | `/api/alerts/<id>/` |
+| `/api/cases/<id>/comments/` | `/api/alerts/<id>/comments/` |
+| `/api/cases/<id>/resolve/` | `/api/alerts/<id>/resolve/` |
+| `/mcp/cases/<id>/` | `/mcp/alerts/<id>/` |
+
+### API fields
+
+| Where | Old field | New field |
+|---|---|---|
+| `GET /api/alerts/` | `cases` | `alerts` |
+| `GET /api/alerts/<id>/` | `earlier_case` | `earlier_alert` |
+| `GET /api/alerts/<id>/` | `later_cases` | `later_alerts` |
+| Agent session `scopes` | `case:read` | `alert:read` |
+
+The `alert` field of an alert, which holds the Alertmanager alert name, host, and service, keeps
+its name.
+
+### Audit log and jobs
+
+> **Critical invariant:** the upgrade never rewrites an audit entry. See
+> [ADR 0024](../adr/0024-events-alerts-and-incidents-replace-cases.md).
+
+Entries written before the upgrade keep target type `case` and actions such as
+`case.transition`. New entries use target type `alert` and actions such as
+`alert.transition`, and their payloads say `earlier_alert` and `covered_alerts`. The timeline,
+the Telegram topics, and the audit page show both. If you filter the audit API by action,
+match both names.
+
+The migrations rename jobs that are queued or running at the upgrade, so none is lost:
+`triage_case` becomes `triage_alert`, `post_case_event` becomes `post_alert_event`, and
+`autoclose_resolved_cases` becomes `autoclose_resolved_alerts`.
+
 ## Roll back
 
 A migration cannot be undone by starting the old images. To go back to the old release:
@@ -101,4 +164,4 @@ A migration cannot be undone by starting the old images. To go back to the old r
    [back up and restore](backup-and-restore.md#restore-the-database). The last restore step
    starts the old release.
 
-Cases and audit entries written after the backup are lost.
+Alerts and audit entries written after the backup are lost.

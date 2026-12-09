@@ -8,14 +8,14 @@ Triage runs headless Claude Code in the worker. Each environment uses its own An
 key, so each environment's usage is billed and limited on its own. Only the worker reads the
 keys.
 
-If an environment has no key, its triage records a failed session and moves the case to
-`awaiting-human`. Cases still open, and people can still work them.
+If an environment has no key, its triage records a failed session and moves the alert to
+`awaiting-human`. Alerts still open, and people can still work them.
 
 ## Name the variable
 
 Each key is one variable named `ANTHROPIC_API_KEY_<ORGANIZATION>__<ENVIRONMENT>`:
 
-1. Write the organization slug and the environment slug in upper case.
+1. Write the organization slug and the environment slug in uppercase.
 2. Change each character that is not a letter or a digit to `_`.
 3. Join the two with `__` (two underscores).
 
@@ -65,10 +65,10 @@ restart worker` does not pick up a change. Use `docker compose up -d worker`.
    docker compose logs --follow worker
    ```
 
-   The output shows `Starting job triage_case` for the new case, and no line that says
+   The output shows `Starting job triage_alert` for the new alert, and no line that says
    `the environment has no Anthropic API key`.
 
-3. Open the case page. It shows the agent session and its triage result.
+3. Open the alert page. It shows the agent session and its triage result.
 
 ## Change the agent session limit
 
@@ -81,7 +81,7 @@ triage that finds every slot taken waits for one to free.
 3. Restart the worker: `docker compose up -d worker`.
 
 Each environment also has budget settings on `https://ops.example.com/settings/`:
-`case_token_budget`, `case_time_budget_minutes`, and `triage_model`. See the
+`alert_token_budget`, `alert_time_budget_minutes`, and `triage_model`. See the
 [configuration reference](configuration.md#settings-in-the-web-ui).
 
 ## Next step

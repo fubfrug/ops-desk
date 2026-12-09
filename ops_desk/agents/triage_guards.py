@@ -2,7 +2,7 @@
 
 The core enforces both before a session starts, not in the queue (issue #1). A triage that
 finds no free slot leaves its alert `open`. When a session ends, the triage job queues every
-waiting alert again, and a periodic sweep does the same in case that hand-off was lost.
+waiting alert again, and a periodic sweep does the same if that hand-off was lost.
 """
 
 from __future__ import annotations

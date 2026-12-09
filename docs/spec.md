@@ -13,7 +13,7 @@ Status: agreed on 2026-11-21. Nothing is built yet. Decisions with real risk hav
 - [Glossary](#glossary)
 - [Scope](#scope)
 - [Architecture](#architecture)
-- [Cases and tickets](#cases-and-tickets)
+- [Alerts and tickets](#alerts-and-tickets)
 - [Triage](#triage)
 - [Actions and approval](#actions-and-approval)
 - [Messaging](#messaging)
@@ -30,14 +30,14 @@ Status: agreed on 2026-11-21. Nothing is built yet. Decisions with real risk hav
 
 | Term | Meaning |
 |---|---|
-| Case | The internal record of one incident or task. It holds agent sessions, outcomes, approvals, and the audit trail. The core always owns it. |
-| Ticket | The view of a case that people see: title, status, severity, comments. A ticket store adapter keeps it. |
-| Fingerprint | The key that groups repeat alerts into one case: alert name, host, and service. |
+| Alert | An event that needs attention, and the internal record of it. It holds agent sessions, outcomes, approvals, and the audit trail. The core always owns it. |
+| Ticket | The view of an alert that people see: title, status, severity, comments. A ticket store adapter keeps it. |
+| Fingerprint | The key that groups repeat events into one alert: alert name, host, and service. |
 | Outcome | The result of triage, picked from a configured list. Each outcome maps to one handler. |
 | Handler | Coded behavior that an outcome or hook triggers, such as `run_action` or `open_pr`. |
 | Action | An allowlisted, parameterized change that the runner can execute, such as an Ansible playbook. |
 | Runner | The process inside the operated environment. It holds every credential and runs every tool that touches that environment. |
-| Core | The service that holds cases, the agent's reasoning, approvals, messaging, and hooks. It never holds environment credentials. |
+| Core | The service that holds alerts, the agent's reasoning, approvals, messaging, and hooks. It never holds environment credentials. |
 | Break-glass | A time-boxed session, opened by a person with TOTP, in which commands outside the allowlist can run. |
 | Plan | In break-glass, a summary and numbered steps that a person approves once. |
 | Goal | In break-glass, an objective with host and time bounds that the agent pursues without asking for each step. |
@@ -102,20 +102,20 @@ Each integration sits behind a small interface. Only the first adapter in each r
 
 See [ADR 0003](adr/0003-adapter-seams.md).
 
-## Cases and tickets
+## Alerts and tickets
 
 ### Sources
 
-- Every alert opens or updates a case. Severity sets urgency. `page` alerts also notify the
+- Every event opens or updates an alert. Severity sets urgency. `page` alerts also notify the
   operator at once.
-- An operator can open a case from the web UI, the CLI, or a Telegram message. A manual case
-  has no fingerprint, so dedup does not apply. It gets the same triage as an alert case.
-- A plain Telegram message in the General topic creates a case at once. The bot replies with a
+- An operator can open an alert from the web UI, the CLI, or a Telegram message. A manual alert
+  has no fingerprint, so dedup does not apply. It gets the same triage as an alert from monitoring.
+- A plain Telegram message in the General topic creates an alert at once. The bot replies with a
   summary, a link, and an Undo button.
 
-### Case and ticket split
+### Alert and ticket split
 
-The core always owns the case: agent sessions, outcomes, approvals, break-glass records, hook
+The core always owns the alert: agent sessions, outcomes, approvals, break-glass records, hook
 runs, and the audit log. The ticket store adapter mirrors only title, status, severity, and
 comments. A third-party ticket system can never hold or enforce approvals.
 
@@ -123,17 +123,17 @@ comments. A third-party ticket system can never hold or enforce approvals.
 
 `open` → `triaging` → `awaiting-human` or `remediating` → `resolved` → `closed`
 
-- A repeat alert on an open case adds a comment with a count and a timestamp.
-- A recovered alert adds a "recovered" comment. Recovery never closes a case, because a
+- A repeat event on an open alert adds a comment with a count and a timestamp.
+- A recovered event adds a "recovered" comment. Recovery never closes an alert, because a
   flapping alert is itself a finding.
-- A resolved case closes on its own after 7 days. The window is a setting.
-- If the alert fires again inside that window, the same case reopens.
-- If the alert fires after the case closes, a new case opens, linked to the old one. The agent
+- A resolved alert closes on its own after 7 days. The window is a setting.
+- If the source fires again inside that window, the same alert reopens.
+- If the source fires after the alert closes, a new alert opens, linked to the old one. The agent
   sees the earlier history.
 
 ### Retention
 
-Cases, tickets, and the audit log are kept forever. Agent transcripts are kept for 1 year by
+Alerts, tickets, and the audit log are kept forever. Agent transcripts are kept for 1 year by
 default.
 
 ## Triage
@@ -142,7 +142,7 @@ default.
    it.
 2. If no runbook exists, the agent drafts one, opens a PR, and links the draft on the PR branch
    at once, labeled "draft, unreviewed." The link moves to the main branch when the PR merges.
-3. The agent gathers evidence with read-only tools. Every tool call is logged on the case.
+3. The agent gathers evidence with read-only tools. Every tool call is logged on the alert.
 4. The agent picks exactly one outcome and records its evidence, its confidence, and the
    runbook it used.
 
@@ -163,11 +163,11 @@ name, a description that goes into the agent's prompt, and one handler from a fi
 ### Guards
 
 - At most 2 agent sessions run at once.
-- Each case has a token and time budget. Going over it forces the Escalate outcome.
-- When more than 5 cases open within 2 minutes, the core treats them as a storm. One triage
+- Each alert has a token and time budget. Going over it forces the Escalate outcome.
+- When more than 5 alerts open within 2 minutes, the core treats them as a storm. One triage
   covers the group.
 - Sonnet is the default model. Opus runs the Investigate deeper outcome and break-glass goals.
-- A monthly spend cap stops new agent sessions. Cases then wait for a person, and the
+- A monthly spend cap stops new agent sessions. Alerts then wait for a person, and the
   operator gets a notification.
 
 All guard values are settings.
@@ -190,7 +190,7 @@ anything.
 
 - Each action is an Ansible playbook in the environment's infrastructure repo, with fixed
   parameters, such as one service from a fixed list on one host.
-- The runner executes the playbook with `--limit`. The output goes on the case.
+- The runner executes the playbook with `--limit`. The output goes on the alert.
 - A new action is approval-only. After N approved runs that succeeded (default 5), the core
   asks an approver whether to allow auto-run on timeout. The answers are **Allow**, **Remind me
   later** (ask again after another N runs), and **Don't ask again**. Promotion is never
@@ -201,7 +201,7 @@ See [ADR 0001](adr/0001-auto-run-allowlisted-actions-on-timeout.md).
 
 ### Break-glass
 
-1. The operator sends `/breakglass <case>` in the case topic and enters a TOTP code.
+1. The operator sends `/breakglass <alert>` in the alert topic and enters a TOTP code.
 2. The operator either approves a plan or grants a goal.
    - A plan shows a short summary and numbered steps, each tagged `read`, `change`, or
      `destructive`. A **View full plan** button opens every exact command on a phone-friendly
@@ -210,7 +210,7 @@ See [ADR 0001](adr/0001-auto-run-allowlisted-actions-on-timeout.md).
 3. The agent runs the work and posts a short status line after each step.
 4. A step outside the approved scope pauses that branch and asks. In-scope work continues.
 5. Read-only investigation runs without approval.
-6. When the session closes, the core opens a follow-up case to codify every change into
+6. When the session closes, the core opens a follow-up alert to codify every change into
    Ansible. The agent drafts that change as a PR.
 
 `/stop` halts a plan or goal at once and needs no TOTP. Voice notes work for instructions. An
@@ -222,10 +222,10 @@ See [ADR 0002](adr/0002-break-glass-from-telegram.md).
 
 - v1 supports Telegram only. The messaging seam must accept Slack, Teams, or another app
   later with no change to approvals, TOTP, or audit.
-- The bot posts in a private supergroup with forum topics, one topic per case.
-- Operator messages in a topic become case comments. The agent replies in the same topic.
-- The General topic takes new cases and ad-hoc questions. A question that uses only
-  read-only tools creates no case. Any action creates a case first.
+- The bot posts in a private supergroup with forum topics, one topic per alert.
+- Operator messages in a topic become alert comments. The agent replies in the same topic.
+- The General topic takes new alerts and ad-hoc questions. A question that uses only
+  read-only tools creates no alert. Any action creates an alert first.
 - A pinned Digest topic gets a daily summary of what the agent handled alone.
 - The operator is notified only on escalation or `page` severity, plus the digest. The rules
   are settings.
@@ -236,18 +236,18 @@ See [ADR 0002](adr/0002-break-glass-from-telegram.md).
 
 A hook is an event, an optional filter, and one action.
 
-- **Events:** `case.created`, `case.triaged`, `outcome.set`, `case.resolved`, `case.reopened`,
-  `case.closed`, `approval.timed_out`, `breakglass.closed`.
+- **Events:** `alert.created`, `alert.triaged`, `outcome.set`, `alert.resolved`, `alert.reopened`,
+  `alert.closed`, `approval.timed_out`, `breakglass.closed`.
 - **Filters:** severity, service, outcome, labels, and flags such as "reopened" or
   "break-glass used."
 - **Actions:** `agent_session` (a named skill and a prompt template), `webhook`, `notify`.
   Hooks never run playbooks.
 
 Hooks run after the event, never block a transition, retry with backoff, and log failures on
-the case. Work started by a hook carries a depth counter, and hooks do not fire past depth 1.
+the alert. Work started by a hook carries a depth counter, and hooks do not fire past depth 1.
 Hook sessions count toward the concurrency limit and the spend cap.
 
-The shipped retro hook runs on resolved cases that were a `page`, were reopened, used
+The shipped retro hook runs on resolved alerts that were a `page`, were reopened, used
 break-glass, had their outcome overridden, or went over budget. A retro proposes changes as
 PRs against the versioned agent-config directory: skills, outcome descriptions, prompts, and
 runbooks. A retro never edits live behavior.
@@ -321,7 +321,7 @@ See [ADR 0004](adr/0004-runner-trust-model.md).
 Build these test-first, because a bug in them causes real harm:
 
 - dedup, reopen, and autoclose;
-- the case state machine;
+- the alert state machine;
 - approval checks: exact-match plans, goal scope, timeout auto-run, and no approve scope on
   agent tokens;
 - the hard-stop matcher;
@@ -336,11 +336,11 @@ UI and adapter glue get ordinary coverage.
 
 ## Build slices
 
-1. **Slice 1:** alert ingestion, cases with dedup and lifecycle, the ticket store seam, the
+1. **Slice 1:** event ingestion, alerts with dedup and lifecycle, the ticket store seam, the
    organization and environment scoping, the runner with read-only evidence tools, a basic web
    UI, Telegram topics, and read-only triage that links or drafts runbooks. Slice 1 runs in
    production before slice 3 starts. See [`plan/slice-1.md`](plan/slice-1.md).
-2. **Slice 2:** outcomes and handlers, PR proposals, manual and Telegram cases, the hook engine,
+2. **Slice 2:** outcomes and handlers, PR proposals, manual and Telegram alerts, the hook engine,
    and the retro hook.
 3. **Slice 3:** allowlisted actions with timeout auto-run.
 4. **Slice 4:** break-glass: TOTP, plans, goals, hard stops, and voice.

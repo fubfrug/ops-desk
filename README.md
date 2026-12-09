@@ -6,7 +6,7 @@
 ![Status: early](https://img.shields.io/badge/status-early-orange.svg)
 
 `ops-desk` is an operations ticketing service built for agents first and people second.
-Monitoring opens a case, an agent triages it with read-only tools, and a person approves
+Monitoring opens an alert, an agent triages it with read-only tools, and a person approves
 changes or takes over from a phone over Telegram. A runner inside your network holds every
 credential, so the service itself never does.
 
@@ -14,15 +14,16 @@ You install `ops-desk` from published container images. You do not build it from
 
 ## What it does
 
-- **Alerts become cases.** Alertmanager posts to a webhook. Repeat alerts join the open case,
-  recoveries add a comment, and quiet cases close on their own.
-- **An agent triages each case.** Headless Claude Code reads the runbook, gathers evidence, and
+- **Events become alerts.** Alertmanager posts each of its alerts to a webhook as an event.
+  Repeat events join the open alert, recoveries add a comment, and quiet alerts close on their
+  own.
+- **An agent triages each alert.** Headless Claude Code reads the runbook, gathers evidence, and
   records findings and a recommendation. It has no right to approve anything.
 - **Evidence stays read-only.** The agent can run PromQL queries, read-only SSH commands, and
-  Forgejo reads, and only through the runner. Each call is logged on the case.
+  Forgejo reads, and only through the runner. Each call is logged on the alert.
 - **Missing runbooks get drafted.** If an alert has no runbook, the agent opens a draft pull
-  request for one and links it on the case.
-- **People stay in the loop.** Each case gets its own Telegram forum topic, and comments flow
+  request for one and links it on the alert.
+- **People stay in the loop.** Each alert gets its own Telegram forum topic, and comments flow
   both ways. Email is the fallback when Telegram is down.
 - **Every write is audited.** An append-only audit log names the actor behind every change.
 - **Tenants stay apart.** Organizations and environments scope every query, and each
@@ -30,7 +31,7 @@ You install `ops-desk` from published container images. You do not build it from
 
 ## Project status
 
-`ops-desk` is early. Release `0.1.0` covers slice 1 of the [spec](docs/spec.md): alert to case
+`ops-desk` is early. Release `0.1.0` covers slice 1 of the [spec](docs/spec.md): event to alert
 to read-only triage. Approved changes, allowlisted actions, and break-glass access come in later
 slices. Expect breaking changes before `1.0`.
 
@@ -47,7 +48,7 @@ slices. Expect breaking changes before `1.0`.
 +---+----------------------------+
 ```
 
-- The **core** stores cases, serves the web UI and API, and takes alerts from Alertmanager.
+- The **core** stores alerts, serves the web UI and API, and takes events from Alertmanager.
 - The **worker** runs triage (headless Claude Code), Telegram posts, and the email fallback.
 - The **runner** runs in the monitored network. It connects out to the core over a WebSocket
   and runs each tool call that its local policy file allows.
@@ -63,7 +64,7 @@ See [requirements](docs/install/requirements.md) for network paths and private i
 
 ## Quickstart
 
-This quickstart starts a core, enrolls a runner, and sends a test alert that opens a case.
+This quickstart starts a core, enrolls a runner, and sends a test event that opens an alert.
 It takes about fifteen minutes. Each step links to the guide with the details.
 Replace `0.1.0` with the release you want, and `ops.example.com` with the core's host name.
 To try ops-desk on one machine with no reverse proxy and no host name, use the values in
@@ -157,10 +158,10 @@ To try ops-desk on one machine with no reverse proxy and no host name, use the v
 10. Send a test alert with that token, as
     [send a test alert](docs/install/alertmanager.md#send-a-test-alert) shows. The output is
     `{"opened": [1], "updated": []}`. Sign in at `https://ops.example.com/` as `olive`. The
-    case list shows the new case.
+    alert list shows the new alert.
 
 Next, [connect Alertmanager](docs/install/alertmanager.md) and
-[add the Anthropic API key](docs/install/api-keys.md), so triage runs on each new case.
+[add the Anthropic API key](docs/install/api-keys.md), so triage runs on each new alert.
 
 ## Install guides
 

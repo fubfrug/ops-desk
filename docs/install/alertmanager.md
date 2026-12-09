@@ -1,7 +1,8 @@
 # Connect Alertmanager
 
-Alertmanager sends alerts to the core's webhook at `/hooks/alertmanager/`. Each firing alert
-opens a case, or adds a comment to the open case with the same fingerprint. A resolved alert
+Alertmanager sends alerts to the core's webhook at `/hooks/alertmanager/`. ops-desk calls
+each Alertmanager alert that starts firing or resolves an event. A firing event opens an alert
+in ops-desk, or adds a comment to the open alert with the same fingerprint. A resolved event
 adds a recovery comment.
 
 Each alert source belongs to one environment. Give each environment its own Alertmanager
@@ -21,7 +22,7 @@ You need the bearer token that `create_alert_source` printed in
      - name: ops-desk-acme-production
        webhook_configs:
          - url: https://ops.example.com/hooks/alertmanager/
-           # Resolved alerts add a recovery comment to the case.
+           # Resolved events add a recovery comment to the alert.
            send_resolved: true
            http_config:
              authorization:
@@ -51,15 +52,15 @@ is down, it cannot tell you so. See [email fallback and metrics](email-and-metri
 
 | Field | Kind | Required | What ops-desk does with it |
 |---|---|---|---|
-| `alertname` | Label | Yes | Part of the fingerprint and the default case title |
+| `alertname` | Label | Yes | Part of the fingerprint and the default alert title |
 | `instance` | Label | No | The host part of the fingerprint. Change the label name with the `alert_host_label` setting |
 | `service` | Label | No | The service part of the fingerprint. Change the label name with the `alert_service_label` setting |
-| `severity` | Label | No | `page` rings the phone when the case opens or reopens. Any other value, such as `ticket`, posts silently |
-| `summary` | Annotation | No | The case title. Without it, the title is `alertname` |
-| `runbook_url` | Annotation | No | Shown on the case and given to the agent, which reads the runbook through the runner's `forgejo_read` tool. If the link is dead, the agent can open a draft runbook pull request |
+| `severity` | Label | No | `page` rings the phone when the alert opens or reopens. Any other value, such as `ticket`, posts silently |
+| `summary` | Annotation | No | The alert title. Without it, the title is `alertname` |
+| `runbook_url` | Annotation | No | Shown on the alert and given to the agent, which reads the runbook through the runner's `forgejo_read` tool. If the link is dead, the agent can open a draft runbook pull request |
 
 The fingerprint is `alertname`, host, and service together. Repeat alerts with the same
-fingerprint add comments to one case instead of opening new ones.
+fingerprint add comments to one alert instead of opening new ones.
 
 To use a different host label, such as `host`, change the environment's `alert_host_label`
 setting to `host` on `https://ops.example.com/settings/`.
@@ -108,14 +109,14 @@ the core.
        }'
    ```
 
-   The output is `{"opened": [1], "updated": []}`. The number is the new case's ID.
+   The output is `{"opened": [1], "updated": []}`. The number is the new alert's ID.
 
-3. Open `https://ops.example.com/cases/`. The case "Test alert from the install guide" is in
+3. Open `https://ops.example.com/alerts/`. The alert "Test alert from the install guide" is in
    the list.
 4. Clear the variable: `unset OPS_DESK_ALERT_TOKEN`.
 
-The worker starts triage on the new case at once. If the environment has no Anthropic API
-key yet, the case moves to `awaiting-human` and its page shows a failed agent session. That is
+The worker starts triage on the new alert at once. If the environment has no Anthropic API
+key yet, the alert moves to `awaiting-human` and its page shows a failed agent session. That is
 expected until you add [the API key](api-keys.md).
 
 If the output is `{"error": "invalid token"}`, the token is wrong or belongs to a deleted

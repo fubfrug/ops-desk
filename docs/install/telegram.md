@@ -3,9 +3,9 @@
 > **Critical invariant:** never write the bot token in a file that git tracks. It goes only in
 > the core's `.env`. See [ADR 0015](../adr/0015-messaging-seam-and-telegram-topics.md).
 
-With Telegram on, each case gets its own forum topic in its environment's supergroup. Case
-events post to the topic. People reply in the topic to comment on the case from a phone. A
-`page` case rings the phone when it opens or reopens. Every other post is silent.
+With Telegram on, each alert gets its own forum topic in its environment's supergroup. Each
+entry on the alert's timeline posts to the topic. People reply in the topic to comment on the alert from a phone. A
+`page` alert rings the phone when it opens or reopens. Every other post is silent.
 
 Messaging stays off until you set `TELEGRAM_BOT_TOKEN`. One bot serves every environment.
 Each environment posts to its own supergroup, named by its `telegram_chat_id` setting.
@@ -26,7 +26,7 @@ Do these steps once for each environment, such as `acme/production`.
 3. Turn on **Topics**. Telegram makes the group a supergroup.
 4. Add the bot to the group.
 5. Make the bot an admin with the **Manage Topics** right. The bot needs this right to create
-   a topic for each case and to read every message.
+   a topic for each alert and to read every message.
 6. Send any message in the group, such as `hello`, so the bot has an update to read.
 
 ## Find each group's chat ID
@@ -99,7 +99,7 @@ links their own account.
    expires after 15 minutes.
 3. Open a direct chat with the bot in Telegram.
 4. Send `/link CODE`, with the code from step 2. The bot replies `Linked. Your messages in
-   case topics now count as comments by olive.`
+   alert topics now count as comments by olive.`
 
 A message from an account that is not linked adds nothing, and the bot replies with how to
 link. A `viewer` who writes in a topic gets a refusal.
@@ -108,8 +108,8 @@ link. A `viewer` who writes in a topic gets a refusal.
 
 1. Send a [test alert](alertmanager.md#send-a-test-alert) with a new `fingerprint` value.
 2. Open the environment's group in Telegram. A topic named `#2 [production] Test alert from
-   the install guide` appears, with the case number of your test.
-3. Reply in the topic. The reply appears as a comment on the case page.
+   the install guide` appears, with the alert number of your test.
+3. Reply in the topic. The reply appears as a comment on the alert page.
 
 ## Next step
 

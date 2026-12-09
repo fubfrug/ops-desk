@@ -100,7 +100,7 @@ services:
     command: ["python", "manage.py", "procrastinate", "worker"]
     # Each environment's Anthropic API key, one
     # `ANTHROPIC_API_KEY_<ORGANIZATION>__<ENVIRONMENT>=...` line each (ADR 0022). Only the
-    # worker gets them. Without a key, that environment's triage fails and hands the case on.
+    # worker gets them. Without a key, that environment's triage fails and hands the alert on.
     env_file:
       - path: agent-keys.env
         required: false
