@@ -88,6 +88,11 @@ audit log.
 | `storm_window_seconds` | `120` | The window, in seconds, for counting new alerts toward a storm |
 | `autoclose_window_days` | `7` | Days a resolved alert stays resolved before it closes on its own |
 | `transcript_retention_days` | `365` | Days to keep agent transcripts before the purge job empties them |
+| `event_retention_days` | `30` | Coming with [slice 4](https://github.com/fubfrug/ops-desk/issues/29). Days to keep an event that has no comment and is linked to no alert |
+| `incident_autoclose_window_days` | `7` | Coming with [slice 3](https://github.com/fubfrug/ops-desk/issues/28). Days a resolved incident stays resolved before it closes on its own. Never shorter than `autoclose_window_days`: the core refuses a change to either setting that would make it shorter |
+| `incident_auto_resolve` | on | Coming with slice 3. Whether the core resolves an incident once every linked alert has resolved. See [who moves an incident](../adr/0024-events-alerts-and-incidents-replace-cases.md#lifecycle-states) for the full behavior |
+| `agent_can_resolve_incidents` | off | Coming with slice 3. Whether the triage agent may resolve an incident |
+| `incident_allow_early_close` | off | Coming with slice 3. Whether a person may close a resolved incident before its window ends |
 
 ## Pin settings with a file
 

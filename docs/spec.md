@@ -30,9 +30,6 @@ Status: agreed on 2026-11-21. Nothing is built yet. Decisions with real risk hav
 
 | Term | Meaning |
 |---|---|
-| Alert | An event that needs attention, and the internal record of it. It holds agent sessions, outcomes, approvals, and the audit trail. The core always owns it. |
-| Ticket | The view of an alert that people see: title, status, severity, comments. A ticket store adapter keeps it. |
-| Fingerprint | The key that groups repeat events into one alert: alert name, host, and service. |
 | Outcome | The result of triage, picked from a configured list. Each outcome maps to one handler. |
 | Handler | Coded behavior that an outcome or hook triggers, such as `run_action` or `open_pr`. |
 | Action | An allowlisted, parameterized change that the runner can execute, such as an Ansible playbook. |
@@ -45,6 +42,10 @@ Status: agreed on 2026-11-21. Nothing is built yet. Decisions with real risk hav
 | Pin | A setting fixed by a config file. The UI shows a pinned setting as read-only. |
 | Organization | The top tenant: one company, one MSP, or one operator. |
 | Environment | A unit of operated infrastructure inside an organization, such as `production` or one MSP client. |
+
+Alert, fingerprint, the rule kinds, trigger, and the other record terms are defined in the
+[project glossary](../GLOSSARY.md). The core always owns an alert: its agent sessions,
+outcomes, approvals, and audit trail.
 
 ## Scope
 
@@ -106,24 +107,32 @@ See [ADR 0003](adr/0003-adapter-seams.md).
 
 ### Sources
 
-- Every event opens or updates an alert. Severity sets urgency. `page` alerts also notify the
-  operator at once.
+- Every event is stored. An event raises an alert only when one of its environment's alert
+  rules matches it, and an event with the fingerprint of an alert that is not closed joins
+  that alert. See [ADR 0025](adr/0025-rules-in-cel.md#alert-rules).
+- Notification rules decide which changes notify the operator. Their defaults are in
+  [ADR 0025](adr/0025-rules-in-cel.md#notification-rules).
 - An operator can open an alert from the web UI, the CLI, or a Telegram message. A manual alert
   has no fingerprint, so dedup does not apply. It gets the same triage as an alert from monitoring.
-- A plain Telegram message in the General topic creates an alert at once. The bot replies with a
+- In a later slice, a plain message in the general conversation creates an alert at once (see
+  [Inbound](#inbound)). The bot replies with a
   summary, a link, and an Undo button.
 
 ### Alert and ticket split
 
 The core always owns the alert: agent sessions, outcomes, approvals, break-glass records, hook
-runs, and the audit log. The ticket store adapter mirrors only title, status, severity, and
-comments. A third-party ticket system can never hold or enforce approvals.
+runs, and the audit log. The ticket store adapter mirrors incidents only, as a
+[ticket](../GLOSSARY.md): title, status, severity, and the merged timeline. Alerts and
+events are not mirrored (see
+[ADR 0024](./adr/0024-events-alerts-and-incidents-replace-cases.md#messaging-and-the-ticket-store)).
+A third-party ticket system can never hold or enforce approvals.
 
 ### Lifecycle
 
 `open` → `triaging` → `awaiting-human` or `remediating` → `resolved` → `closed`
 
-- A repeat event on an open alert adds a comment with a count and a timestamp.
+- A repeat event joins the alert. How the alert shows its events is in
+  [ADR 0024](adr/0024-events-alerts-and-incidents-replace-cases.md#three-records-replace-the-case).
 - A recovered event adds a "recovered" comment. Recovery never closes an alert, because a
   flapping alert is itself a finding.
 - A resolved alert closes on its own after 7 days. The window is a setting.
@@ -131,10 +140,43 @@ comments. A third-party ticket system can never hold or enforce approvals.
 - If the source fires after the alert closes, a new alert opens, linked to the old one. The agent
   sees the earlier history.
 
+### Incidents
+
+- The triage agent, an incident rule, or a person declares an incident. An incident links any
+  number of alerts, as
+  [ADR 0024](adr/0024-events-alerts-and-incidents-replace-cases.md#one-incident-links-any-number-of-alerts)
+  sets out.
+- An incident goes `open` → `resolved` → `closed`. Settings decide whether it resolves on its
+  own when its alerts resolve, whether the agent may resolve it, and whether a person may close
+  it before its window ends.
+- See [ADR 0024](adr/0024-events-alerts-and-incidents-replace-cases.md#lifecycle-states) and
+  [ADR 0025](adr/0025-rules-in-cel.md#incident-rules).
+
+### Ids
+
+| Record | Format | Example |
+|---|---|---|
+| Incident | `INC-` and 7 digits | `INC-0000031` |
+| Alert | `ALR-` and 10 digits | `ALR-0000000142` |
+| Event | `EVT-` and 8 characters of Crockford base 32 | `EVT-00XSNJG0` |
+
+- Ids are padded with zeros to a fixed width, so they sort correctly as text. The database
+  keeps the plain number.
+- Crockford base 32 leaves out `I`, `L`, `O`, and `U`. Its digits sort before its letters, so
+  padded event codes sort correctly too.
+- Each kind has one sequence across all environments.
+- Search accepts an id with or without the zeros, so `INC-31` finds `INC-0000031`.
+- Telegram topics opened by release `0.1.0` keep their `#142` titles. From slice 3, a search
+  for `#142` finds `ALR-0000000142`. New posts and titles use the formats above.
+- Why ids look like this is in
+  [ADR 0024](adr/0024-events-alerts-and-incidents-replace-cases.md#how-ids-appear).
+
 ### Retention
 
-Alerts, tickets, and the audit log are kept forever. Agent transcripts are kept for 1 year by
-default.
+Alerts, incidents, tickets, and the audit log are kept forever. Events follow the
+[event retention rule](adr/0024-events-alerts-and-incidents-replace-cases.md#event-retention).
+Agent transcripts are kept for `transcript_retention_days`. The defaults are in the
+[configuration reference](install/configuration.md#settings-in-the-web-ui).
 
 ## Triage
 
@@ -163,9 +205,13 @@ name, a description that goes into the agent's prompt, and one handler from a fi
 ### Guards
 
 - At most 2 agent sessions run at once.
-- Each alert has a token and time budget. Going over it forces the Escalate outcome.
-- When more than 5 alerts open within 2 minutes, the core treats them as a storm. One triage
-  covers the group.
+- Each alert has a token and time budget. Going over it forces the Escalate outcome. The triage
+  of a directly declared incident uses the same budget.
+- When more than `storm_alert_threshold` alerts are raised within `storm_window_seconds`, the
+  core treats them as a storm. Alerts raised by any path count, and events do not. One triage
+  covers the group, and it can declare one incident for it. Each environment sets its own
+  threshold and window. The defaults are in the
+  [configuration reference](install/configuration.md#settings-in-the-web-ui).
 - Sonnet is the default model. Opus runs the Investigate deeper outcome and break-glass goals.
 - A monthly spend cap stops new agent sessions. Alerts then wait for a person, and the
   operator gets a notification.
@@ -201,7 +247,8 @@ See [ADR 0001](adr/0001-auto-run-allowlisted-actions-on-timeout.md).
 
 ### Break-glass
 
-1. The operator sends `/breakglass <alert>` in the alert topic and enters a TOTP code.
+1. The operator sends `/breakglass <alert>` as a reply to the alert's post, or in its
+   incident's conversation, and enters a TOTP code.
 2. The operator either approves a plan or grants a goal.
    - A plan shows a short summary and numbered steps, each tagged `read`, `change`, or
      `destructive`. A **View full plan** button opens every exact command on a phone-friendly
@@ -220,31 +267,68 @@ See [ADR 0002](adr/0002-break-glass-from-telegram.md).
 
 ## Messaging
 
-- v1 supports Telegram only. The messaging seam must accept Slack, Teams, or another app
-  later with no change to approvals, TOTP, or audit.
-- The bot posts in a private supergroup with forum topics, one topic per alert.
-- Operator messages in a topic become alert comments. The agent replies in the same topic.
-- The General topic takes new alerts and ad-hoc questions. A question that uses only
-  read-only tools creates no alert. Any action creates an alert first.
-- A pinned Digest topic gets a daily summary of what the agent handled alone.
-- The operator is notified only on escalation or `page` severity, plus the digest. The rules
-  are settings.
+- v1 supports Telegram only. Telegram and Slack are examples of adapters. The messaging seam
+  must accept Slack, Teams, or another app later with no change to approvals, TOTP, or audit.
+- The core posts to conversations, as the [project glossary](../GLOSSARY.md) defines them.
 - Email through the deployment's SMTP provider is the fallback when the bot cannot reach
   Telegram.
 
+### The seam
+
+| Call | Does |
+|---|---|
+| `open_conversation(title, environment)` | Opens a conversation and returns its id |
+| `post(conversation, text, notify, reply_to=None)` | Posts and returns the message id. An adapter that cannot reply ignores `reply_to`. |
+| `receive()` | Returns incoming messages: conversation, sender, text, and the id of the message they reply to |
+
+Editing posts, renaming conversations, buttons, and formatting wait for platform-specific
+work.
+
+### Outbound
+
+- Each environment has one shared alerts conversation. Each incident has its own conversation,
+  titled such as `INC-0000031 [prod] <title>`, with its merged timeline.
+- An alert posts once when it is raised, such as `ALR-0000000142 [prod] PostgresDown on db-3`.
+  Its later state changes, triage results, and comments post as replies to that first post.
+- What a repeat firing posts is up to the notification rules. See
+  [ADR 0025](adr/0025-rules-in-cel.md#notification-rules).
+- When an alert joins an incident, one reply in the alerts conversation says so, such as
+  "linked to INC-0000031". After that, the alerts conversation gets nothing more about that
+  alert. The incident's conversation carries the merged timeline, which includes the alert's
+  entries.
+- One job lock per conversation keeps each conversation's posts in order.
+- [Notification rules](adr/0025-rules-in-cel.md#notification-rules) decide what is posted and
+  which posts ring a phone.
+- A digest conversation gets a daily summary of what the agent handled alone.
+
+### Inbound
+
+- A message in an incident's conversation is a comment on that incident. The agent replies in
+  the same place.
+- In the alerts conversation, a reply to an alert's post, or to a posted event, is a comment on
+  that record.
+- A message in the alerts conversation that replies to no such post is not stored. The bot
+  answers that the person must reply to an alert's post.
+- Role checks match the web UI. A record the person may not read gets no reply.
+- A general conversation for new alerts and ad-hoc questions is outside this design and
+  comes in a later slice. Until then, a message outside the conversations above is not stored. In
+  that slice, a question that uses only read-only tools creates no alert, and any action
+  creates an alert first.
+
 ## Hooks
 
-A hook is an event, an optional filter, and one action.
+A hook is a trigger, an optional filter, and one action. "Event" here would clash with the
+event record, so a hook has a **trigger**.
 
-- **Events:** `alert.created`, `alert.triaged`, `outcome.set`, `alert.resolved`, `alert.reopened`,
-  `alert.closed`, `approval.timed_out`, `breakglass.closed`.
-- **Filters:** severity, service, outcome, labels, and flags such as "reopened" or
-  "break-glass used."
-- **Actions:** `agent_session` (a named skill and a prompt template), `webhook`, `notify`.
-  Hooks never run playbooks.
+- **Triggers:** a kind of record and a change to it, from the lists in
+  [ADR 0025](adr/0025-rules-in-cel.md#notification-rules).
+- **Filters:** a CEL expression over the record, such as `alert.severity == "page"`. See
+  [ADR 0025](adr/0025-rules-in-cel.md).
+- **Actions:** `agent_session` (a named skill and a prompt template) and `webhook`. Hooks never
+  run playbooks, and never post or notify: notification rules do that.
 
-Hooks run after the event, never block a transition, retry with backoff, and log failures on
-the alert. Work started by a hook carries a depth counter, and hooks do not fire past depth 1.
+Hooks run after the trigger, never block a transition, retry with backoff, and log failures on
+the record. Work started by a hook carries a depth counter, and hooks do not fire past depth 1.
 Hook sessions count toward the concurrency limit and the spend cap.
 
 The shipped retro hook runs on resolved alerts that were a `page`, were reopened, used
@@ -321,7 +405,8 @@ See [ADR 0004](adr/0004-runner-trust-model.md).
 Build these test-first, because a bug in them causes real harm:
 
 - dedup, reopen, and autoclose;
-- the alert state machine;
+- the alert and incident state machines;
+- rule evaluation and retroactive apply;
 - approval checks: exact-match plans, goal scope, timeout auto-run, and no approve scope on
   agent tokens;
 - the hard-stop matcher;
