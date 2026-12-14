@@ -186,7 +186,10 @@ Notification rules decide what the core posts through the
   keeps the rule syntax if the wheels are missing.
 - The upgrade to the slice that adds alert rules changes behavior one way, as
   [the upgrade rule for alert rules](#alert-rules) says, so the upgrade guide must lead with it.
-- Each event now stores every field it arrives with. `event_retention_days` bounds the space.
+- Each event now stores every field it arrives with. `event_retention_days` bounds the space
+  for events that raised no alert and have no comment. Events linked to an alert are kept as
+  long as the alert, which is forever (see
+  [Event retention](./0024-events-alerts-and-incidents-replace-cases.md#event-retention)).
 - The audit log gains a `rule` actor type. The check constraint on `actor_type` from
   [ADR 0008](./0008-scoping-layer-and-audit-log-shape.md) needs a migration.
 - Messaging platforms throttle bots. Telegram allows about 20 messages a minute in one group,

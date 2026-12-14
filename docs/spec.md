@@ -30,7 +30,6 @@ Status: agreed on 2026-11-21. Nothing is built yet. Decisions with real risk hav
 
 | Term | Meaning |
 |---|---|
-| Ticket | The view of an alert that people see: title, status, severity, comments. A ticket store adapter keeps it. |
 | Outcome | The result of triage, picked from a configured list. Each outcome maps to one handler. |
 | Handler | Coded behavior that an outcome or hook triggers, such as `run_action` or `open_pr`. |
 | Action | An allowlisted, parameterized change that the runner can execute, such as an Ansible playbook. |
@@ -122,8 +121,11 @@ See [ADR 0003](adr/0003-adapter-seams.md).
 ### Alert and ticket split
 
 The core always owns the alert: agent sessions, outcomes, approvals, break-glass records, hook
-runs, and the audit log. The ticket store adapter mirrors only title, status, severity, and
-comments. A third-party ticket system can never hold or enforce approvals.
+runs, and the audit log. The ticket store adapter mirrors incidents only, as a
+[ticket](../GLOSSARY.md): title, status, severity, and the merged timeline. Alerts and
+events are not mirrored (see
+[ADR 0024](./adr/0024-events-alerts-and-incidents-replace-cases.md#messaging-and-the-ticket-store)).
+A third-party ticket system can never hold or enforce approvals.
 
 ### Lifecycle
 

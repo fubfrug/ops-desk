@@ -181,7 +181,8 @@ again.
 
 An event that raised or joined an alert lives as long as that alert, so the alert keeps its
 firing history. An event with a comment is kept too, so no comment is lost. Any other event
-is deleted after `event_retention_days`, a setting with a default of 30.
+is deleted after `event_retention_days` (see the
+[configuration reference](../install/configuration.md)).
 
 ### How ids appear
 
