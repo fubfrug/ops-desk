@@ -1,8 +1,7 @@
 # ADR 0024: Events, alerts, and incidents replace cases
 
 Status: accepted, 2026-12-09. Amended 2026-12-14 with the decisions of the
-[rename plan](https://github.com/fubfrug/ops-desk/issues/23), see
-[Amendments](#amendments-2026-12-14). Supersedes the comment rule of
+[rename plan](https://github.com/fubfrug/ops-desk/issues/23). Supersedes the comment rule of
 [ADR 0012](./0012-case-lifecycle-dedup-and-ticket-store.md#ticket-store-shape) and the
 one-topic-one-record inbound rule of
 [ADR 0015](./0015-messaging-seam-and-telegram-topics.md#inbound-a-separate-long-poll-process).
@@ -32,14 +31,15 @@ concept that ITIL defines, it uses the ITIL word with the ITIL meaning.
   [ADR 0012](./0012-case-lifecycle-dedup-and-ticket-store.md#dedup-and-idempotency) still
   decide what is new. A resend of a still-firing alert, or a second copy of one delivery, is
   not a new event and stores nothing.
-- Each firing is its own event (amended 2026-12-14). The event console and the alert page group
-  events by fingerprint, and show how many times the event fired and when. A repeat firing
+- Each firing is its own event (added 2026-12-14). The event console and the alert page show
+  events grouped by fingerprint, with how many times the event fired and when. A repeat firing
   adds no comment to the alert.
 - The triage agent starts work at the alert stage. Its triage decides whether an incident
   exists. An incident that a person declares directly is triaged too.
 - The triage agent has the authority to declare an incident. A configured
   [incident rule](./0025-rules-in-cel.md#incident-rules) declares one instead when its
-  conditions are defined and met. A person can also declare one.
+  conditions are defined and met. A person can also declare one. (Amended 2026-12-14; the
+  first version said the agent is the authority, which left no room for rules and people.)
 - Not every alert becomes an incident. A disk at 94% that the agent clears with a runbook stays
   an alert.
 
@@ -103,51 +103,20 @@ store mirrors incidents only, so it cannot hold comments on events and alerts.
 
 ### Messaging and the ticket store
 
-Alerts are far more frequent than incidents, so a conversation per alert is noisy. A
-**conversation** is a place in a messaging app where the core posts, such as a Telegram forum
-topic or a Slack channel. Telegram and Slack are examples of adapters: this section names no
-platform feature beyond the seam below (amended 2026-12-14; the first version said Telegram
-topics).
+Alerts are far more frequent than incidents, so a conversation per alert is noisy. Telegram and
+Slack are examples of messaging adapters, and this ADR depends on no feature of either
+(amended 2026-12-14; the first version said Telegram topics).
 
 | Record | Messaging | Ticket store |
 |---|---|---|
-| Event | None, unless a [notification rule](./0025-rules-in-cel.md#notification-rules) posts it to the alerts conversation | Not mirrored |
+| Event | None, unless a [notification rule](./0025-rules-in-cel.md#notification-rules) posts it | Not mirrored |
 | Alert | One shared alerts conversation per environment | Not mirrored |
-| Incident | One conversation per incident, titled such as `INC-0000031 [prod] <title>` | Mirrored with its merged timeline, as a PSA incident record would be |
+| Incident | One conversation per incident | Mirrored with its merged timeline, as a PSA incident record would be |
 
-The messaging seam has three calls:
-
-| Call | Does |
-|---|---|
-| `open_conversation(title, environment)` | Opens a place to post and returns its id |
-| `post(conversation, text, notify, reply_to=None)` | Posts and returns the message id. An adapter that cannot reply ignores `reply_to`. |
-| `receive()` | Returns incoming messages: conversation, sender, text, and the id of the message they reply to |
-
-Editing posts, renaming conversations, buttons, and formatting wait for platform-specific
-work.
-
-Outbound:
-
-- An alert posts once when it is raised, such as `ALR-0000000142 [prod] PostgresDown on db-3`.
-  Its later state changes, triage results, and comments post as replies to that first post.
-  Repeat firings post nothing.
-- When an alert joins an incident, one reply says so, and the alert's later entries go to the
-  incident's conversation.
-- An incident's conversation carries its merged timeline.
-- One job lock per conversation keeps each conversation's posts in order.
-- Notification rules decide which posts ring a phone, and whether a change posts at all.
-
-Inbound, which replaces the rule in
+The [spec's messaging section](../spec.md#messaging) holds the messaging seam and its outbound
+and inbound rules. Those rules replace the rule in
 [ADR 0015](./0015-messaging-seam-and-telegram-topics.md#inbound-a-separate-long-poll-process)
-that one topic maps to one record:
-
-- A message in an incident's conversation is a comment on that incident.
-- In the alerts conversation, a reply to an alert's post, or to a posted event, is a comment on
-  that record.
-- A message in the alerts conversation that replies to no such post is not stored. The bot
-  answers that the person must reply to an alert's post.
-- Role checks match the web UI. A record the person may not read gets no reply, as
-  ADR 0015 sets.
+that one topic maps to one record.
 
 ### Lifecycle states
 
@@ -184,20 +153,22 @@ on its own):
 | `closed` to anything | Nobody. A new problem is a new incident, linked to the old one as earlier. |
 
 The window, the close on the spot, and the autoclose job work as
-[ADR 0013](./0013-clock-reopen-and-autoclose.md) sets them for alerts. Each setting belongs to an
-environment:
+[ADR 0013](./0013-clock-reopen-and-autoclose.md) sets them for alerts. The names and defaults of
+the four incident settings are in the
+[configuration reference](../install/configuration.md#settings-in-the-web-ui). Their defaults
+follow two reasons:
 
-| Setting | Default | Effect |
-|---|---|---|
-| `incident_autoclose_window_days` | `7` | How long a resolved incident stays resolved before it closes. The settings store refuses any change that makes it shorter than `autoclose_window_days`. |
-| `incident_auto_resolve` | on | On: when every linked alert has resolved, the core resolves the incident, and the timeline says why. Off: the desk marks the incident "all alerts resolved" and waits. The core never resolves an incident with no alerts. |
-| `agent_can_resolve_incidents` | off | Whether the agent may resolve an incident. Resolving claims that service is back, so by default a person does it. The agent can always reopen and declare. |
-| `incident_allow_early_close` | off | Whether a person may close a resolved incident before its window ends. The agent never closes early. |
+- Resolving claims that service is back, so by default a person resolves, and the agent may only
+  if an organization turns that on. The agent can always reopen and declare.
+- A resolved incident stays resolved for its whole window, so it can be reopened. An
+  organization may let a person close it early. An incident's window is never shorter than an
+  alert's, so an alert does not outlive its incident's window.
 
 ### An alert that comes back
 
-Closing an incident also closes its linked alerts that are resolved. A linked alert that is
-still firing when its incident closes stays open, loses the link, and is triaged again.
+Added 2026-12-14. Closing an incident also closes its linked alerts that are resolved. A linked
+alert that is still firing when its incident closes stays open, loses the link, and is triaged
+again.
 
 | The alert comes back | Its incident is | What happens |
 |---|---|---|
@@ -209,40 +180,23 @@ still firing when its incident closes stays open, loses the link, and is triaged
 ### Event retention
 
 An event that raised or joined an alert lives as long as that alert, so the alert keeps its
-firing history. An event with a comment is kept too, so no comment is lost. Any other event is deleted after `event_retention_days`, a
-setting with a default of 30.
+firing history. An event with a comment is kept too, so no comment is lost. Any other event
+is deleted after `event_retention_days`, a setting with a default of 30.
 
 ### How ids appear
 
-Each kind of record has a prefix and a fixed width, padded with zeros so ids sort correctly as
-text. The database keeps the plain number (added 2026-12-14).
-
-| Record | Format | Example | Room |
-|---|---|---|---|
-| Incident | `INC-` and 7 digits | `INC-0000031` | 9,999,999 |
-| Alert | `ALR-` and 10 digits | `ALR-0000000142` | 9,999,999,999 |
-| Event | `EVT-` and 8 characters of Crockford base 32 | `EVT-00XSNJG0` | about 1.1 trillion |
-
-- Events reach billions, so their id is the number written in Crockford base 32, which leaves
-  out `I`, `L`, `O`, and `U`. Its digits sort before its letters, so padded codes sort
-  correctly too.
-- Each kind has one sequence across all environments.
-- Search accepts an id with or without the zeros, so `INC-31` finds `INC-0000031`. Telegram
-  topics from release `0.1.0` keep their `#142` titles, and a search for `#142` finds
-  `ALR-0000000142`.
+Added 2026-12-14. Each kind of record shows its id with its own prefix, such as `INC-` for an
+incident, so a person reading an id in a chat or a log knows the kind. Ids are padded with zeros
+to a fixed width, so they sort correctly as text in exports and file names. Events reach
+billions, so an event's id is written in base 32 to stay short. The
+[spec](../spec.md#ids) holds the formats and how search reads them. Ids from release `0.1.0`
+are covered in the [upgrade guide](../install/upgrading.md#upgrade-from-010-cases-become-alerts).
 
 ## Settled in the rename plan
 
-This ADR first left these details to the [rename plan](https://github.com/fubfrug/ops-desk/issues/23).
-They are now settled:
-
-| Detail | Where |
-|---|---|
-| What makes an event need attention, and how an incident rule is written | [ADR 0025](./0025-rules-in-cel.md) |
-| Incident reopen and autoclose, and an alert that reopens under an incident | [Lifecycle states](#lifecycle-states) and [An alert that comes back](#an-alert-that-comes-back) |
-| Messaging mechanics | [Messaging and the ticket store](#messaging-and-the-ticket-store) and [notification rules](./0025-rules-in-cel.md#notification-rules) |
-| Units the spec counts in cases, and hook names | The [spec](../spec.md): [Guards](../spec.md#guards), [Retention](../spec.md#retention), and [Hooks](../spec.md#hooks) |
-| How ids appear | [How ids appear](#how-ids-appear) |
+The details that the first version left to the rename plan were settled in
+[issue #23](https://github.com/fubfrug/ops-desk/issues/23), and are recorded here, in [ADR 0025](./0025-rules-in-cel.md), and in the
+[spec](../spec.md).
 
 ## Consequences
 
@@ -261,17 +215,3 @@ They are now settled:
   it must, and most alerts are not service interruptions.
 - **Adopt the full ITIL record model now, priority included.** Rejected: ops-desk is not an
   ITIL ticketing system, and nobody has asked for priority.
-
-## Amendments 2026-12-14
-
-The [rename plan](https://github.com/fubfrug/ops-desk/issues/23) changed these parts of the
-first version:
-
-- "The triage agent is the authority" became "has the authority", because a rule or a person can
-  also declare an incident.
-- Each firing is its own event, and events show grouped by fingerprint.
-- An alert links to one incident at a time that is not closed, instead of one incident ever.
-- An incident can resolve on its own when its alerts resolve, if `incident_auto_resolve` is on.
-  The first version said it never does. Three more settings control who resolves and closes it.
-- The Telegram section became platform-neutral messaging, with a three-call seam.
-- The sections on an alert that comes back, and on how ids appear, are new.

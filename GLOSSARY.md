@@ -69,9 +69,13 @@ _Avoid_: integration, webhook
 
 **Event**:
 A change of state that monitoring or a person detects in the operated environment, such as
-an alert from an alert source starting to fire or resolving. Each firing is its own event.
-People see events grouped by fingerprint, with how many times they fired and when.
+an alert from an alert source starting to fire or resolving.
 _Avoid_: signal, notification, occurrence
+
+**Fingerprint**:
+The key that groups repeat events: the alert name, host, and service. An event with the
+fingerprint of an alert that is not closed belongs to that alert.
+_Avoid_: dedup key, hash
 
 **Alert**:
 An event that an alert rule says needs attention, and the record that gathers the events that
@@ -94,7 +98,7 @@ _Avoid_: history, activity feed, log
 
 ### Rules and messaging
 
-Rules are CEL expressions that an environment configures
+Rules are conditions that each environment writes for itself
 ([ADR 0025](docs/adr/0025-rules-in-cel.md)).
 
 **Alert rule**:
@@ -113,7 +117,7 @@ the post rings a phone.
 _Avoid_: alerting policy, routing rule
 
 **Trigger**:
-The kind of record and the change that start a hook, such as an alert that resolved.
+What starts a hook: something that happens to a record, such as an alert that resolved.
 _Avoid_: event (for hooks), hook event
 
 **Conversation**:

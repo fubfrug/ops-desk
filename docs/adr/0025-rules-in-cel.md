@@ -12,18 +12,11 @@ an alert is an event that needs attention. It did not say who decides that. An e
 harmless as a person logging in to a host. If every event raised an alert, the agent would
 triage every login, and people would learn to ignore alerts. That is alert fatigue.
 
-An organization decides what matters at three points:
-
-| Point | Question | Rule list |
-|---|---|---|
-| Event to alert | Does this event need attention? | Alert rules |
-| Alert to incident | Is this alert an incident, without waiting for the agent? | Incident rules |
-| Any change to a record | Who is told about it, and does a phone ring? | Notification rules |
-
-Each point needs rules that can test any field an event arrives with, such as its message or
-host, with regexes and with "and", "or", and "not". The core evaluates alert rules on every
-event, and again over hours of stored events when a rule changes, so a rule must not be able to
-stall intake.
+An organization decides what matters at three points: whether an event needs attention, whether
+an alert is an incident without waiting for the agent, and who is told about a change. Each
+point needs rules that can test any field an event arrives with, such as its message or host,
+with regexes and with "and", "or", and "not". Alert rules run on every event, and again over
+hours of stored events when a rule changes, so a rule must not be able to stall intake.
 
 ## Decision
 
@@ -52,10 +45,15 @@ effects, and was built to evaluate expressions that users write.
   record shows the name of the rule that acted on it, so people can see why it was raised,
   declared, or posted.
 
-### Alert rules
+### What each rule kind reads and when it runs
 
-An event raises an alert only when one of its environment's alert rules matches it. Every other
-event is stored and goes no further.
+| Kind | Reads | Evaluated when | Outcome | On save |
+|---|---|---|---|---|
+| Alert rule | The event's fields | An event arrives | A match raises an alert. Otherwise the event is stored and goes no further. | Can apply to the last N hours of events |
+| Incident rule | The alert's fields | An alert is raised, fires again, or changes state | A match declares an incident, or joins one | Can apply to alerts that are open now |
+| Notification rule | `kind`, `change`, and the record's fields | Any change to an event, alert, or incident | The first match's action: `notify`, `post`, or `skip` | Applies to new changes only |
+
+### Alert rules
 
 - A rule is not tied to an alert source. The source is a field like any other.
 - A rule reads every field the event arrived with, so each event stores them all:
@@ -78,8 +76,8 @@ event is stored and goes no further.
 
 - Alert rules decide only whether a new alert is raised. An event with the fingerprint of an
   alert that is not closed belongs to that alert, as dedup does today.
-- **Rule changes** apply to new events. Saving a change can also apply it to the last N hours of
-  stored events:
+- **Applying a change to past events:** saving a change can apply it to the last N hours of
+  stored events.
   - It raises one alert per fingerprint that now matches, not one per event.
   - It never withdraws an alert already raised, because someone may be working it.
   - N cannot reach past `event_retention_days`.
@@ -88,12 +86,13 @@ event is stored and goes no further.
 - **Upgrade:** an upgraded environment starts with no alert rules, so it raises no alerts
   until someone writes them. The upgrade guide says to write rules first, in the pin file if
   needed. Until an environment has a rule, the core logs a warning at startup and shows it on
-  the desk. Retroactive apply then raises alerts for the events that arrived in between.
+  the desk. Applying the new rules to past events then raises alerts for the events that
+  arrived in between.
 
 ### Incident rules
 
-An incident rule declares an incident without waiting for the triage agent. For alerts that
-match no rule, the triage agent has the authority to declare an incident.
+For alerts that match no incident rule, the triage agent has the authority to declare an
+incident.
 
 - A rule reads the alert:
 
@@ -109,7 +108,6 @@ match no rule, the triage agent has the authority to declare an incident.
     || (alert.severity == "critical" && alert.firing_count >= 5)
   ```
 
-- **When rules run:** when an alert is raised, when it fires again, and when its state changes.
 - **On a match:** the core declares an incident at once. The rule is the actor in the audit
   log, as `rule:<rule name>`. Triage still runs on the alert. The agent cannot undo a rule's
   incident, but a person can resolve it.
@@ -118,23 +116,27 @@ match no rule, the triage agent has the authority to declare an incident.
   failures in two regions stay apart. A rule can set a wider **group key**, a CEL expression
   such as `alert.labels.cluster`.
 - A match joins the rule's `open` or `resolved` incident for that key. A `resolved` one reopens.
-  With neither, the match declares a new incident.
-- An alert links to at most one incident that is not closed, as
-  [ADR 0024](./0024-events-alerts-and-incidents-replace-cases.md#one-incident-links-any-number-of-alerts)
-  says.
+  With neither, the match declares a new incident. An alert already linked follows
+  [ADR 0024's one-incident rule](./0024-events-alerts-and-incidents-replace-cases.md#one-incident-links-any-number-of-alerts).
 - Conditions on elapsed time alone, such as "open for 30 minutes", wait until someone asks for
   them, because they need a timer that re-checks open alerts. Counts such as
   `alert.firing_count` work now.
-- Saving a rule can apply it to alerts that are open now, never to past alerts.
 
 ### Notification rules
 
 Notification rules decide what the core posts through the
-[messaging seam](./0024-events-alerts-and-incidents-replace-cases.md#messaging-and-the-ticket-store),
-and which posts ring a phone. Each environment has an ordered list.
+[messaging seam](../spec.md#messaging), and which posts ring a phone.
 
-- A rule reads `kind` (`event`, `alert`, or `incident`), `change` (what just happened), and the
-  record's fields under `event`, `alert`, or `incident`.
+- `kind` names the record, and `change` says what happened to it. Hooks use the same values,
+  plus two kinds of their own:
+
+  | `kind` | `change` values |
+  |---|---|
+  | `event` | `raised`, `comment` |
+  | `alert` | `raised`, `fired`, `state`, `reopened`, `triage`, `comment` |
+  | `incident` | `declared`, `state`, `reopened`, `triage`, `comment` |
+  | `approval` (hooks only) | `timed_out` |
+  | `breakglass` (hooks only) | `closed` |
 
   | `change` | Means |
   |---|---|
@@ -145,6 +147,8 @@ and which posts ring a phone. Each environment has an ordered list.
   | `reopened` | The record moved back to `open` |
   | `triage` | A triage result was recorded |
   | `comment` | Someone commented |
+  | `timed_out` | An approval passed its timeout |
+  | `closed` | A break-glass session closed |
 
 - Each rule has one action:
 
@@ -156,7 +160,9 @@ and which posts ring a phone. Each environment has an ordered list.
 
 - The first rule that matches wins, from the top, as in a firewall. An exception sits above
   the general rule it limits.
-- With no match, changes to alerts and incidents post silently, and events are not posted.
+- With no match, changes to alerts and incidents post silently, except `fired`, and events are
+  not posted. So by default a repeat firing posts nothing, but an organization's rule can match
+  `fired` to post or notify.
 - A posted event goes to its environment's alerts conversation.
 - New environments start with two rules, and upgraded environments get the same two, which keep
   today's behavior. Both can be edited or deleted:
@@ -177,16 +183,13 @@ and which posts ring a phone. Each environment has an ordered list.
 
 - The core gains a dependency with native code, `cel-expr-python`. The pure-Python fallback
   keeps the rule syntax if the wheels are missing.
-- After the slice that adds alert rules, an install raises alerts only when a rule matches.
-  That upgrade is a one-way change in behavior, and the upgrade guide must lead with it.
+- The upgrade to the slice that adds alert rules changes behavior one way, as the
+  [Upgrade](#alert-rules) rule above says, so the upgrade guide must lead with it.
 - Each event now stores every field it arrives with. `event_retention_days` bounds the space.
 - The audit log gains a `rule` actor type. The check constraint on `actor_type` from
   [ADR 0008](./0008-scoping-layer-and-audit-log-shape.md) needs a migration.
-- Hooks in the [spec](../spec.md#hooks) use the same `kind`, `change`, and CEL filters, so there
-  is one rule language in the product.
-- Messaging platforms throttle bots. Telegram allows about 20 messages a minute in one group.
-  A notification rule that posts every event can exceed that, and its posts then arrive late.
-  The preview shows the volume before the rule is saved.
+- Messaging platforms throttle bots. Telegram allows about 20 messages a minute in one group,
+  so a notification rule that posts every event can make posts arrive late.
 - People who write rules need to know CEL. The settings page and the install guides carry
   examples.
 
