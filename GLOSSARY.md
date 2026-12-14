@@ -73,8 +73,7 @@ an alert from an alert source starting to fire or resolving.
 _Avoid_: signal, notification, occurrence
 
 **Fingerprint**:
-The key that groups repeat events: the alert name, host, and service. An event with the
-fingerprint of an alert that is not closed belongs to that alert.
+The identity of a problem, shared by every event that reports the same problem.
 _Avoid_: dedup key, hash
 
 **Alert**:
@@ -102,8 +101,8 @@ Rules are conditions that each environment writes for itself
 ([ADR 0025](docs/adr/0025-rules-in-cel.md)).
 
 **Alert rule**:
-A rule that decides whether an event raises an alert. An event that matches no alert rule is
-stored and goes no further.
+A rule that decides whether an event raises an alert. An event that matches no alert rule
+stays an event.
 _Avoid_: filter, matcher, alerting rule (Prometheus's term)
 
 **Incident rule**:
@@ -113,7 +112,7 @@ _Avoid_: escalation rule, auto-incident
 
 **Notification rule**:
 A rule that decides whether a change to an event, alert, or incident is posted, and whether
-the post rings a phone.
+the post notifies.
 _Avoid_: alerting policy, routing rule
 
 **Trigger**:

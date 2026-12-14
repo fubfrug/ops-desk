@@ -23,7 +23,7 @@ concept that ITIL defines, it uses the ITIL word with the ITIL meaning.
 | Term | Meaning | ITIL 4 |
 |---|---|---|
 | **Event** | A change of state that monitoring or a person detects in the operated environment, such as an Alertmanager alert starting to fire or resolving. | Event: a change of state that matters to a service or configuration item. |
-| **Alert** | An event that needs attention, as an [alert rule](./0025-rules-in-cel.md#alert-rules) decides. Repeat events with the same fingerprint join the alert while it is not closed. | Alert: a notification that a threshold was reached, something changed, or a failure occurred. ops-desk keeps it as a record. |
+| **Alert** | An event that needs attention, as an [alert rule](./0025-rules-in-cel.md#alert-rules) decides, and the record that its repeat events join, as the [spec](../spec.md#sources) sets out. | Alert: a notification that a threshold was reached, something changed, or a failure occurred. ops-desk keeps it as a record. |
 | **Incident** | An unplanned interruption to a service, or a drop in its quality. | Incident: the same definition. |
 
 - ops-desk stores every event. An event is a state change, not a delivery: the delivery
@@ -147,9 +147,9 @@ on its own):
 
 | Move | Who or what |
 |---|---|
-| `open` to `resolved` | A person. The agent, if `agent_can_resolve_incidents` is on. The core, if `incident_auto_resolve` is on and every linked alert has resolved. |
+| `open` to `resolved` | A person. The agent, if `agent_can_resolve_incidents` is on. The core, if `incident_auto_resolve` is on and every linked alert has resolved; the timeline then says why. The core never resolves an incident with no alerts. With `incident_auto_resolve` off, the desk marks the incident "all alerts resolved" and waits for a person, or for the agent if it is allowed. |
 | `resolved` to `open` | A person or the agent, inside the window. A reopened alert, as below. The incident is triaged again, with its history. |
-| `resolved` to `closed` | The autoclose job when the window ends. A person before then, if `incident_allow_early_close` is on. |
+| `resolved` to `closed` | The autoclose job, as `system_timer:autoclose`, when the window ends. A person before then, if `incident_allow_early_close` is on. |
 | `closed` to anything | Nobody. A new problem is a new incident, linked to the old one as earlier. |
 
 The window, the close on the spot, and the autoclose job work as
@@ -161,8 +161,8 @@ follow two reasons:
 - Resolving claims that service is back, so by default a person resolves, and the agent may only
   if an organization turns that on. The agent can always reopen and declare.
 - A resolved incident stays resolved for its whole window, so it can be reopened. An
-  organization may let a person close it early. An incident's window is never shorter than an
-  alert's, so an alert does not outlive its incident's window.
+  organization may let a person close it early. The incident window has a lower bound, set out
+  in the configuration reference, so an alert does not outlive its incident's window.
 
 ### An alert that comes back
 
@@ -189,14 +189,14 @@ Added 2026-12-14. Each kind of record shows its id with its own prefix, such as 
 incident, so a person reading an id in a chat or a log knows the kind. Ids are padded with zeros
 to a fixed width, so they sort correctly as text in exports and file names. Events reach
 billions, so an event's id is written in base 32 to stay short. The
-[spec](../spec.md#ids) holds the formats and how search reads them. Ids from release `0.1.0`
-are covered in the [upgrade guide](../install/upgrading.md#upgrade-from-010-cases-become-alerts).
+[spec](../spec.md#ids) holds the formats, how search reads them, and what happens to ids from
+release `0.1.0`.
 
 ## Settled in the rename plan
 
 The details that the first version left to the rename plan were settled in
-[issue #23](https://github.com/fubfrug/ops-desk/issues/23), and are recorded here, in [ADR 0025](./0025-rules-in-cel.md), and in the
-[spec](../spec.md).
+[issue #23](https://github.com/fubfrug/ops-desk/issues/23), and are recorded here, in
+[ADR 0025](./0025-rules-in-cel.md), and in the [spec](../spec.md).
 
 ## Consequences
 

@@ -74,8 +74,8 @@ effects, and was built to evaluate expressions that users write.
         && !event.labels.user.matches("^svc-"))
   ```
 
-- Alert rules decide only whether a new alert is raised. An event with the fingerprint of an
-  alert that is not closed belongs to that alert, as dedup does today.
+- Alert rules decide only whether a new alert is raised. Which alert a repeat event joins is
+  set in the [spec's Sources section](../spec.md#sources).
 - **Applying a change to past events:** saving a change can apply it to the last N hours of
   stored events.
   - It raises one alert per fingerprint that now matches, not one per event.
@@ -102,6 +102,7 @@ incident.
   | `alert.labels.<name>` | A label of its first event |
   | `alert.rule` | The name of the alert rule that raised it |
   | `alert.firing_count` | How many times it has fired |
+  | `alert.in_incident` | True when the alert links to an incident that is not closed |
 
   ```cel
   alert.labels.alertname == "PostgresDown"
@@ -183,8 +184,8 @@ Notification rules decide what the core posts through the
 
 - The core gains a dependency with native code, `cel-expr-python`. The pure-Python fallback
   keeps the rule syntax if the wheels are missing.
-- The upgrade to the slice that adds alert rules changes behavior one way, as the
-  [Upgrade](#alert-rules) rule above says, so the upgrade guide must lead with it.
+- The upgrade to the slice that adds alert rules changes behavior one way, as
+  [the upgrade rule for alert rules](#alert-rules) says, so the upgrade guide must lead with it.
 - Each event now stores every field it arrives with. `event_retention_days` bounds the space.
 - The audit log gains a `rule` actor type. The check constraint on `actor_type` from
   [ADR 0008](./0008-scoping-layer-and-audit-log-shape.md) needs a migration.

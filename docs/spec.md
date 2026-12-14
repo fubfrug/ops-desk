@@ -30,7 +30,6 @@ Status: agreed on 2026-11-21. Nothing is built yet. Decisions with real risk hav
 
 | Term | Meaning |
 |---|---|
-| Alert | An event that needs attention, and the internal record of it. It holds agent sessions, outcomes, approvals, and the audit trail. The core always owns it. |
 | Ticket | The view of an alert that people see: title, status, severity, comments. A ticket store adapter keeps it. |
 | Outcome | The result of triage, picked from a configured list. Each outcome maps to one handler. |
 | Handler | Coded behavior that an outcome or hook triggers, such as `run_action` or `open_pr`. |
@@ -45,8 +44,9 @@ Status: agreed on 2026-11-21. Nothing is built yet. Decisions with real risk hav
 | Organization | The top tenant: one company, one MSP, or one operator. |
 | Environment | A unit of operated infrastructure inside an organization, such as `production` or one MSP client. |
 
-Fingerprint, the rule kinds, trigger, and the record terms are defined in the
-[project glossary](../GLOSSARY.md).
+Alert, fingerprint, the rule kinds, trigger, and the other record terms are defined in the
+[project glossary](../GLOSSARY.md). The core always owns an alert: its agent sessions,
+outcomes, approvals, and audit trail.
 
 ## Scope
 
@@ -115,7 +115,8 @@ See [ADR 0003](adr/0003-adapter-seams.md).
   [ADR 0025](adr/0025-rules-in-cel.md#notification-rules).
 - An operator can open an alert from the web UI, the CLI, or a Telegram message. A manual alert
   has no fingerprint, so dedup does not apply. It gets the same triage as an alert from monitoring.
-- A plain Telegram message in the General topic creates an alert at once. The bot replies with a
+- In a later slice, a plain message in the general conversation creates an alert at once (see
+  [Inbound](#inbound)). The bot replies with a
   summary, a link, and an Undo button.
 
 ### Alert and ticket split
@@ -163,8 +164,8 @@ comments. A third-party ticket system can never hold or enforce approvals.
   padded event codes sort correctly too.
 - Each kind has one sequence across all environments.
 - Search accepts an id with or without the zeros, so `INC-31` finds `INC-0000031`.
-- Ids from release `0.1.0` are covered in the
-  [upgrade guide](install/upgrading.md#upgrade-from-010-cases-become-alerts).
+- Telegram topics opened by release `0.1.0` keep their `#142` titles. From slice 3, a search
+  for `#142` finds `ALR-0000000142`. New posts and titles use the formats above.
 - Why ids look like this is in
   [ADR 0024](adr/0024-events-alerts-and-incidents-replace-cases.md#how-ids-appear).
 
@@ -287,14 +288,16 @@ work.
   titled such as `INC-0000031 [prod] <title>`, with its merged timeline.
 - An alert posts once when it is raised, such as `ALR-0000000142 [prod] PostgresDown on db-3`.
   Its later state changes, triage results, and comments post as replies to that first post.
-- By default a repeat firing posts nothing, but an environment's notification rule can match
-  the `fired` change to post or notify.
-- When an alert joins an incident, one reply says so, and the alert's later entries go to the
-  incident's conversation.
+- What a repeat firing posts is up to the notification rules. See
+  [ADR 0025](adr/0025-rules-in-cel.md#notification-rules).
+- When an alert joins an incident, one reply in the alerts conversation says so, such as
+  "linked to INC-0000031". After that, the alerts conversation gets nothing more about that
+  alert. The incident's conversation carries the merged timeline, which includes the alert's
+  entries.
 - One job lock per conversation keeps each conversation's posts in order.
 - [Notification rules](adr/0025-rules-in-cel.md#notification-rules) decide what is posted and
   which posts ring a phone.
-- A pinned Digest topic gets a daily summary of what the agent handled alone.
+- A digest conversation gets a daily summary of what the agent handled alone.
 
 ### Inbound
 
@@ -305,8 +308,10 @@ work.
 - A message in the alerts conversation that replies to no such post is not stored. The bot
   answers that the person must reply to an alert's post.
 - Role checks match the web UI. A record the person may not read gets no reply.
-- The General topic takes new alerts and ad-hoc questions. A question that uses only
-  read-only tools creates no alert. Any action creates an alert first.
+- A general conversation for new alerts and ad-hoc questions is outside this design and
+  comes in a later slice. Until then, a message outside the conversations above is not stored. In
+  that slice, a question that uses only read-only tools creates no alert, and any action
+  creates an alert first.
 
 ## Hooks
 
