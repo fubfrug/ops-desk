@@ -69,22 +69,19 @@ _Avoid_: integration, webhook
 
 **Event**:
 A change of state that monitoring or a person detects in the operated environment, such as
-an alert from an alert source starting to fire or resolving.
-_Avoid_: signal, notification
+an alert from an alert source starting to fire or resolving. Each firing is its own event.
+People see events grouped by fingerprint, with how many times they fired and when.
+_Avoid_: signal, notification, occurrence
 
 **Alert**:
-An event that needs attention, and the record that gathers the events that repeat it.
+An event that an alert rule says needs attention, and the record that gathers the events that
+repeat it.
 _Avoid_: case, ticket, alarm
 
 **Incident**:
 An unplanned interruption to a service, or a drop in its quality, declared by the triage
 agent, by an incident rule, or by a person.
 _Avoid_: case, outage, ticket
-
-**Incident rule**:
-A configured condition that declares an incident when it matches, without waiting for the
-triage agent.
-_Avoid_: escalation rule, auto-incident
 
 **Ticket**:
 The copy of an incident that a ticket store keeps, such as a record in a PSA system.
@@ -94,6 +91,37 @@ _Avoid_: case
 The time-ordered entries of an event, alert, or incident, including those of the records it
 holds.
 _Avoid_: history, activity feed, log
+
+### Rules and messaging
+
+Rules are CEL expressions that an environment configures
+([ADR 0025](docs/adr/0025-rules-in-cel.md)).
+
+**Alert rule**:
+A rule that decides whether an event raises an alert. An event that matches no alert rule is
+stored and goes no further.
+_Avoid_: filter, matcher, alerting rule (Prometheus's term)
+
+**Incident rule**:
+A rule that declares an incident when an alert matches it, without waiting for the triage
+agent.
+_Avoid_: escalation rule, auto-incident
+
+**Notification rule**:
+A rule that decides whether a change to an event, alert, or incident is posted, and whether
+the post rings a phone.
+_Avoid_: alerting policy, routing rule
+
+**Trigger**:
+The kind of record and the change that start a hook, such as an alert that resolved.
+_Avoid_: event (for hooks), hook event
+
+**Conversation**:
+A place in a messaging app where the core posts, such as a Telegram forum topic or a Slack
+channel.
+_Avoid_: topic (except for Telegram itself), channel, room
+
+### Audit and settings
 
 **Audit entry**:
 One append-only record of a write: who did it (the actor), in which environment, and what

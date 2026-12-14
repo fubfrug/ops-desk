@@ -137,3 +137,4 @@ in the repository by its relative path.
 | [0022](adr/0022-per-environment-anthropic-api-keys.md) | Each environment's Anthropic API key comes from its own environment variable |
 | [0023](adr/0023-first-run-setup-commands-and-the-command-line-actor.md) | First-run setup commands act as a `command_line` actor |
 | [0024](adr/0024-events-alerts-and-incidents-replace-cases.md) | Events, alerts, and incidents replace cases |
+| [0025](adr/0025-rules-in-cel.md) | Alert rules, incident rules, and notification rules are CEL expressions |
