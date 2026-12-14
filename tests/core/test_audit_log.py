@@ -21,8 +21,8 @@ def record_comment(actor: UserIdentity | None, environment: Environment) -> Audi
     return record(
         actor=actor,
         environment=environment,
-        action="case.comment",
-        target_type="case",
+        action="alert.comment",
+        target_type="alert",
         target_id="1",
         payload={"text": "first look"},
     )
@@ -38,14 +38,14 @@ def test_write_with_no_actor_fails(staging: Environment) -> None:
 def test_database_refuses_a_row_with_an_empty_actor_id(staging: Environment) -> None:
     with pytest.raises(IntegrityError), transaction.atomic():
         AuditEntry.objects.create(
-            environment=staging, actor_type=ActorType.USER, actor_id="", action="case.comment"
+            environment=staging, actor_type=ActorType.USER, actor_id="", action="alert.comment"
         )
 
 
 def test_database_refuses_an_unknown_actor_type(staging: Environment) -> None:
     with pytest.raises(IntegrityError), transaction.atomic():
         AuditEntry.objects.create(
-            environment=staging, actor_type="ghost", actor_id="1", action="case.comment"
+            environment=staging, actor_type="ghost", actor_id="1", action="alert.comment"
         )
 
 
@@ -53,10 +53,10 @@ def test_database_refuses_to_update_an_entry(staging: Environment, staging_user:
     entry = record_comment(UserIdentity(staging_user), staging)
 
     with pytest.raises(DatabaseError, match="append-only"), transaction.atomic():
-        AuditEntry.objects.filter(pk=entry.pk).update(action="case.resolve")
+        AuditEntry.objects.filter(pk=entry.pk).update(action="alert.resolve")
 
     entry.refresh_from_db()
-    assert entry.action == "case.comment"
+    assert entry.action == "alert.comment"
 
 
 def test_database_refuses_to_delete_an_entry(staging: Environment, staging_user: User) -> None:

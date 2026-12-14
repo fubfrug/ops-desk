@@ -42,7 +42,7 @@ from runner_protocol.tool_names import (
 logger = logging.getLogger(__name__)
 
 # Output past this many characters is cut, after redaction, so one query cannot flood the
-# agent's context or the case record.
+# agent's context or the alert record.
 MAX_OUTPUT_CHARACTERS = 200_000
 
 

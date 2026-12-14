@@ -1,4 +1,4 @@
-"""Agent session tokens at the HTTP seam: one per session, case-bound, dead after the session.
+"""Agent session tokens at the HTTP seam: one per session, alert-bound, dead after the session.
 
 The scripted agent uses its own token during the session; the test tries it again after.
 """
@@ -10,16 +10,16 @@ from collections.abc import Callable
 from urllib.parse import urlsplit
 
 import pytest
-from case_reads import case_as_operator
-from cases.alertmanager_payloads import open_case
+from alert_reads import alert_as_operator
+from alerts.alertmanager_payloads import open_alert
 from django.contrib.auth.models import User
 from django.db import IntegrityError, transaction
 from django.test import Client
 from scripted_agent import AgentContext, ScriptedAgentRuntime, gather_evidence_and_report
 
 from ops_desk.agents.models import AgentSession, ApproveScopeRefusedError
+from ops_desk.alerts.models import Alert, AlertState
 from ops_desk.audit.models import AuditEntry
-from ops_desk.cases.models import Case, CaseState
 from ops_desk.tenancy.models import Environment
 
 # The in-process worker reads jobs on its own connection, so every test commits for real.
@@ -44,8 +44,8 @@ def test_each_session_gets_its_own_token_that_dies_when_the_session_ends(
     agent_runtime: ScriptedAgentRuntime,
     run_jobs: Callable[[], None],
 ) -> None:
-    open_case(client, staging_source_token, alert_name="DiskFull")
-    open_case(client, staging_source_token, alert_name="HighLoad")
+    open_alert(client, staging_source_token, alert_name="DiskFull")
+    open_alert(client, staging_source_token, alert_name="HighLoad")
 
     run_jobs()
 
@@ -56,7 +56,7 @@ def test_each_session_gets_its_own_token_that_dies_when_the_session_ends(
         assert post_with_token(Client(), path, request.session_token) == 401
 
 
-def test_the_token_works_during_the_session_and_only_for_its_own_case(
+def test_the_token_works_during_the_session_and_only_for_its_own_alert(
     client: Client,
     staging: Environment,
     production: Environment,
@@ -65,23 +65,23 @@ def test_the_token_works_during_the_session_and_only_for_its_own_case(
     run_jobs: Callable[[], None],
 ) -> None:
     # Both are past triage, so the hand-off after the session queues no triage for them.
-    same_environment = Case.objects.create(
-        environment=staging, title="Other case", state=CaseState.AWAITING_HUMAN
+    same_environment = Alert.objects.create(
+        environment=staging, title="Other alert", state=AlertState.AWAITING_HUMAN
     )
-    other_environment = Case.objects.create(
-        environment=production, title="Production case", state=CaseState.AWAITING_HUMAN
+    other_environment = Alert.objects.create(
+        environment=production, title="Production alert", state=AlertState.AWAITING_HUMAN
     )
     statuses: dict[str, int] = {}
 
-    def try_three_cases(agent: AgentContext) -> dict[str, object]:
+    def try_three_alerts(agent: AgentContext) -> dict[str, object]:
         token = agent.request.session_token
         statuses["own"] = agent.call("tools/list").status_code
         statuses["same"] = post_with_token(agent.client, mcp_path(same_environment), token)
         statuses["other"] = post_with_token(agent.client, mcp_path(other_environment), token)
         return gather_evidence_and_report(agent)
 
-    agent_runtime.script = try_three_cases
-    open_case(client, staging_source_token)
+    agent_runtime.script = try_three_alerts
+    open_alert(client, staging_source_token)
 
     run_jobs()
 
@@ -91,9 +91,9 @@ def test_the_token_works_during_the_session_and_only_for_its_own_case(
 def test_a_bad_token_is_refused_and_audited_without_the_token(
     client: Client, staging: Environment
 ) -> None:
-    case = Case.objects.create(environment=staging, title="A case")
+    alert = Alert.objects.create(environment=staging, title="An alert")
 
-    status = post_with_token(client, mcp_path(case), "not-a-session-token")
+    status = post_with_token(client, mcp_path(alert), "not-a-session-token")
 
     assert status == 401
     entry = AuditEntry.objects.get(action="agent_session.auth_refused")
@@ -116,7 +116,7 @@ def test_a_session_token_is_not_a_login_for_the_json_api(
         return gather_evidence_and_report(agent)
 
     agent_runtime.script = try_the_api
-    open_case(client, staging_source_token)
+    open_alert(client, staging_source_token)
 
     run_jobs()
 
@@ -130,11 +130,11 @@ def test_a_triage_session_holds_no_approve_scope(
     agent_runtime: ScriptedAgentRuntime,
     run_jobs: Callable[[], None],
 ) -> None:
-    case_id = open_case(client, staging_source_token)
+    alert_id = open_alert(client, staging_source_token)
 
     run_jobs()
 
-    [session] = case_as_operator(client, staging_user, case_id)["agent_sessions"]
+    [session] = alert_as_operator(client, staging_user, alert_id)["agent_sessions"]
     assert "approve" not in session["scopes"]
     entries = client.get("/api/audit/").json()["entries"]
     [start] = [entry for entry in entries if entry["action"] == "agent_session.start"]
@@ -143,19 +143,19 @@ def test_a_triage_session_holds_no_approve_scope(
 
 
 def test_no_agent_session_can_ever_be_given_approve_scope(staging: Environment) -> None:
-    case = Case.objects.create(environment=staging, title="A case")
+    alert = Alert.objects.create(environment=staging, title="An alert")
     session, _token = AgentSession.start(
-        case=case, scopes=("case:read",), model="sonnet", expires_at=case.opened_at
+        alert=alert, scopes=("alert:read",), model="sonnet", expires_at=alert.opened_at
     )
 
     with pytest.raises(ApproveScopeRefusedError):
         AgentSession.start(
-            case=case, scopes=("approve",), model="sonnet", expires_at=case.opened_at
+            alert=alert, scopes=("approve",), model="sonnet", expires_at=alert.opened_at
         )
-    session.scopes = ["case:read", "approve"]
+    session.scopes = ["alert:read", "approve"]
     with pytest.raises(IntegrityError), transaction.atomic():
         session.save()
 
 
-def mcp_path(case: Case) -> str:
-    return f"/mcp/cases/{case.pk}/"
+def mcp_path(alert: Alert) -> str:
+    return f"/mcp/alerts/{alert.pk}/"

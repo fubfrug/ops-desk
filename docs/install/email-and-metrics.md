@@ -6,7 +6,7 @@
 
 Both features are optional, and both stay off until you set them in the core's `.env`.
 
-- The **email fallback** sends a `page` case opening or reopening to email when Telegram
+- The **email fallback** sends a `page` alert opening or reopening to email when Telegram
   cannot be reached. Silent posts, such as comments, are not emailed.
 - **Metrics** at `/metrics/` let Prometheus watch the core, its database, the Telegram link,
   and each runner.

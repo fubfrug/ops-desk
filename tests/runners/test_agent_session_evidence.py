@@ -13,18 +13,18 @@ from datetime import timedelta
 from asgiref.sync import async_to_sync
 from django.contrib.auth.models import User
 from django.test import AsyncClient, Client
-from test_evidence_mcp_tool import FakeRunner, promql_call, tool_calls_on_case
+from test_evidence_mcp_tool import FakeRunner, promql_call, tool_calls_on_alert
 
 from ops_desk import clock
 from ops_desk.agents.models import TRIAGE_SCOPES, AgentSession
-from ops_desk.cases.models import Case
+from ops_desk.alerts.models import Alert
 from runner.credentials import RunnerCredentials
 
 
-def start_session(case: Case) -> tuple[AgentSession, str]:
+def start_session(alert: Alert) -> tuple[AgentSession, str]:
     expires_at = clock.now() + timedelta(minutes=15)
     return AgentSession.start(
-        case=case, scopes=TRIAGE_SCOPES, model="sonnet", expires_at=expires_at
+        alert=alert, scopes=TRIAGE_SCOPES, model="sonnet", expires_at=expires_at
     )
 
 
@@ -38,10 +38,10 @@ def test_an_agent_session_tool_call_reaches_the_runner_and_names_the_session(
     core_link: Callable,
     staging_runner: RunnerCredentials,
     staging_user: User,
-    staging_case: Case,
+    staging_alert: Alert,
     client: Client,
 ) -> None:
-    session, token = start_session(staging_case)
+    session, token = start_session(staging_alert)
     runner = FakeRunner(staging_runner)
 
     async def scenario() -> object:
@@ -49,7 +49,7 @@ def test_an_agent_session_tool_call_reaches_the_runner_and_names_the_session(
             serving = asyncio.create_task(runner.serve(link.runner_end))
             try:
                 await asyncio.wait_for(runner.connected.wait(), timeout=5)
-                path = f"/mcp/cases/{staging_case.pk}/"
+                path = f"/mcp/alerts/{staging_alert.pk}/"
                 return await post_with_token(path, token, promql_call("up"))
             finally:
                 serving.cancel()
@@ -60,16 +60,18 @@ def test_an_agent_session_tool_call_reaches_the_runner_and_names_the_session(
     assert response.json()["result"]["isError"] is False
     [call] = runner.calls
     assert call.arguments == {"query": "up"}
-    [logged] = tool_calls_on_case(client, staging_user, staging_case)
+    [logged] = tool_calls_on_alert(client, staging_user, staging_alert)
     assert logged["actor"] == {"type": "agent_session", "id": str(session.pk)}
     assert logged["status"] == "completed"
 
 
-def test_a_logged_in_user_still_needs_a_csrf_token(staging_user: User, staging_case: Case) -> None:
+def test_a_logged_in_user_still_needs_a_csrf_token(
+    staging_user: User, staging_alert: Alert
+) -> None:
     async def scenario() -> object:
         async_client = AsyncClient(enforce_csrf_checks=True)
         await async_client.aforce_login(staging_user)
-        path = f"/mcp/cases/{staging_case.pk}/"
+        path = f"/mcp/alerts/{staging_alert.pk}/"
         return await async_client.post(path, promql_call(), content_type="application/json")
 
     response = async_to_sync(scenario)()

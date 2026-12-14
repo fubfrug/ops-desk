@@ -134,3 +134,26 @@ def test_missing_pin_file_stops_startup(tmp_path: Path, settings: Settings) -> N
 
     settings.SETTINGS_PIN_FILE = None
     start_app()
+
+
+def test_a_pin_under_an_old_case_key_pins_the_new_key_and_warns(
+    client: Client,
+    staging: Environment,
+    staging_user: User,
+    load_pins: LoadPins,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    load_pins("[environments.staging]\ncase_token_budget = 1234\n")
+    client.force_login(staging_user)
+
+    setting = setting_from_api(client, "staging", "alert_token_budget")
+
+    assert setting["value"] == 1234
+    assert setting["pinned"] is True
+    assert "case_token_budget" in caplog.text
+    assert "alert_token_budget" in caplog.text
+
+
+def test_a_pin_file_with_both_the_old_and_the_new_key_stops_startup(load_pins: LoadPins) -> None:
+    with pytest.raises(ImproperlyConfigured, match="storm_alert_threshold"):
+        load_pins("[environments.staging]\nstorm_case_threshold = 3\nstorm_alert_threshold = 4\n")

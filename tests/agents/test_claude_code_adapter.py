@@ -70,8 +70,8 @@ def stand_in_claude(directory: Path, body: str) -> Path:
 
 def session_request(api_key: str = API_KEY) -> SessionRequest:
     return SessionRequest(
-        prompt="Triage case #7.",
-        mcp_url="http://core.test/mcp/cases/7/",
+        prompt="Triage alert #7.",
+        mcp_url="http://core.test/mcp/alerts/7/",
         session_token=SESSION_TOKEN,
         model="sonnet",
         token_budget=200_000,
@@ -80,7 +80,7 @@ def session_request(api_key: str = API_KEY) -> SessionRequest:
     )
 
 
-def test_a_session_runs_claude_with_the_case_mcp_server_and_returns_its_result(
+def test_a_session_runs_claude_with_the_alert_mcp_server_and_returns_its_result(
     tmp_path: Path,
 ) -> None:
     record_file = tmp_path / "record.json"
@@ -93,12 +93,12 @@ def test_a_session_runs_claude_with_the_case_mcp_server_and_returns_its_result(
     assert outcome.tokens_used == 1200
     assert '"type": "result"' in outcome.transcript
     record = json.loads(record_file.read_text())
-    assert record["prompt"] == "Triage case #7."
+    assert record["prompt"] == "Triage alert #7."
     assert record["api_key"] == API_KEY
     assert SESSION_TOKEN not in " ".join(record["argv"])
     assert {"--print", "--strict-mcp-config", "--model", "sonnet"} <= set(record["argv"])
     server = record["mcp_config"]["mcpServers"]["ops-desk"]
-    assert server["url"] == "http://core.test/mcp/cases/7/"
+    assert server["url"] == "http://core.test/mcp/alerts/7/"
     assert server["headers"] == {"Authorization": f"Bearer {SESSION_TOKEN}"}
     assert record["mcp_config_mode"] == "0o600"
     assert not Path(record["home"]).exists()

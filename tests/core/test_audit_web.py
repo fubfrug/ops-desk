@@ -38,16 +38,16 @@ def test_staging_user_sees_staging_entries_and_nothing_from_production(
     record(
         actor=UserIdentity(staging_user),
         environment=staging,
-        action="case.comment",
-        target_type="case",
+        action="alert.comment",
+        target_type="alert",
         target_id="17",
         payload={},
     )
     record(
         actor=UserIdentity(production_user),
         environment=production,
-        action="case.resolve",
-        target_type="case",
+        action="alert.resolve",
+        target_type="alert",
         target_id="18",
         payload={},
     )
@@ -57,6 +57,6 @@ def test_staging_user_sees_staging_entries_and_nothing_from_production(
 
     assert response.status_code == 200
     page = response.content.decode()
-    assert "case.comment" in page
-    assert "case.resolve" not in page
+    assert "alert.comment" in page
+    assert "alert.resolve" not in page
     assert "production" not in page

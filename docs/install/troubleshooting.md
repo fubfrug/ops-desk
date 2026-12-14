@@ -105,8 +105,8 @@ terminal.
 
 ## Triage fails: `the environment has no Anthropic API key`
 
-The worker found no `ANTHROPIC_API_KEY_<ORGANIZATION>__<ENVIRONMENT>` line for the case's
-environment. The case moves to `awaiting-human`.
+The worker found no `ANTHROPIC_API_KEY_<ORGANIZATION>__<ENVIRONMENT>` line for the alert's
+environment. The alert moves to `awaiting-human`.
 
 1. Check the variable name. `create_environment` prints it, and
    [Anthropic API keys](api-keys.md#name-the-variable) explains the pattern.

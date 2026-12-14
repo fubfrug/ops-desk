@@ -11,6 +11,10 @@ slug:
 A bad file stops startup. An unknown key, a value of the wrong type, or a key outside an
 `[environments.<slug>]` table raises `ImproperlyConfigured`, so a typo cannot leave a setting
 silently unpinned. A slug that matches no environment pins nothing.
+
+A key that release 0.1.0 named after cases, such as `case_token_budget`, still pins its new
+key and logs a warning that names the new key. A table that sets both the old and the new key
+stops startup, because the file would pin one setting twice (ADR 0024).
 """
 
 from __future__ import annotations
@@ -22,7 +26,7 @@ from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
 
-from ops_desk.settings_store.registry import REGISTRY, InvalidSettingValueError
+from ops_desk.settings_store.registry import REGISTRY, RENAMED_KEYS, InvalidSettingValueError
 
 logger = logging.getLogger(__name__)
 
@@ -94,7 +98,28 @@ def read_toml(path: str) -> dict[str, object]:
 def pins_for_environment(path: str, slug: str, table: object) -> dict[str, Pin]:
     if not isinstance(table, dict):
         raise ImproperlyConfigured(f"{path}: [environments.{slug}] must be a table")
-    return {key: checked_pin(path, slug, key, raw) for key, raw in table.items()}
+    pins = {}
+    for key, raw in table.items():
+        new_key = current_key(path, slug, key, table)
+        pins[new_key] = checked_pin(path, slug, new_key, raw)
+    return pins
+
+
+def current_key(path: str, slug: str, key: str, table: dict[str, object]) -> str:
+    """The key that `key` pins now. Warn about an old key, and refuse it beside its new key.
+
+    Raises:
+        ImproperlyConfigured: the table sets both the old key and its new key.
+    """
+    new_key = RENAMED_KEYS.get(key)
+    if new_key is None:
+        return key
+    if new_key in table:
+        raise ImproperlyConfigured(
+            f"{path}: [environments.{slug}] sets both {key!r} and its new name {new_key!r}"
+        )
+    logger.warning(f"{path}: [environments.{slug}] {key!r} is renamed; use {new_key!r} instead")
+    return new_key
 
 
 def checked_pin(path: str, slug: str, key: str, raw: object) -> Pin:

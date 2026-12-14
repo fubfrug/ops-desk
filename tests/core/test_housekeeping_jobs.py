@@ -10,8 +10,8 @@ from collections.abc import Callable
 from datetime import timedelta
 
 import pytest
-from case_reads import case_as_operator, items_of_kind
-from cases.alertmanager_payloads import open_case
+from alert_reads import alert_as_operator, items_of_kind
+from alerts.alertmanager_payloads import open_alert
 from django.contrib.auth.models import User
 from django.db import connection
 from django.test import Client
@@ -31,22 +31,22 @@ def test_transcripts_older_than_the_retention_are_purged_and_the_rest_is_kept(
     staging_user: User,
     run_jobs: Callable[[], None],
 ) -> None:
-    old_case = open_case(client, staging_source_token, host="web-1")
+    old_alert = open_alert(client, staging_source_token, host="web-1")
     run_jobs()
     clock.advance(timedelta(days=2))
-    recent_case = open_case(client, staging_source_token, host="web-2")
+    recent_alert = open_alert(client, staging_source_token, host="web-2")
     run_jobs()
     clock.advance(timedelta(days=364))  # The default `transcript_retention_days` is 365.
 
     jobs.purge_agent_transcripts.defer(timestamp=0)
     run_jobs()
 
-    old = case_as_operator(client, staging_user, old_case)
+    old = alert_as_operator(client, staging_user, old_alert)
     [old_session] = old["agent_sessions"]
     assert old_session["transcript"] == ""
     assert old_session["result"]["findings"]
     assert len(items_of_kind(old, "triage_result")) == 1
-    [recent_session] = case_as_operator(client, staging_user, recent_case)["agent_sessions"]
+    [recent_session] = alert_as_operator(client, staging_user, recent_alert)["agent_sessions"]
     assert recent_session["transcript"] != ""
 
 
@@ -63,14 +63,14 @@ def test_the_transcript_retention_is_a_setting(
         {"value": 30},
         content_type="application/json",
     )
-    case_id = open_case(client, staging_source_token)
+    alert_id = open_alert(client, staging_source_token)
     run_jobs()
     clock.advance(timedelta(days=31))
 
     jobs.purge_agent_transcripts.defer(timestamp=0)
     run_jobs()
 
-    [session] = case_as_operator(client, staging_user, case_id)["agent_sessions"]
+    [session] = alert_as_operator(client, staging_user, alert_id)["agent_sessions"]
     assert session["transcript"] == ""
 
 

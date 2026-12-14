@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Alerts | ops-desk{% endblock %}
+{% block content %}
+  <h1>Alerts</h1>
+  {% if alerts %}
+    <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Alert</th>
+          <th>Title</th>
+          <th>State</th>
+          <th>Severity</th>
+          <th>Environment</th>
+          <th>Opened</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for alert in alerts %}
+          <tr>
+            <td class="nowrap"><a href="{% url 'alert' alert.pk %}">#{{ alert.pk }}</a></td>
+            <td><a href="{% url 'alert' alert.pk %}">{{ alert.title }}</a></td>
+            <td><span class="badge badge-{{ alert.state }}">{{ alert.state }}</span></td>
+            <td>{% if alert.severity %}<span class="badge badge-{{ alert.severity }}">{{ alert.severity }}</span>{% else %}<span class="muted">none</span>{% endif %}</td>
+            <td>{{ alert.environment.slug }}</td>
+            <td class="nowrap">{{ alert.opened_at|date:"Y-m-d H:i:s" }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  {% else %}
+    <p class="muted">No alerts in your environments.</p>
+  {% endif %}
+{% endblock %}

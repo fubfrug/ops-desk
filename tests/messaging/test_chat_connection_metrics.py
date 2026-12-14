@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 import pytest
-from cases.alertmanager_payloads import open_case
+from alerts.alertmanager_payloads import open_alert
 from django.test import Client
 from fake_clock import FakeClock
 from fake_messenger import FakeMessenger
@@ -27,7 +27,7 @@ def test_a_failed_topic_post_reads_as_disconnected(
 ) -> None:
     messenger.reachable = False
 
-    open_case(client, staging_source_token)
+    open_alert(client, staging_source_token)
     run_jobs()
 
     samples = scrape(client)

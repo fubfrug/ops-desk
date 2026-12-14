@@ -14,7 +14,7 @@ from asgiref.sync import async_to_sync
 from django.contrib.auth.models import User
 from django.test import AsyncClient, Client
 
-from ops_desk.cases.models import Case
+from ops_desk.alerts.models import Alert
 from runner.credentials import RunnerCredentials
 from runner.session import handshake
 from runner_protocol.messages import Refusal, ToolCall, ToolResult, decode, encode
@@ -80,10 +80,10 @@ async def post_as(user: User | None, path: str, body: dict[str, object]) -> obje
     return await async_client.post(path, body, content_type="application/json")
 
 
-def tool_calls_on_case(client: Client, user: User, case: Case) -> list[dict[str, object]]:
-    """The tool call items on the case timeline, as the case API returns them."""
+def tool_calls_on_alert(client: Client, user: User, alert: Alert) -> list[dict[str, object]]:
+    """The tool call items on the alert timeline, as the alert API returns them."""
     client.force_login(user)
-    timeline = client.get(f"/api/cases/{case.pk}/").json()["timeline"]
+    timeline = client.get(f"/api/alerts/{alert.pk}/").json()["timeline"]
     return [item for item in timeline if item["kind"] == "tool_call"]
 
 

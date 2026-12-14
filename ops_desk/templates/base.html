@@ -15,7 +15,7 @@
       <a class="brand" href="/">ops-desk</a>
       {% if user.is_authenticated %}
         <nav class="site-nav">
-          <a href="{% url 'cases' %}"{% if current == 'cases' or current == 'case' %} aria-current="page"{% endif %}>Cases</a>
+          <a href="{% url 'alerts' %}"{% if current == 'alerts' or current == 'alert' %} aria-current="page"{% endif %}>Alerts</a>
           <a href="{% url 'audit' %}"{% if current == 'audit' %} aria-current="page"{% endif %}>Audit log</a>
           <a href="{% url 'settings' %}"{% if current == 'settings' %} aria-current="page"{% endif %}>Settings</a>
           <a href="{% url 'runners' %}"{% if current == 'runners' %} aria-current="page"{% endif %}>Runners</a>

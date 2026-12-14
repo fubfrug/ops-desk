@@ -1,4 +1,4 @@
-"""The record of each evidence tool call on a case: who asked, what, and what came back.
+"""The record of each evidence tool call on an alert: who asked, what, and what came back.
 
 The output is the runner's redacted text. The core never sees the unredacted output, because
 the runner redacts before anything leaves it (ADR 0004).
@@ -31,17 +31,17 @@ AWAITING_REPLY = (ToolCallStatus.PENDING, ToolCallStatus.TIMED_OUT)
 
 
 class ToolCallRecord(models.Model):
-    """One tool call on one case.
+    """One tool call on one alert.
 
     `output` holds the redacted result when completed, and the reason when refused or failed.
-    `runner` is empty when no runner was connected for the case's environment.
+    `runner` is empty when no runner was connected for the alert's environment.
     `correlation_id` is the protocol ID of the call, so a late reply finds its record.
     """
 
     environment = models.ForeignKey(
         "tenancy.Environment", on_delete=models.PROTECT, related_name="tool_calls"
     )
-    case = models.ForeignKey("cases.Case", on_delete=models.PROTECT, related_name="tool_calls")
+    alert = models.ForeignKey("alerts.Alert", on_delete=models.PROTECT, related_name="tool_calls")
     tool = models.CharField(max_length=100)
     arguments = models.JSONField()
     correlation_id = models.CharField(max_length=64, blank=True, db_index=True)
@@ -65,4 +65,4 @@ class ToolCallRecord(models.Model):
         ]
 
     def __str__(self) -> str:
-        return f"{self.tool} call {self.pk} on case {self.case_id}"
+        return f"{self.tool} call {self.pk} on alert {self.alert_id}"

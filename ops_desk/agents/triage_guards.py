@@ -1,8 +1,8 @@
 """The guards a triage passes before its session starts: the concurrency limit and storms.
 
 The core enforces both before a session starts, not in the queue (issue #1). A triage that
-finds no free slot leaves its case `open`. When a session ends, the triage job queues every
-waiting case again, and a periodic sweep does the same in case that hand-off was lost.
+finds no free slot leaves its alert `open`. When a session ends, the triage job queues every
+waiting alert again, and a periodic sweep does the same if that hand-off was lost.
 """
 
 from __future__ import annotations
@@ -12,12 +12,12 @@ from django.db.models import QuerySet
 
 from ops_desk import clock
 from ops_desk.agents.models import AgentSession, SessionState
-from ops_desk.cases.models import Case, CaseState
+from ops_desk.alerts.models import Alert, AlertState
 from ops_desk.database_locks import hold_transaction_lock
 from ops_desk.tenancy.identity import SystemTimer
 from ops_desk.tenancy.scoping import scoped
 
-# Triage runs as a queued job, so it reads cases and sessions as this system identity.
+# Triage runs as a queued job, so it reads alerts and sessions as this system identity.
 TRIAGE_JOB = SystemTimer(job="triage")
 
 
@@ -47,8 +47,8 @@ def free_session_slots() -> int:
     return max(settings.MAX_CONCURRENT_AGENT_SESSIONS - running.count(), 0)
 
 
-def cases_waiting_for_triage(environment_id: int) -> QuerySet[Case]:
-    """Cases still `open` in the environment: each needs a triage that has not started."""
+def alerts_waiting_for_triage(environment_id: int) -> QuerySet[Alert]:
+    """Alerts still `open` in the environment: each needs a triage that has not started."""
     return scoped(
-        Case.objects.filter(environment_id=environment_id, state=CaseState.OPEN), TRIAGE_JOB
+        Alert.objects.filter(environment_id=environment_id, state=AlertState.OPEN), TRIAGE_JOB
     )

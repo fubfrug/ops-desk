@@ -3,7 +3,7 @@
 The core polls (ADR 0020). While a runner is connected, its connection runs one watch task.
 Every `RUNBOOK_POLL_SECONDS` the task asks the runner for the state of each open draft PR in
 the runner's environment, with the read-only `forgejo_pr_state` tool. When the runner
-reports a merge, the draft is settled and the case link moves to the base branch. The runner
+reports a merge, the draft is settled and the alert link moves to the base branch. The runner
 is the audit actor, because it reported the state.
 
 The task lives on the runner connection because runner connections live only in the core's
@@ -29,7 +29,7 @@ from runner_protocol.tool_names import PR_STATE_TOOL
 logger = logging.getLogger(__name__)
 
 # How often the core asks the runner about open draft PRs. Read at each wait, so tests can
-# shorten it. A merge shows on the case within this long while the runner is connected.
+# shorten it. A merge shows on the alert within this long while the runner is connected.
 RUNBOOK_POLL_SECONDS = 300.0
 
 

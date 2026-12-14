@@ -12,7 +12,7 @@ from datetime import datetime
 from django.db import models
 
 from ops_desk import clock
-from ops_desk.cases.models import Case
+from ops_desk.alerts.models import Alert
 from ops_desk.stored_tokens import new_token, token_hash
 
 # The scope that approves actions. No agent session may ever hold it (spec invariant).
@@ -22,13 +22,13 @@ APPROVE_SCOPE = "approve"
 class SessionScope(models.TextChoices):
     """What a session token may do. There is deliberately no approve member."""
 
-    READ_CASE = "case:read"
+    READ_ALERT = "alert:read"
     CALL_EVIDENCE_TOOLS = "evidence:call"
     OPEN_RUNBOOK_PR = "runbook:open_pr"
 
 
 TRIAGE_SCOPES = (
-    SessionScope.READ_CASE,
+    SessionScope.READ_ALERT,
     SessionScope.CALL_EVIDENCE_TOOLS,
     SessionScope.OPEN_RUNBOOK_PR,
 )
@@ -51,7 +51,7 @@ class SessionState(models.TextChoices):
 
 
 class AgentSession(models.Model):
-    """One agent session on one case.
+    """One agent session on one alert.
 
     `result` is the normalized triage result. `transcript` is the runtime's record of the
     session; the transcript purge job (ticket #12) empties it after the retention period.
@@ -60,9 +60,11 @@ class AgentSession(models.Model):
     environment = models.ForeignKey(
         "tenancy.Environment", on_delete=models.PROTECT, related_name="agent_sessions"
     )
-    case = models.ForeignKey("cases.Case", on_delete=models.PROTECT, related_name="agent_sessions")
-    # Every case the session triages: its own `case`, plus the rest of a storm group.
-    covered_cases = models.ManyToManyField("cases.Case", related_name="covering_sessions")
+    alert = models.ForeignKey(
+        "alerts.Alert", on_delete=models.PROTECT, related_name="agent_sessions"
+    )
+    # Every alert the session triages: its own `alert`, plus the rest of a storm group.
+    covered_alerts = models.ManyToManyField("alerts.Alert", related_name="covering_sessions")
     token_hash = models.CharField(max_length=64, unique=True)
     scopes = models.JSONField()
     model = models.CharField(max_length=100)
@@ -88,11 +90,11 @@ class AgentSession(models.Model):
         ]
 
     def __str__(self) -> str:
-        return f"agent session {self.pk} on case {self.case_id}"
+        return f"agent session {self.pk} on alert {self.alert_id}"
 
     @classmethod
     def start(
-        cls, *, case: Case, scopes: tuple[str, ...], model: str, expires_at: datetime
+        cls, *, alert: Alert, scopes: tuple[str, ...], model: str, expires_at: datetime
     ) -> tuple[AgentSession, str]:
         """Create a running session with a new random token. Return the session and token.
 
@@ -107,8 +109,8 @@ class AgentSession(models.Model):
             raise ValueError(f"unknown agent session scopes: {sorted(unknown)}")
         token = new_token()
         session = cls.objects.create(
-            environment=case.environment,
-            case=case,
+            environment=alert.environment,
+            alert=alert,
             token_hash=token_hash(token),
             scopes=sorted(scopes),
             model=model,

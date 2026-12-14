@@ -1,7 +1,7 @@
 """The agent runtime seam (ADR 0003): start an agent session, wait for it, or stop it.
 
-The core hands a runtime everything a session needs and nothing more: the prompt, the case's
-MCP endpoint, a session token for that endpoint, a model, a budget, and the case's
+The core hands a runtime everything a session needs and nothing more: the prompt, the alert's
+MCP endpoint, a session token for that endpoint, a model, a budget, and the alert's
 environment's own model provider API key (ADR 0022). The runtime never
 gets environment credentials; the agent reaches the environment only through MCP tools.
 Headless Claude Code (`ops_desk.agents.claude_code`) is the one adapter in slice 1.
@@ -23,7 +23,7 @@ class SessionRequest:
 
     `session_token` is the bearer token for `mcp_url`. It is a secret: never log it.
     `model` is a name the runtime understands, such as Claude Code's `sonnet` alias.
-    `api_key` is the case's environment's Anthropic API key, or "" if it has none. It is a
+    `api_key` is the alert's environment's Anthropic API key, or "" if it has none. It is a
     secret: never log it.
     """
 

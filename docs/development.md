@@ -136,3 +136,4 @@ in the repository by its relative path.
 | [0021](adr/0021-triage-guards-and-housekeeping.md) | Triage guards and housekeeping jobs |
 | [0022](adr/0022-per-environment-anthropic-api-keys.md) | Each environment's Anthropic API key comes from its own environment variable |
 | [0023](adr/0023-first-run-setup-commands-and-the-command-line-actor.md) | First-run setup commands act as a `command_line` actor |
+| [0024](adr/0024-events-alerts-and-incidents-replace-cases.md) | Events, alerts, and incidents replace cases |

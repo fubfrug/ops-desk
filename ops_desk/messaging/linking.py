@@ -28,7 +28,7 @@ LINK_COMMAND = "/link"
 # The bot's reply to an account that is not linked yet.
 HOW_TO_LINK = (
     "This chat account is not linked to an ops-desk user, so your message was not added to "
-    f"the case. Open Chat links in ops-desk, get a code, and send {LINK_COMMAND} <code> to me."
+    f"the alert. Open Chat links in ops-desk, get a code, and send {LINK_COMMAND} <code> to me."
 )
 
 

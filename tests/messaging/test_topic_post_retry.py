@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 import pytest
-from cases.alertmanager_payloads import open_case
+from alerts.alertmanager_payloads import open_alert
 from django.contrib.auth.models import User
 from django.core.mail import EmailMessage
 from django.db import connection
@@ -39,11 +39,11 @@ def test_a_failed_topic_post_is_retried_and_later_posts_keep_their_order(
     mailoutbox: list[EmailMessage],
 ) -> None:
     messenger.reachable = False
-    case_id = open_case(client, staging_source_token, severity="page")
+    alert_id = open_alert(client, staging_source_token, severity="page")
     run_jobs()
     messenger.reachable = True
     client.force_login(staging_user)
-    client.post(f"/cases/{case_id}/comments/", {"body": "Looking now."})
+    client.post(f"/alerts/{alert_id}/comments/", {"body": "Looking now."})
 
     run_jobs()
     assert messenger.posts == []
@@ -51,7 +51,7 @@ def test_a_failed_topic_post_is_retried_and_later_posts_keep_their_order(
     make_retries_due()
     run_jobs()
 
-    posts = messenger.posts_to(messenger.topic_titled(f"#{case_id} "))
-    assert posts[0].text.startswith(f"Case #{case_id} opened")
+    posts = messenger.posts_to(messenger.topic_titled(f"#{alert_id} "))
+    assert posts[0].text.startswith(f"Alert #{alert_id} opened")
     assert "stella: Looking now." in [post.text for post in posts]
     assert len(mailoutbox) == 1

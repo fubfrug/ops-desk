@@ -22,7 +22,7 @@ class ActorType(models.TextChoices):
     """Every kind of actor an audit entry can name.
 
     `ALERT_SOURCE` is an audit actor only, not a scoping identity: an alert source writes
-    cases (ticket #4) but never reads through the scoping layer.
+    alerts (ticket #4) but never reads through the scoping layer.
 
     `COMMAND_LINE` names an operator running a setup command on the host, such as
     `create_environment`. Its ID is the command name (ADR 0023).

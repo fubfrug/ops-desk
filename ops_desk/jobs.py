@@ -19,12 +19,12 @@ from procrastinate.jobs import Status
 
 from ops_desk.agents.housekeeping import end_lost_sessions, purge_old_transcripts
 from ops_desk.agents.triage import run_triage
-from ops_desk.agents.triage_guards import TRIAGE_JOB, cases_waiting_for_triage
-from ops_desk.cases.autoclose import close_expired_cases
-from ops_desk.cases.models import Case, CaseState
-from ops_desk.cases.scoped_reads import cases_in_scope
-from ops_desk.messaging.delivery import deliver_case_event, notifies_operator
-from ops_desk.messaging.email_fallback import email_case_event
+from ops_desk.agents.triage_guards import TRIAGE_JOB, alerts_waiting_for_triage
+from ops_desk.alerts.autoclose import close_expired_alerts
+from ops_desk.alerts.models import Alert, AlertState
+from ops_desk.alerts.scoped_reads import alerts_in_scope
+from ops_desk.messaging.delivery import deliver_alert_event, notifies_operator
+from ops_desk.messaging.email_fallback import email_alert_event
 from ops_desk.messaging.seam import MessengerUnavailableError
 from ops_desk.tenancy.identity import SystemTimer
 
@@ -53,12 +53,12 @@ class StalledJobPolicy(StrEnum):
 STALLED_JOB_POLICY: dict[str, StalledJobPolicy] = {
     "retry_stalled_jobs": StalledJobPolicy.RETRY,
     # Also retried with backoff when the chat app is down (`TOPIC_POST_RETRY`).
-    "post_case_event": StalledJobPolicy.RETRY,
+    "post_alert_event": StalledJobPolicy.RETRY,
     "send_fallback_email": StalledJobPolicy.RETRY,
-    # A retried triage skips a case that is no longer `open`; the sweep ends its lost session.
-    "triage_case": StalledJobPolicy.RETRY,
+    # A retried triage skips an alert that is no longer `open`; the sweep ends its lost session.
+    "triage_alert": StalledJobPolicy.RETRY,
     "sweep_triage": StalledJobPolicy.RETRY,
-    "autoclose_resolved_cases": StalledJobPolicy.RETRY,
+    "autoclose_resolved_alerts": StalledJobPolicy.RETRY,
     "purge_agent_transcripts": StalledJobPolicy.RETRY,
     "purge_finished_jobs": StalledJobPolicy.RETRY,
     "sleep_for_spike": StalledJobPolicy.RETRY,
@@ -71,7 +71,7 @@ async def recover_stalled_jobs(
 ) -> None:
     """Retry jobs whose worker died mid-job, or mark them failed if they must not run twice.
 
-    Slice 3 adds posting to the case and notifying an approver for a failed unsafe job.
+    Slice 3 adds posting to the alert and notifying an approver for a failed unsafe job.
     """
     stalled_jobs = await app.job_manager.get_stalled_jobs(
         seconds_since_heartbeat=seconds_since_heartbeat
@@ -92,23 +92,23 @@ async def retry_stalled_jobs(timestamp: int) -> None:
 
 
 # A topic post that cannot reach the chat app tries again after 2, 4, 8, ... seconds, 10 times
-# in all: about 34 minutes. The per-case lock is `ordered`, so a post waiting for its retry
-# holds back the case's later posts, and the topic keeps the timeline's order.
+# in all: about 34 minutes. The per-alert lock is `ordered`, so a post waiting for its retry
+# holds back the alert's later posts, and the topic keeps the timeline's order.
 TOPIC_POST_RETRY = RetryStrategy(
     max_attempts=10, exponential_wait=2, retry_exceptions=[MessengerUnavailableError]
 )
 
 
-@app.task(name="post_case_event", retry=TOPIC_POST_RETRY, pass_context=True)
-def post_case_event(context: JobContext, audit_entry_id: int) -> None:
-    """Post one case event to the case's topic. Queued with a per-case lock, so posts keep order.
+@app.task(name="post_alert_event", retry=TOPIC_POST_RETRY, pass_context=True)
+def post_alert_event(context: JobContext, audit_entry_id: int) -> None:
+    """Post one alert event to the alert's topic. Queued with a per-alert lock, so posts keep order.
 
     If the messenger cannot be reached, the job retries with backoff (`TOPIC_POST_RETRY`). An
     event that would ring the operator also goes to email on the first failure, through
     `send_fallback_email`, so the operator hears at once and only once.
     """
     try:
-        deliver_case_event(audit_entry_id)
+        deliver_alert_event(audit_entry_id)
     except MessengerUnavailableError:
         first_attempt = context.job.attempts == 0
         if first_attempt and notifies_operator(audit_entry_id):
@@ -122,63 +122,63 @@ def post_case_event(context: JobContext, audit_entry_id: int) -> None:
     retry=RetryStrategy(max_attempts=5, linear_wait=60, retry_exceptions=[OSError]),
 )
 def send_fallback_email(audit_entry_id: int) -> None:
-    """Email one case event to the operator because the chat app could not be reached."""
-    email_case_event(audit_entry_id)
+    """Email one alert event to the operator because the chat app could not be reached."""
+    email_alert_event(audit_entry_id)
 
 
-@app.task(name="triage_case")
-def triage_case(case_id: int) -> None:
-    """Triage one case with an agent session. Queue it with `queue_triage`, never directly.
+@app.task(name="triage_alert")
+def triage_alert(alert_id: int) -> None:
+    """Triage one alert with an agent session. Queue it with `queue_triage`, never directly.
 
-    When the session ends, its slot is free, so the job queues every case still waiting, in
+    When the session ends, its slot is free, so the job queues every alert still waiting, in
     every environment, because the slots are shared by the whole deployment.
     """
-    if run_triage(case_id):
+    if run_triage(alert_id):
         queue_every_waiting_triage(TRIAGE_JOB)
 
 
 def queue_every_waiting_triage(identity: SystemTimer) -> None:
-    """Queue triage for every case still waiting for one, environment by environment."""
-    open_cases = cases_in_scope(identity).filter(state=CaseState.OPEN)
-    environment_ids = open_cases.values_list("environment_id", flat=True)
+    """Queue triage for every alert still waiting for one, environment by environment."""
+    open_alerts = alerts_in_scope(identity).filter(state=AlertState.OPEN)
+    environment_ids = open_alerts.values_list("environment_id", flat=True)
     for environment_id in set(environment_ids):
         queue_waiting_triages(environment_id)
 
 
 def queue_waiting_triages(environment_id: int) -> None:
-    """Queue triage for every case in the environment that is still waiting for one.
+    """Queue triage for every alert in the environment that is still waiting for one.
 
-    The queueing lock drops a case whose triage is already queued. Call this outside a
+    The queueing lock drops an alert whose triage is already queued. Call this outside a
     transaction: a dropped duplicate raises inside the database.
     """
-    for case in cases_waiting_for_triage(environment_id):
+    for alert in alerts_waiting_for_triage(environment_id):
         try:
-            lock = triage_lock(case.pk)
-            triage_case.configure(lock=lock, queueing_lock=lock).defer(case_id=case.pk)
+            lock = triage_lock(alert.pk)
+            triage_alert.configure(lock=lock, queueing_lock=lock).defer(alert_id=alert.pk)
         except AlreadyEnqueued:
             continue
 
 
-def queue_triage(case: Case) -> None:
-    """Queue triage for a case that just opened or reopened, inside the caller's transaction.
+def queue_triage(alert: Alert) -> None:
+    """Queue triage for an alert that just opened or reopened, inside the caller's transaction.
 
-    The per-case lock runs one triage job per case at a time. The job itself skips a case
+    The per-alert lock runs one triage job per alert at a time. The job itself skips an alert
     that is no longer `open`, so a duplicate or retried job never starts a second session.
     """
-    triage_case.configure(lock=triage_lock(case.pk)).defer(case_id=case.pk)
+    triage_alert.configure(lock=triage_lock(alert.pk)).defer(alert_id=alert.pk)
 
 
-def triage_lock(case_id: int) -> str:
-    """The per-case job lock. Both queueing paths must use it to exclude each other."""
-    return f"case-triage:{case_id}"
+def triage_lock(alert_id: int) -> str:
+    """The per-alert job lock. Both queueing paths must use it to exclude each other."""
+    return f"alert-triage:{alert_id}"
 
 
 @app.periodic(cron="*/5 * * * *")
-@app.task(name="autoclose_resolved_cases", queueing_lock="autoclose_resolved_cases")
-def autoclose_resolved_cases(timestamp: int) -> None:
-    """Close resolved cases whose autoclose window has ended. The time comes from the clock."""
-    closed = close_expired_cases()
-    logger.info(f"Autoclose closed {closed} resolved cases")
+@app.task(name="autoclose_resolved_alerts", queueing_lock="autoclose_resolved_alerts")
+def autoclose_resolved_alerts(timestamp: int) -> None:
+    """Close resolved alerts whose autoclose window has ended. The time comes from the clock."""
+    closed = close_expired_alerts()
+    logger.info(f"Autoclose closed {closed} resolved alerts")
 
 
 TRIAGE_SWEEP = SystemTimer(job="sweep_triage")
@@ -187,9 +187,9 @@ TRIAGE_SWEEP = SystemTimer(job="sweep_triage")
 @app.periodic(cron="* * * * *")
 @app.task(name="sweep_triage", queueing_lock="sweep_triage")
 def sweep_triage(timestamp: int) -> None:
-    """End lost agent sessions, then queue triage for every case still waiting for one.
+    """End lost agent sessions, then queue triage for every alert still waiting for one.
 
-    This backs up the hand-off in `triage_case`, which a crashed job never reaches.
+    This backs up the hand-off in `triage_alert`, which a crashed job never reaches.
     """
     end_lost_sessions()
     queue_every_waiting_triage(TRIAGE_SWEEP)

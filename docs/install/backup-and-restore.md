@@ -1,9 +1,9 @@
 # Back up and restore
 
-> **Critical invariant:** a backup file holds every case, audit entry, and user password hash.
+> **Critical invariant:** a backup file holds every alert, audit entry, and user password hash.
 > Store it encrypted, and keep it as private as `.env`.
 
-All of the core's state is in Postgres: cases, the audit log, users, runners, and settings.
+All of the core's state is in Postgres: alerts, the audit log, users, runners, and settings.
 The `.env` file, `agent-keys.env`, and `pins.toml` are not in the database. Back them up with
 your host's own backups or password manager.
 
@@ -39,7 +39,7 @@ To back up every night, put step 2 in a cron job or a systemd timer. Keep `-T`: 
 
 ## Restore the database
 
-Warning: a restore replaces every case, audit entry, and user with the backup's contents.
+Warning: a restore replaces every alert, audit entry, and user with the backup's contents.
 Anything written after the backup is lost.
 
 1. Go to the core folder.

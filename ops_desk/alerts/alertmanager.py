@@ -1,4 +1,6 @@
-"""The Alertmanager adapter: parse a webhook body into normalized alerts.
+"""The Alertmanager adapter: parse a webhook body into normalized events.
+
+Each Alertmanager alert in the body arrives as one event (ADR 0024).
 
 Alertmanager's webhook format (version 4) is documented at
 https://prometheus.io/docs/alerting/latest/configuration/#webhook_config.
@@ -10,7 +12,7 @@ import json
 from dataclasses import dataclass
 from datetime import datetime
 
-from ops_desk.cases.ingestion import NormalizedAlert
+from ops_desk.alerts.ingestion import NormalizedEvent
 
 ALERT_NAME_LABEL = "alertname"
 SEVERITY_LABEL = "severity"
@@ -34,8 +36,8 @@ class FingerprintLabels:
     service: str
 
 
-def parse_webhook(body: bytes, labels: FingerprintLabels) -> list[NormalizedAlert]:
-    """Return every alert in the body, in order.
+def parse_webhook(body: bytes, labels: FingerprintLabels) -> list[NormalizedEvent]:
+    """Return an event for every alert in the body, in order.
 
     The whole body is checked before anything is returned, so a caller that stores the
     result stores all of it or none of it.
@@ -55,8 +57,8 @@ def parse_webhook(body: bytes, labels: FingerprintLabels) -> list[NormalizedAler
 
 def normalize(
     entry: object, position: int, fingerprint_labels: FingerprintLabels
-) -> NormalizedAlert:
-    """Map one Alertmanager alert to a `NormalizedAlert`."""
+) -> NormalizedEvent:
+    """Map one Alertmanager alert to a `NormalizedEvent`."""
     if not isinstance(entry, dict):
         raise MalformedPayloadError(f"alert {position} is not an object")
     status = entry.get("status")
@@ -67,7 +69,7 @@ def normalize(
     alert_name = labels.get(ALERT_NAME_LABEL, "")
     if not alert_name:
         raise MalformedPayloadError(f"alert {position} has no `{ALERT_NAME_LABEL}` label")
-    return NormalizedAlert(
+    return NormalizedEvent(
         alert_name=alert_name,
         host=labels.get(fingerprint_labels.host, ""),
         service=labels.get(fingerprint_labels.service, ""),

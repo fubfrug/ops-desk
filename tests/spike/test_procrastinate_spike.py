@@ -123,7 +123,7 @@ def runs_overlap(job_ids: list[int]) -> bool:
 
 
 def test_two_jobs_with_the_same_lock_never_overlap(start_worker: StartWorker) -> None:
-    job_ids = run_two_jobs_on_one_worker(start_worker, lock="case-1")
+    job_ids = run_two_jobs_on_one_worker(start_worker, lock="alert-1")
 
     assert not runs_overlap(job_ids)
 

@@ -38,7 +38,7 @@ LOST_SESSION_FAILURE = "its triage job stopped before the session ended, so the 
 def purge_old_transcripts() -> int:
     """Empty the transcripts of sessions that ended before each environment's retention.
 
-    Only the transcript goes. The session row, its result, the case, and the audit log stay
+    Only the transcript goes. The session row, its result, the alert, and the audit log stay
     (spec, Retention). Returns how many transcripts it emptied.
     """
     environments = readable_environments(TRANSCRIPT_PURGE_TIMER)
@@ -71,7 +71,7 @@ def purge_environment_transcripts(environment: Environment) -> int:
 
 
 def end_lost_sessions() -> int:
-    """End every running session well past `expires_at`, and hand its cases to a person.
+    """End every running session well past `expires_at`, and hand its alerts to a person.
 
     Returns how many sessions it ended.
     """
@@ -83,6 +83,6 @@ def end_lost_sessions() -> int:
     )
     ended = 0
     for session in lost.select_related("environment"):
-        logger.warning(f"Ending lost agent session {session.pk} on case {session.case_id}")
+        logger.warning(f"Ending lost agent session {session.pk} on alert {session.alert_id}")
         ended += finish_triage(session, SessionEnd(SessionOutcome(), failure=LOST_SESSION_FAILURE))
     return ended

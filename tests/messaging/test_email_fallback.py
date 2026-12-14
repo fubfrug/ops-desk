@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 import pytest
-from cases.alertmanager_payloads import open_case
+from alerts.alertmanager_payloads import open_alert
 from django.core.mail import EmailMessage
 from django.test import Client
 from fake_messenger import FakeMessenger
@@ -18,7 +18,7 @@ def fallback_email(settings: Settings) -> None:
     settings.DEFAULT_FROM_EMAIL = "ops-desk@example.test"
 
 
-def test_a_page_case_is_emailed_when_telegram_is_unreachable(
+def test_a_page_alert_is_emailed_when_telegram_is_unreachable(
     client: Client,
     messenger: FakeMessenger,
     run_jobs: Callable[[], None],
@@ -28,18 +28,18 @@ def test_a_page_case_is_emailed_when_telegram_is_unreachable(
 ) -> None:
     messenger.reachable = False
 
-    case_id = open_case(client, staging_source_token, severity="page")
+    alert_id = open_alert(client, staging_source_token, severity="page")
     run_jobs()
 
     [email] = mailoutbox
     assert email.to == ["operator@example.test"]
     assert email.from_email == "ops-desk@example.test"
-    assert f"#{case_id} [staging]" in email.subject
+    assert f"#{alert_id} [staging]" in email.subject
     assert "DiskFull on web-1" in email.body
     assert "Severity: page" in email.body
 
 
-def test_a_ticket_case_is_not_emailed_when_telegram_is_unreachable(
+def test_a_ticket_alert_is_not_emailed_when_telegram_is_unreachable(
     client: Client,
     messenger: FakeMessenger,
     run_jobs: Callable[[], None],
@@ -49,7 +49,7 @@ def test_a_ticket_case_is_not_emailed_when_telegram_is_unreachable(
 ) -> None:
     messenger.reachable = False
 
-    open_case(client, staging_source_token, severity="ticket")
+    open_alert(client, staging_source_token, severity="ticket")
     run_jobs()
 
     assert mailoutbox == []
@@ -63,9 +63,9 @@ def test_nothing_is_emailed_while_telegram_is_reachable(
     fallback_email: None,
     mailoutbox: list[EmailMessage],
 ) -> None:
-    open_case(client, staging_source_token, severity="page")
+    open_alert(client, staging_source_token, severity="page")
     run_jobs()
 
     assert mailoutbox == []
-    # The opening reached the topic. Triage, which runs on every new case, posts after it.
-    assert messenger.posts[0].text.startswith("Case #")
+    # The opening reached the topic. Triage, which runs on every new alert, posts after it.
+    assert messenger.posts[0].text.startswith("Alert #")

@@ -1,4 +1,4 @@
-"""Run the bot loop: long-poll the chat app and turn operator messages into case actions."""
+"""Run the bot loop: long-poll the chat app and turn operator messages into alert actions."""
 
 from __future__ import annotations
 

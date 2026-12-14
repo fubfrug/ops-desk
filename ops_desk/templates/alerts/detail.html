@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Alert #{{ alert.pk }} | ops-desk{% endblock %}
+{% block content %}
+  <p class="back-link"><a href="{% url 'alerts' %}">← All alerts</a></p>
+  <h1>#{{ alert.pk }} {{ alert.title }}</h1>
+  <div class="card">
+  <dl>
+    <dt>State</dt>
+    <dd><span class="badge badge-{{ alert.state }}">{{ alert.state }}</span></dd>
+    <dt>Severity</dt>
+    <dd>{% if alert.severity %}<span class="badge badge-{{ alert.severity }}">{{ alert.severity }}</span>{% else %}none{% endif %}</dd>
+    <dt>Environment</dt>
+    <dd>{{ alert.environment.slug }}</dd>
+    <dt>Opened</dt>
+    <dd>{{ alert.opened_at|date:"Y-m-d H:i:s" }}</dd>
+    <dt>Alert</dt>
+    <dd>{{ alert.alert_name }}</dd>
+    <dt>Host</dt>
+    <dd>{{ alert.host|default:"none" }}</dd>
+    <dt>Service</dt>
+    <dd>{{ alert.service|default:"none" }}</dd>
+    <dt>Fingerprint</dt>
+    <dd><code>{{ alert.fingerprint|default:"none" }}</code></dd>
+    <dt>Runbook</dt>
+    <dd>
+      {% if runbook.url|lower|slice:":4" == "http" %}
+        <a href="{{ runbook.url }}" rel="noopener noreferrer">{{ runbook.url }}</a>
+      {% else %}
+        {{ runbook.url|default:"none" }}
+      {% endif %}
+      {% if runbook.label %}
+        <strong>({{ runbook.label }})</strong>
+        {% if runbook.pull_request_url %}
+          <a href="{{ runbook.pull_request_url }}" rel="noopener noreferrer">pull request</a>
+        {% endif %}
+      {% endif %}
+    </dd>
+    <dt>Earlier alert</dt>
+    <dd>
+      {% if alert.earlier_alert_id %}
+        <a href="{% url 'alert' alert.earlier_alert_id %}">#{{ alert.earlier_alert_id }}</a>
+      {% else %}
+        none
+      {% endif %}
+    </dd>
+    <dt>Later alerts</dt>
+    <dd>
+      {% for later in later_alerts %}
+        <a href="{% url 'alert' later.pk %}">#{{ later.pk }}</a>
+      {% empty %}
+        none
+      {% endfor %}
+    </dd>
+  </dl>
+  </div>
+  {% if error %}
+    <p role="alert"><strong>Not saved:</strong> {{ error }}</p>
+  {% endif %}
+  {% if can_resolve %}
+    <form class="actions" method="post" action="{% url 'alert-resolve' alert.pk %}">
+      {% csrf_token %}
+      <button type="submit">Resolve</button>
+    </form>
+  {% endif %}
+  {% if latest_triage %}
+    <h2>Triage</h2>
+    <div class="card">
+    {% include "alerts/triage_result.html" with result=latest_triage %}
+    </div>
+  {% endif %}
+  <h2>Timeline</h2>
+  <ol class="timeline">
+    {% for item in timeline %}
+      <li class="timeline-{{ item.kind }}">
+        {# `at` is an ISO 8601 string in UTC; show it as date and time to the second. #}
+        <time datetime="{{ item.at }}">{{ item.at|slice:":10" }} {{ item.at|slice:"11:19" }}</time>
+        {% if item.kind == "comment" %}
+          <strong>{{ item.author.name }}</strong> <span class="muted">({{ item.author.type }})</span>
+          <p class="comment-body">{{ item.body }}</p>
+        {% elif item.kind == "tool_call" %}
+          {{ item.actor.type }}:{{ item.actor.id }} called <code>{{ item.tool }}</code>
+          ({{ item.status }}) with <code>{{ item.arguments }}</code>
+          <details>
+            <summary>Output</summary>
+            <pre>{{ item.output }}</pre>
+          </details>
+        {% elif item.kind == "triage_result" %}
+          {{ item.actor.type }}:{{ item.actor.id }} recorded a triage result
+          {% include "alerts/triage_result.html" with result=item.result %}
+        {% elif item.from %}
+          {{ item.actor.type }}:{{ item.actor.id }} moved the alert {{ item.from }} → {{ item.to }}
+        {% else %}
+          {{ item.actor.type }}:{{ item.actor.id }} opened the alert
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ol>
+  <h2>Agent sessions</h2>
+  {% for session in agent_sessions %}
+    <section class="card">
+      <h3>Session {{ session.pk }} ({{ session.state }}, {{ session.model }})</h3>
+      <p class="muted">Started {{ session.started_at|date:"Y-m-d H:i:s" }}{% if session.ended_at %}, ended {{ session.ended_at|date:"Y-m-d H:i:s" }}{% endif %}. Tokens used: {{ session.tokens_used }}.</p>
+      <details>
+        <summary>Transcript</summary>
+        <pre>{{ session.transcript|default:"(none)" }}</pre>
+      </details>
+    </section>
+  {% empty %}
+    <p class="muted">No agent session yet.</p>
+  {% endfor %}
+  {% if can_comment %}
+    <h2>Add a comment</h2>
+    <form class="card" method="post" action="{% url 'alert-comment' alert.pk %}">
+      {% csrf_token %}
+      <label for="comment-body">Comment</label>
+      <textarea id="comment-body" name="body" rows="3" required></textarea>
+      <button type="submit">Add comment</button>
+    </form>
+  {% endif %}
+{% endblock %}
